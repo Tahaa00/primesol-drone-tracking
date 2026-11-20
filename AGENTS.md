@@ -41,7 +41,7 @@ python scripts/eval_mot.py --gt data/gt/seq1.txt --pred runs/pred/seq1.txt
 - Add features after feature freeze (45 min before pitch).
 
 ## Local assistant config
-Assistant-specific config files that just point to this file are kept local (add them to `.git/info/exclude`, not `.gitignore`). Never commit them.
+`CLAUDE.md` and `GEMINI.md` only point to this file. Put rules here, not there.
 
 ## Shared memory
 When you learn something non-obvious (a bug cause, a speed trick, a dataset gotcha, a CTO comment),
