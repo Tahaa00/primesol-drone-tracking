@@ -1,0 +1,23 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+.ipynb_checkpoints/
+# weights / exports
+*.pt
+*.pth
+*.onnx
+*.engine
+*.trt
+weights/*
+!weights/.gitkeep
+# data / outputs
+data/*
+!data/.gitkeep
+datasets/
+runs/
+*.mp4
+*.avi
+*.mov
+*.zip
+.DS_Store
