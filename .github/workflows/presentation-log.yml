@@ -1,0 +1,31 @@
+name: presentation-log
+# Fails a pull request (or push) that changes files without adding a PRESENTATION_LOG.md entry.
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: PRESENTATION_LOG.md must change
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+          else
+            base="${{ github.event.before }}"
+          fi
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then
+            echo "First push, nothing to compare."; exit 0
+          fi
+          changed=$(git diff --name-only "$base" HEAD)
+          echo "$changed"
+          if [ -n "$changed" ] && ! echo "$changed" | grep -qx 'PRESENTATION_LOG.md'; then
+            echo "::error::Add an entry to PRESENTATION_LOG.md (template in AGENTS.md section 1)."
+            exit 1
+          fi

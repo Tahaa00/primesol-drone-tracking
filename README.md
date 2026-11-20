@@ -5,3 +5,5 @@ CF Hackathon 2026, Fara Technologies challenge. Detect drones at high FPS and ke
 Pipeline: YOLO11 detector → BoT-SORT/ByteTrack → re-ID gallery for re-entry → MOT eval.
 
 Start with [AGENTS.md](AGENTS.md). Results: [docs/RESULTS.md](docs/RESULTS.md).
+
+After cloning, turn the commit hook on once: `git config core.hooksPath .githooks` (every commit then needs an entry in `PRESENTATION_LOG.md`, see `AGENTS.md` §1).
