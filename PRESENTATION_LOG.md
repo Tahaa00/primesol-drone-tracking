@@ -1,3 +1,17 @@
+## 2026-11-21 14:25 · Reconciled cloud and pipeline review branches · Taha (AI: Codex GPT-6)
+- **What:** Kept the measured cloud tools alongside the one-command pipeline and retained their aligned PD cache validation.
+- **Why it matters:** Both review branches can land without dropping evaluation evidence or the baseline demo path.
+- **Proof:** Darwin arm64 CPU: combined suite 249 passed, 2 skipped; cloud source/adapter/PD utility exactly match the reviewed cloud branch.
+- **Slide idea:** Show the default no-cloud command and measured cloud comparison side by side.
+- **Honest limits:** Cloud remains experimental and disabled by default.
+
+## 2026-11-21 14:23 · One-command tracking and radar backup · Taha (AI: Codex GPT-6)
+- **What:** Added a video-to-six-column tracking command with optional CNN/cloud and a recorded radar view.
+- **Why it matters:** Reproduce stable-ID tracking and keep an offline presentation backup ready.
+- **Proof:** Darwin arm64 CPU: 241 tests passed; cached practice IDF1 0.721, MOTA 0.781, 4 switches; full hard backup decoded 1,375 frames.
+- **Slide idea:** Show the drone ID box beside the sky radar, then the same six-column evidence file.
+- **Honest limits:** CNN/cloud are opt-in; cached replay is not detector FPS; Hailo backend is not integrated here.
+
 ## 2026-11-21 14:30 · Verified cloud against merged CNN code · Taha (AI: Codex GPT-6)
 - **What:** preserved the merged CNN work and independently repeated the cloud comparison.
 - **Why it matters:** keeps the stronger tracker as the demo choice while making experiments reproducible.

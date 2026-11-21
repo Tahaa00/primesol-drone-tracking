@@ -160,3 +160,13 @@ Leave-one-video-out on the post-review code (96 configs × 3 videos): mean held-
 Extra no-GT videos (4): predicted IDs 3/1/1/3 (8 total, pre-review 8; untuned 15), re-entries 12, frames with output 6,412. Tracker-only latency 0.156 / 0.229 ms/frame mean/p95 on practice; cached stabilizer 2.07 / 3.34 ms. End-to-end FPS, mAP@50 and Pi numbers not measured here. `python3 -m pytest -q`: **142 passed**.
 
 Limits: three practice videos, all previously seen; cached T matrices come from the pre-fix stabilizer (F6/F7 checked by unit tests only, caches not regenerated); no appearance cue, so long-gap re-entry with two lost IDs can pick the wrong one; a perfect-overlap "bounce" of two identical boxes is ambiguous by motion alone.
+
+## 2026-11-21 — One-command pipeline and baseline radar backup
+
+Hardware: Darwin arm64 CPU, Python 3.13.15. Existing detector inference only; no training. Complete cached practice replay through `scripts/run_pipeline.py`, then `scripts/baseline_eval.py --score-dir`: pooled IDF1 **0.720636**, MOTA **0.781085**, **4 ID switches**, **9 predicted IDs**. Hard sequence: IDF1 **0.520133**, MOTA **0.655533**, **4 switches**. Defaults match the existing no-cloud ID layer; CNN/cloud disabled. mAP@50 and Pi performance not measured.
+
+The baseline hard radar MP4 contains all **1,375 decoded frames** at 1920×1080, 30 FPS; **1,893 MOT rows**, 4 predicted IDs. Visual sample inspected. Encoding plus decoding/cached tracking/writing took 10.101 s (**136.119 cached-replay FPS**); this excludes detector and stabilization computation and is not inference throughput. No audio is copied. The known protected SkyTracker NumPy determinant warning recurred during replay; source unchanged and scores match baseline.
+
+Real YOLO CPU inference smoke on the first **150 easy-video frames** with the existing checkpoint: **194 rows**, 2 observed IDs, **10.041 s / 14.938 FPS**, including decode, inference, stabilization, tracking and MOT writing. This is a short smoke with startup included, not a warmed benchmark or full-clip score. Full suite: **241 passed, 2 skipped**, one existing pandas warning. Artifacts were kept outside git under the external pipeline output directory; no videos, weights or data committed.
+
+After reconciling the cloud evaluation branch with the pipeline branch: **249 passed, 2 skipped** on the same Darwin arm64 CPU environment. Cloud source, adapter and aligned PD utility exactly match the reviewed cloud branch.

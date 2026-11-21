@@ -83,3 +83,48 @@ scores = bf.score(buf.stack(), boxes)  # xyxy pixels, float32 probabilities
 [bench_branchfilter.py](scripts/bench_branchfilter.py) measures one- and three-frame patch preparation and complete scoring for 1, 2, 4, 8 and 16 boxes on seeded 1920x1080 texture. It uses one OpenCV thread, 10 warmup calls and the mean of 100 timed calls per case (`--iterations` / `--warmup` override these). Interior crops use slices; alignment correlates a 64x64 current window inside a 96x96 search canvas, then scales motion back to sample full-resolution pixels. Existing checkpoints still load, but this alignment change requires renewed Fara validation before reusing a trained operating threshold.
 
 [eval_branchfilter.py](scripts/eval_branchfilter.py) accepts a collection, one sequence folder or a video path. It caches YOLO conf>=0.05 detections with source/weights metadata, compares baseline conf>=0.1 against CNN filtering with each model's frozen Fara val threshold, matches GT per frame with Hungarian IoU>=0.5, and writes `results.md`, `results.json` and `scored_<video>.npz`. Scored boxes have columns `frame,x1,y1,x2,y2,yolo,cnn` (1-based frame, zero-based xyxy). FP removal and TP loss count the exact baseline boxes removed, while recall/precision/F1 rematch each rule. G keeps YOLO≥0.5 directly and runs CNN only below that fixed design gate; GG repeats G with zero-shift global alignment. B, G and GG share the same frozen model-card threshold; B1 uses its own card. Every CNN rule scores at most 20 eligible boxes by YOLO confidence. Per-rule cap-hit percentages count frames where boxes were omitted. G/GG scores are saved in `scored_G_<video>.npz` and `scored_GG_<video>.npz`; existing B/B1 filenames are preserved. Unscored values are NaN. CPU CNN mean/p95 ms per decoded frame include empty frames; ms/patch is total time divided by actually scored boxes. No-GT removal/loss values are null. Use `--max-frames 150` for a smoke or `--no-gt` for counts/timings only. No practice thresholds, fused rules or per-video settings are selected.
+
+## One-command pipeline and radar backup
+
+[run_pipeline.py](scripts/run_pipeline.py) runs video decoding, YOLO detection,
+camera stabilization, sky ID recovery and six-column MOT writing in one command.
+Use an existing detector checkpoint; this command performs inference only.
+
+```bash
+python scripts/run_pipeline.py --source "$VIDEO" --weights "$DETECTOR_PT" --out runs/demo/tracks.txt --demo runs/demo/radar.mp4 --device cpu
+```
+
+CNN filtering is opt-in: add `--cnn-model "$CNN_ONNX" --cnn-card "$CNN_CARD"`.
+The card must identify a three-frame model and a threshold frozen on Fara val;
+its ONNX hash is checked when present. YOLO confidence >=0.5 bypasses CNN;
+lower-confidence boxes are scored at most 20 per frame, highest confidence first,
+and retained at the card threshold. Unscored capped boxes are rejected. Detector
+confidence remains the tracker's measurement score. No threshold is tuned on practice data.
+
+Cloud is experimental: `--cloud` enables the existing lost-ID adapter, whose current
+practice evaluation worsens IDF1. It is disabled by default. No detector/CNN model
+or drone count is assumed. This command currently uses Ultralytics inference;
+Pi Hailo inference is a separate integration.
+
+For an offline presentation backup, reuse the matching detection/camera-transform
+NPZ cache with its original video:
+
+```bash
+python scripts/run_pipeline.py --source "$VIDEO" --cache "$DETECTION_CACHE" --out runs/backup/tracks.txt --demo runs/backup/radar.mp4
+```
+
+The radar shows current camera bounds in sky coordinates, observed active IDs as
+dots and lost tracker predictions as hollow rings. Lost predictions never create
+output boxes. The MP4 is an offline backup, without audio. `--max-frames 150` makes
+an explicitly partial preview. A JSON sidecar records processed frames, enabled
+stages, hardware and timing; cached replay FPS excludes detection/stabilization and
+must not be presented as detector or Pi throughput. Existing output is retained if
+a run fails before completion. Video/cache FPS, dimensions and complete frame counts
+must match. Cache provenance must be checked by the caller because the legacy NPZ
+format does not store a source video hash.
+
+Tests: [test_pipeline.py](tests/test_pipeline.py). Scope and limits:
+[end-to-end task](tasks/end-to-end.md). Optional cloud source and tests:
+[cloud.py](src/primesol/cloud.py), [cloud_term.py](src/primesol/cloud_term.py),
+[PD cache utility](scripts/cache_pd_maps.py), [cloud tests](tests/test_cloud.py),
+[adapter tests](tests/test_cloud_term.py).
