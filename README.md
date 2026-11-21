@@ -143,6 +143,22 @@ was removed; see [DECISIONS](docs/DECISIONS.md)).
 python scripts/run_pipeline.py --source "$VIDEO" --weights "$DETECTOR_PT" --device cpu
 ```
 
+The default timed result is `detection.txt` beside the source video. To choose
+another location, use `--out PATH` alone or `--detection-txt PATH` alone.
+To save a six-column copy for older tools in the same run, give both options.
+
+```bash
+python scripts/run_pipeline.py --source "$VIDEO" --hef "$DRONE_HEF" \
+  --out runs/live/tracks.txt --detection-txt auto
+```
+
+This writes the timed file beside the video and the box and ID rows to
+`runs/live/tracks.txt`. The JSON sidecar goes beside `--out` when supplied,
+or beside the timed file otherwise. Its `detection_txt.answer_latency_ms`
+summarizes the time from frame receipt to the final tracking decision, once per
+frame, including empty frames. `delayed_frames` counts frames finalized on a
+later tracking step or at end of video.
+
 Annotated videos are drawn afterwards from the finished MOT with
 [render_mot_video.py](scripts/render_mot_video.py): each box is drawn on its own
 frame number, so output-support buffering or backfill (which release boxes late)

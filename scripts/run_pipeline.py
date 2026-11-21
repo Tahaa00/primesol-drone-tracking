@@ -66,14 +66,17 @@ class FrameResult:
 class OrderedResults:
     """Timestamp a frame when its last pending decision resolves; write in video order."""
 
-    def __init__(self, stream, width, height):
+    def __init__(self, stream, width, height, legacy_stream=None):
         self.stream, self.width, self.height = stream, width, height
+        self.legacy_stream = legacy_stream
         self.frames = {}
         self.next_frame = 1
         self.pending = set()
         self.detections = self.rows = 0
         self.identities = set()
         self.frame_times = []
+        self.answer_times_ms = []
+        self.delayed_frames = 0
 
     def update(self, frame, packet, tracks, pending, answered):
         self.frames[frame] = FrameResult(packet.started, packet.time_got_frame)
@@ -84,34 +87,65 @@ class OrderedResults:
                 self.detections += 1
                 self.identities.add(track.track_id)
         self.pending.add(frame)
-        self._finalize(self.pending - pending, answered)
+        self._finalize(self.pending - pending, answered, decision_frame=frame)
         self.pending = pending
 
     def finish(self):
         # At EOF, no future observation can promote the remaining held boxes.
-        self._finalize(self.pending, time.time())
+        self._finalize(self.pending, time.time(), decision_frame=None)
 
-    def _finalize(self, completed, answered):
+    def _finalize(self, completed, answered, decision_frame):
         for frame in completed:
             self.frames[frame].answered = answered
+            if frame != decision_frame:
+                self.delayed_frames += 1
         while self.next_frame in self.frames:
             result = self.frames[self.next_frame]
             if result.answered is None:
                 break
             lines = [line for _, line in sorted(result.boxes)]
             write_result_frame(self.stream, self.next_frame, lines, result.received, result.answered)
+            if self.legacy_stream is not None:
+                self.legacy_stream.writelines(line + '\n' for line in lines)
+            self.answer_times_ms.append((result.answered - result.received) * 1000)
             self.rows += max(1, len(lines))
             self.frame_times.append((time.perf_counter() - result.started) * 1000)
             del self.frames[self.next_frame]
             self.next_frame += 1
 
 
-def run_pipeline(source, output=None, *, model=None, cache=None, detector=None, cnn=None, cnn_threshold=None,
+def latency_summary(samples):
+    p50, p95 = np.percentile(samples, [50, 95])
+    return {'mean': float(np.mean(samples)), 'p50': float(p50),
+            'p95': float(p95), 'max': float(np.max(samples))}
+
+
+def output_paths(source, output, detection_txt, cache, dump):
+    """An explicit pair selects both formats. A single destination is always timed."""
+    legacy = Path(output) if output is not None and detection_txt is not None else None
+    timed = output if detection_txt is None else detection_txt
+    if timed is None or detection_txt == 'auto':
+        timed = result_path(source)
+    timed = Path(timed)
+    primary = legacy or timed
+    summary = primary.with_suffix(primary.suffix + '.json')
+    used = {Path(path).resolve() for path in (source, cache) if path is not None}
+    for dest in (timed, legacy, summary, dump):
+        if dest is None:
+            continue
+        path = Path(dest).resolve()
+        if path in used:
+            raise ValueError(f'Each output must have a separate path: {dest}')
+        if path.exists() and not path.is_file():
+            raise ValueError(f'Output destination is not a file: {dest}')
+        used.add(path)
+    return timed, legacy, summary
+
+
+def run_pipeline(source, output=None, *, detection_txt=None, model=None, cache=None, detector=None, cnn=None, cnn_threshold=None,
                  cloud_enabled=False, device='cpu', imgsz=832, max_frames=0, decoder='auto', camera_correction='off', dump_detections=None, motion_bridge='off', active_velocity_evidence='off', output_min_support_s=0.0):
-    source, output = Path(source), result_path(source, output)
-    if dump_detections and Path(dump_detections).resolve() in {
-            Path(p).resolve() for p in (source, output, cache) if p is not None}:
-        raise ValueError('Detection dump must have a separate path')
+    source = Path(source)
+    output, legacy, summary_path = output_paths(source, output, detection_txt, cache, dump_detections)
     dump = DetectionDump() if dump_detections else None
     if sum(value is not None for value in (model, cache, detector)) != 1:
         raise ValueError('Provide exactly one YOLO model, Hailo detector or detection cache')
@@ -168,6 +202,10 @@ def run_pipeline(source, output=None, *, model=None, cache=None, detector=None, 
     with ExitStack() as outputs, ExitStack() as resources:
         resources.callback(cap.release)
         temporary = outputs.enter_context(staged_path(output))
+        legacy_stream = None
+        if legacy is not None:
+            legacy_temp = outputs.enter_context(staged_path(legacy))
+            legacy_stream = resources.enter_context(legacy_temp.open('w', encoding='utf-8', newline='\n'))
         if dump is not None:
             dump_path = Path(dump_detections)
             dump_path.parent.mkdir(parents=True, exist_ok=True)
@@ -177,7 +215,7 @@ def run_pipeline(source, output=None, *, model=None, cache=None, detector=None, 
         if hasattr(packets,'close'):
             resources.callback(packets.close)
         with temporary.open('w') as handle:
-            results = OrderedResults(handle, width, height)
+            results = OrderedResults(handle, width, height, legacy_stream)
             for packet in packets:
                 image = packet.image
                 frame_num += 1
@@ -247,12 +285,14 @@ def run_pipeline(source, output=None, *, model=None, cache=None, detector=None, 
         if dump is not None:
             dump.save(dump_temp, width, height, fps)
     elapsed = time.perf_counter() - start
-    frame_times = results.frame_times
     summary = {'frames': frame_num, 'rows': results.detections, 'result_rows': results.rows,
                'predicted_ids': len(results.identities),
                'seconds': elapsed, 'processing_fps': frame_num / elapsed,
-               'frame_latency_ms': {'mean': float(np.mean(frame_times)), 'p50': float(np.percentile(frame_times,50)),
-                                    'p95': float(np.percentile(frame_times,95)), 'max': float(np.max(frame_times))},
+               'frame_latency_ms': latency_summary(results.frame_times),
+               'detection_txt': {'path': str(output), 'frames': frame_num,
+                                 'empty_frames': results.rows - results.detections,
+                                 'delayed_frames': results.delayed_frames,
+                                 'answer_latency_ms': latency_summary(results.answer_times_ms)},
                'stage_ms': {key: {'mean': float(np.mean(values)), 'p95': float(np.percentile(values,95))}
                             for key,values in stage_times.items()},
                'decoder': decoder, 'camera_correction': camera_correction,
@@ -265,7 +305,8 @@ def run_pipeline(source, output=None, *, model=None, cache=None, detector=None, 
                'cnn_enabled': cnn is not None, 'cnn_rejected': rejected, 'cnn_capped': capped,
                'active_velocity_evidence': active_velocity_evidence, 'output_min_support_s': output_min_support_s,
                'motion_bridge': motion_bridge, 'cloud_enabled': cloud_enabled, 'source_fps': fps, 'source_frame_count_hint': expected_frames, 'reentries': tracker.reentries}
-    output.with_suffix(output.suffix + '.json').write_text(json.dumps(summary, indent=2) + '\n')
+    with staged_path(summary_path) as temporary_summary:
+        temporary_summary.write_text(json.dumps(summary, indent=2) + '\n', encoding='utf-8')
     return summary
 
 
@@ -282,7 +323,8 @@ def main(argv=None):
     parser.add_argument('--hailo-class', type=int, action='append', help='Optional HEF class index, repeatable; all classes by default')
     choice.add_argument('--cache', help='Offline detection/transform NPZ matching source exactly')
     parser.add_argument('--dump-detections', help='Lossless NPZ of ordered inputs consumed by tracker, after optional CNN; class is not consumed')
-    parser.add_argument('--out', help='Fara result path (default: detection.txt beside the source video)')
+    parser.add_argument('--out', help='Result path; with --detection-txt, write the separate six-column MOT here')
+    parser.add_argument('--detection-txt', help='Timed Fara result path; auto selects detection.txt beside the source video (the default)')
     parser.add_argument('--cnn-model', help='Opt-in validated temporal CNN ONNX')
     parser.add_argument('--cnn-card', help='Frozen Fara-val model card beside ONNX by default')
     parser.add_argument('--cloud', action='store_true', help='Experimental cloud; worsened current practice IDF1')
@@ -318,7 +360,7 @@ def main(argv=None):
             if args.hef:
                 from primesol.hailo_detect import HailoDetector
                 detector = resources.enter_context(HailoDetector(args.hef, score_calibration=args.hef_score_calibration, classes=args.hailo_class, inflight=0 if args.hailo_sync else args.hailo_inflight))
-            summary = run_pipeline(args.source, args.out, model=model, cache=args.cache, detector=detector, cnn=runner,
+            summary = run_pipeline(args.source, args.out, detection_txt=args.detection_txt, model=model, cache=args.cache, detector=detector, cnn=runner,
                                    cnn_threshold=threshold, cloud_enabled=args.cloud,
                                    device=args.device, imgsz=args.imgsz, max_frames=args.max_frames, decoder=args.decoder, camera_correction=args.camera_correction, dump_detections=args.dump_detections, motion_bridge=args.motion_bridge, active_velocity_evidence=args.active_velocity_evidence, output_min_support_s=args.output_min_support_s)
     except (ValueError, OSError, RuntimeError) as exc:

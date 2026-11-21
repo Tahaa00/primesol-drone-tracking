@@ -1,3 +1,9 @@
+## 2026-11-21 · Live-test output and per-frame answer latency · Waleed and Tahaa00
+- The pipeline reports when each frame’s answer became final, including empty frames and decisions deferred until the video ended.
+- One command can also save a six-column copy for tools that use the original box format.
+- On Apple Silicon, replay covered 2,599 practice frames. All 3,062 boxes and IDs matched the saved Raspberry Pi results. The integrated suite passed 686 tests with one optional cache check skipped.
+- Slide idea: show an empty frame and a late-confirmed detection beside their receipt and answer times.
+
 ## 2026-11-21 · Recovering an ID at the image border · Tahaa00
 - A drone returning partly outside the right edge regained ID 2 across 29 measured boxes.
 - On three practice clips the same-ID return count rose from 6/11 to 7/11, with no additional missed or extra boxes. The candidate runs in offline cache replay.

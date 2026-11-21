@@ -1,5 +1,7 @@
 # STATUS
 
+- Waleed’s live-test output option and answer-latency reporting were integrated with the per-frame writer. Give `--out tracks.txt --detection-txt auto` to save the legacy box rows alongside the timed submission. The standard Pi invocation continues to write the timed submission directly.
+
 - Fara submission format — Tahaa00, `task/fara-result-format`. Ready for lead review. Timed results covered all 2,599 practice frames and reproduced all 3,062 archived Pi boxes and IDs in cached replay. The video writers, scoring and rendering tools, Colab practice export and instructions follow [RESULT_FORMAT.md](../RESULT_FORMAT.md).
 
 - Remove built-in demo video — Almoez, `task/remove-demo`: complete, PR for lead review. Scope: tasks/remove-demo.md. `run_pipeline.py` is headless (`--demo`/`--demo-height` removed); new `scripts/render_mot_video.py` draws a finished MOT offline. Pi 5 + Hailo-8 medium combo MOT byte-identical to main b7f1b73 (82.50 vs 82.81 FPS); Apple M4 640 passed/10 skipped, same 7 environment failures as main (634 passed). Confirmation sweep: keep 0.75 s.
