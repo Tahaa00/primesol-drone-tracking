@@ -573,3 +573,21 @@ Verification on this CPU: 131 focused tests passed; integrated-main full
 suite 451 passed / six failed / three skipped. Two failures lack Ultralytics,
 three lack Torch, and the existing cloud timing guard measures 4.023 ms against
 2 ms. Timing failure reproduced before the change. No full-suite-green claim.
+
+## 2026-11-21 — Optional re-entry appearance rejected for deployment
+
+Hardware: Apple M3 Pro MacBook Pro, 18 GB, Darwin arm64 CPU; OpenCV4.10, four threads. Detection-cache replay only, no end-to-end FPS or mAP measured. Baseline vs short hold cal500: pooled IDF1 .800330/.779643, MOTA .749374/.754381, switches9/8, predicted IDs12/12, FP487/507, same-ID returns4/11 vs5/11. Appearance weight1: IDF1 .708196, MOTA .748818, switches11, IDs14, FP487, returns4/11. Retention60s and growing size gate produce no accuracy change. Frozen baseline retained; 832 and all component/global tables, both grouped directions and limits in [REENTRY_APPEARANCE.md](REENTRY_APPEARANCE.md). No independent identity-labelled extras found. Export raw error .00003618; 78.889ms/crop OpenCV forward; optional cal500 calls29/31/80 vs frozen0/0/0. Host443tests passed6skipped.
+
+- 2026-11-21, round-two re-entry, Apple M3 Pro CPU/OpenCV4.10 four threads, cal500 cached replay: 29 configs; baseline/frozen4/11, IDF1 .800330, MOTA .749374, 9 switches, 12 IDs, 487 FP. Nearest m=.05 rank-only5/11 but IDF1 .778878; low .25/.35 IDF1 .575769/.636412; conditional size5 unchanged. Both LOGO directions select baseline. 112px OpenCV/PyTorch24.892/7.670 ms/crop, 224px68.413/19.737; 459 tests passed,6 skipped. docs/REENTRY_APPEARANCE.md.
+
+## 2026-11-21 — Exact cal500 detection cache and return diagnosis
+
+Hardware: capture on Raspberry Pi 5 + Hailo-8, existing Python 3.13.5 / OpenCV 4.10.0 / NumPy 2.2.4 / SciPy 1.18.1; replay and tests on Darwin arm64 CPU, Python 3.13 / NumPy 2.5.5 / SciPy 1.18.1. Global cal500 HEF, OpenCV async4, camera/CNN/cloud off, motion weight zero. No training or tuning.
+
+Captured all 2,599 frames across three clips. Native capture MOT and Mac replay MOT each match the corresponding deployed integrated-main output byte for byte. External `cache_cal500/manifest.json` records the HEF, base/runtime commits, capture-source hashes and per-file SHA256. `READY` was created only after all three comparisons passed. Logging overhead means no new throughput benchmark is claimed; mAP not measured. Existing reference accuracy is unchanged by byte identity (pooled IDF1 0.800330, MOTA 0.749374, nine ID switches, 12 IDs).
+
+The unchanged Case 2 protocol finds 11 GT returns: four same-ID, three without pre-exit IDs, one missed return and three changed IDs. Diagnostic replay is also byte-identical. Three pre-exit windows have no raw box at IoU0.5 (best overlap 0, 0, 0.2723); the missed return has two supporting boxes but no birth-score box. Easy's expected ID is rejected by size ratio 4.1835 above 3.0. Two hard returns choose cheaper lost IDs: 1.879645 versus 2.150110, and 0.586503 versus 0.595506. The latter restores an earlier identity but differs from the immediately pre-exit anchor; event scoring still counts it as failure. No lost-ID expiration caused these observed failures.
+
+External `diagnosis.csv` has 11 rows; `diagnosis_evidence.json` preserves observations, states and confirmation options. Four extra caches have 526/748/1,891/3,929 frames but no identity GT; return counts are unknown, not zero. Both available dataset archives have only five-column YOLO detection annotations and no identity GT or video entries. No additional labeled held-out check was found. Easy/medium share a capture identifier.
+
+Full host suite: 439 passed, eight skipped, one existing pandas warning. Pi worker finished and benchmark lock was independently confirmed free; sampled final temperature 48.3°C, current throttle bits clear. No dependencies installed or device rebooted. Task and reproduction commands are indexed in README.md.

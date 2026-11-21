@@ -1,5 +1,7 @@
 # STATUS
 
+- Cal500 detection cache and return diagnosis — Tahaa00, `task/reentry-cal500-cache`: capture/replay/diagnosis complete; 439 host tests passed, eight skipped. Local commit pending Git metadata sandbox access. Scope: scripts/run_pipeline.py, scripts/diagnose_reentries.py, tests/test_pipeline.py, tests/test_reentry_diagnosis.py, tasks/reentry-cal500-cache.md, README.md and required evidence logs. Actual Pi capture under shared lock, external caches/diagnosis; no training or tracker tuning.
+
 Claim a task here **before** you start. One owner per task. Update when done or blocked.
 
 Cloud scoring and necessity check (Almoez, `task/cloud-scoring`): completed; ready for lead review. Scope: tasks/cloud-scoring.md. Corrected bounded old/new evidence; cloud remains off. AMD EPYC 9V74 hosted CPU: 2,340 synthetic replays / 360,360 frames; fresh off/full returns 161/180 vs 153/180, wrong reuses 37 vs 48, full tracker time +40.9%. Gaussian adds no prediction changes. 131 focused tests passed; integrated-main full suite 451 passed / six environment-performance failures / three skipped. Report: docs/CLOUD_SCORING.md. Real practice caches/GT are on the user's PC; the tested local runner is ready. Only the lead merges.
@@ -107,3 +109,11 @@ CNN one-frame completion (Taha, `task/cnn-f1-results`): complete, ready for lead
 Final Pi evidence (Taha, task/pi-final-validation): claimed docs/CNN_F1_PI_AB.md, docs/PI_INTEGRATED_VALIDATION.md, tasks/pi-final-validation.md, README and required STATUS/RESULTS/LEARNINGS/presentation records. Six frozen F1 experiments and four fresh integrated9ea runs complete; documenting only, no runtime changes or additional hardware runs.
 
 Final Pi evidence complete: canonical F1 and integrated9ea reports published on task/pi-final-validation for lead review. All six F1 ONs and four fresh integrated runs are independently checked; full1375frame720p30 backup passed local SHA/decode/visual QA. Pi idle/lock released; no runtime edits, no remaining hardware task.
+
+Re-entry recovery (Taha, task/reentry-recovery): claimed. User-authorized scope: skytrack.py, new appearance runtime/export/replay/tests/config/report/task plus README and required STATUS/RESULTS/LEARNINGS/PRESENTATION_LOG records. Opt-in DINOv2-small cv2.dnn cost only for LOST revival; grouped hold/gate evaluation, no detector runs/training/default promotion without both held-out gates. Outputs external appearance directory. git pull blocked by sandbox worktree metadata.
+
+Re-entry recovery study complete: optional appearance runtime/export, 24 fixed configs on each cache set, both capture-group holdouts, main-byte comparisons all three videos on both caches, and443host tests pass/six skipped. Accuracy goal unmet: cal500 hold .033 raises4/11 to5/11 but IDF1 .800330 to.779643; appearance worsens IDF1; retain frozen baseline. No extra identity-labelled videos; Pi appearance cost unmeasured. Report docs/REENTRY_APPEARANCE.md and external appearance_report.md. Commit blocked by sandbox Git metadata writes; no push.
+
+Round 2 re-entry recovery (Taha, task/reentry-recovery): claimed; user-authorized same task scope plus round-two external report. Three opt-in controls, <=30 fixed cal500 configurations, lazy tie-only embeddings, small-input export timing, both LOGO directions, no push.
+
+Round 2 complete:29cal500 configs, bothLOGO directions select baseline, all3default MOTs byte-identical to main.459host tests passed6skipped;112pxforward24.892ms OpenCV/7.670ms torch on AppleM3Pro CPU. All three mechanisms remain opt-in; docs/REENTRY_APPEARANCE.md, external round2_report.md. No push; round-two commit targets local task/reentry-round2 because the original worktree index remains sandbox read-only.

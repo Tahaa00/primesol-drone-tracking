@@ -76,11 +76,43 @@ def _staged_output(temporary, destination):
         raise
 
 
+class DetectionDump:
+    """Lossless ordered tracker inputs, using the shared NPZ replay contract."""
+
+    def __init__(self):
+        self.detections, self.transforms, self.blind, self.stab_ms = [], [], [], []
+
+    def append(self, dets, transform, blind, stab_ms):
+        # Native async buffers can be reused; own every frame before advancing.
+        self.detections.append(np.array(dets, dtype=np.float64, copy=True))
+        self.transforms.append(np.array(transform, dtype=np.float64, copy=True))
+        self.blind.append(bool(blind))
+        self.stab_ms.append(stab_ms)
+
+    def save(self, path, width, height, fps):
+        n = len(self.detections)
+        with Path(path).open('wb') as handle:
+            np.savez_compressed(
+                handle, frames=np.arange(1, n + 1, dtype=np.int64),
+                boxes=np.concatenate(self.detections)[:, :4],
+                scores=np.concatenate(self.detections)[:, 4],
+                frame_index=np.concatenate([np.full(len(d), i + 1, dtype=np.int64)
+                                            for i, d in enumerate(self.detections)]),
+                T=np.asarray(self.transforms), blind=np.asarray(self.blind, dtype=bool),
+                stab_ms=np.asarray(self.stab_ms, dtype=np.float64),
+                width=np.int64(width), height=np.int64(height),
+                fps=np.float64(fps), n_frames=np.int64(n))
+
+
 def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=None, cnn_threshold=None,
-                 cloud_enabled=False, demo=None, device='cpu', imgsz=832, max_frames=0, decoder='auto', demo_height=720, camera_correction='off'):
+                 cloud_enabled=False, demo=None, device='cpu', imgsz=832, max_frames=0, decoder='auto', demo_height=720, camera_correction='off', dump_detections=None):
     source, output = Path(source), Path(output)
     if source.resolve() == output.resolve() or (demo and Path(demo).resolve() in (source.resolve(), output.resolve())):
         raise ValueError('Source, MOT output and demo must have different paths')
+    if dump_detections and Path(dump_detections).resolve() in {
+            Path(p).resolve() for p in (source, output, demo, cache) if p is not None}:
+        raise ValueError('Detection dump must have a separate path')
+    dump = DetectionDump() if dump_detections else None
     if sum(value is not None for value in (model, cache, detector)) != 1:
         raise ValueError('Provide exactly one YOLO model, Hailo detector or detection cache')
     if demo_height < 0:
@@ -134,6 +166,10 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
     with ExitStack() as outputs, ExitStack() as resources:
         resources.callback(cap.release)
         temporary = outputs.enter_context(_staged_output(output.with_name(output.name + '.partial'), output))
+        if dump is not None:
+            dump_path = Path(dump_detections)
+            dump_path.parent.mkdir(parents=True, exist_ok=True)
+            dump_temp = outputs.enter_context(_staged_output(dump_path.with_name(dump_path.name + '.partial'), dump_path))
         frames = resources.enter_context(VideoFrames(cap, source, width, height, decoder, max_frames))
         packets = detector.stream(frames,threshold=cfg.lo) if detector is not None and hasattr(detector,'stream') else frames
         if hasattr(packets,'close'):
@@ -192,6 +228,8 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
                     dets = dets[keep]
                     stages['cnn'] = (time.perf_counter() - stage_start) * 1000
                 stage_start = time.perf_counter()
+                if dump is not None:
+                    dump.append(dets, transform, blind, stages['stabilize'])
                 tracks = tracker.step(dets, transform, blind)
                 stages['track'] = (time.perf_counter() - stage_start) * 1000
                 stage_start = time.perf_counter()
@@ -222,6 +260,8 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
                 raise ValueError(f'Video ended early: decoded {frame_num}, expected approximately {expected} frames')
         if data is not None and not max_frames and frame_num != len(data['frames']):
             raise ValueError('Video ended before detection cache')
+        if dump is not None:
+            dump.save(dump_temp, width, height, fps)
     elapsed = time.perf_counter() - start
     summary = {'frames': frame_num, 'rows': rows, 'predicted_ids': len(identities),
                'seconds': elapsed, 'processing_fps': frame_num / elapsed,
@@ -253,6 +293,7 @@ def main(argv=None):
     parser.add_argument('--decoder', choices=['auto','opencv','ffmpeg'], default='auto', help='auto preserves OpenCV decoding; FFmpeg is an explicit comparison option')
     parser.add_argument('--hailo-class', type=int, action='append', help='Optional HEF class index, repeatable; all classes by default')
     choice.add_argument('--cache', help='Offline detection/transform NPZ matching source exactly')
+    parser.add_argument('--dump-detections', help='Lossless NPZ of ordered inputs consumed by tracker, after optional CNN; class is not consumed')
     parser.add_argument('--out', required=True, help='Six-column MOT output')
     parser.add_argument('--cnn-model', help='Opt-in validated temporal CNN ONNX')
     parser.add_argument('--cnn-card', help='Frozen Fara-val model card beside ONNX by default')
@@ -288,7 +329,7 @@ def main(argv=None):
                 detector = resources.enter_context(HailoDetector(args.hef, classes=args.hailo_class, inflight=0 if args.hailo_sync else args.hailo_inflight))
             summary = run_pipeline(args.source, args.out, model=model, cache=args.cache, detector=detector, cnn=runner,
                                    cnn_threshold=threshold, cloud_enabled=args.cloud, demo=args.demo,
-                                   device=args.device, imgsz=args.imgsz, max_frames=args.max_frames, decoder=args.decoder, demo_height=args.demo_height, camera_correction=args.camera_correction)
+                                   device=args.device, imgsz=args.imgsz, max_frames=args.max_frames, decoder=args.decoder, demo_height=args.demo_height, camera_correction=args.camera_correction, dump_detections=args.dump_detections)
     except (ValueError, OSError, RuntimeError) as exc:
         parser.error(str(exc))
     print(json.dumps(summary, indent=2))
