@@ -1,3 +1,44 @@
+## 2026-11-21 15:11 · Combined the Pi benchmark and pipeline results · Taha (AI: Codex GPT-6)
+- **What:** Reconciled the compiler and tracking pipeline records.
+- **Why it matters:** The presentation can show how throughput changes when the complete tracker runs.
+- **Proof:** The combined Mac test suite passed 288 tests and skipped four.
+- **Slide idea:** Show the detector benchmark beside the full tracking measurement.
+
+## 2026-11-21 15:20 · Hailo detector reaches the complete tracking pipeline · Taha (AI: Codex GPT-6)
+- **What:** Added an optional compiled Hailo detector to the existing video, stabilization, identity and radar command.
+- **Why it matters:** Measures the complete custom detector path rather than borrowing an accelerator-only benchmark.
+- **Proof:** Pi 5 + Hailo-8, full medium 713 frames: 17.776 FPS, IDF1 0.830409, MOTA 0.903101, 6 switches; Mac suite 266 passed, 2 skipped.
+- **Slide idea:** Show the real custom-HEF radar recording and separate throughput from identity accuracy.
+- **Honest limits:** Synchronous path is below 30 FPS; CNN/cloud off; async/decode optimization remains next.
+
+## 2026-11-21 14:25 · Reconciled cloud and pipeline review branches · Taha (AI: Codex GPT-6)
+- **What:** Kept the measured cloud tools alongside the one-command pipeline and retained their aligned PD cache validation.
+- **Why it matters:** Both review branches can land without dropping evaluation evidence or the baseline demo path.
+- **Proof:** Darwin arm64 CPU: combined suite 249 passed, 2 skipped; cloud source/adapter/PD utility exactly match the reviewed cloud branch.
+- **Slide idea:** Show the default no-cloud command and measured cloud comparison side by side.
+- **Honest limits:** Cloud remains experimental and disabled by default.
+
+## 2026-11-21 14:23 · One-command tracking and radar backup · Taha (AI: Codex GPT-6)
+- **What:** Added a video-to-six-column tracking command with optional CNN/cloud and a recorded radar view.
+- **Why it matters:** Reproduce stable-ID tracking and keep an offline presentation backup ready.
+- **Proof:** Darwin arm64 CPU: 241 tests passed; cached practice IDF1 0.721, MOTA 0.781, 4 switches; full hard backup decoded 1,375 frames.
+- **Slide idea:** Show the drone ID box beside the sky radar, then the same six-column evidence file.
+- **Honest limits:** CNN/cloud are opt-in; cached replay is not detector FPS; Hailo backend is not integrated here.
+
+## 2026-11-21 14:30 · Verified cloud against merged CNN code · Taha (AI: Codex GPT-6)
+- **What:** preserved the merged CNN work and independently repeated the cloud comparison.
+- **Why it matters:** keeps the stronger tracker as the demo choice while making experiments reproducible.
+- **Proof:** cached practice replay reproduces IDF1 0.720636 / 0.633149 / 0.633149 for A/B/C; baseline_eval.py independently scores A; merged suite: 243 passed, 2 skipped.
+- **Slide idea:** show baseline radar backup with the measured cloud limitation.
+- **Honest limits:** no completed Colab CNN checkpoint or custom Pi HEF is available.
+
+## 2026-11-21 14:06 · Measured cloud recovery before trusting it · Taha (AI: Codex gpt-6)
+- **What:** compared cloud-assisted identity recovery against the same tracker without cloud and made an offline radar-overlay demo.
+- **Why it matters:** measured evidence prevents false confidence when we track and monitor returning drones.
+- **Proof:** Darwin arm64 CPU: pooled IDF1 0.721 without cloud versus 0.633 with cloud; 4 versus 10 identity switches; 202 tests passed; docs/RESULTS.md and .agent/cloud_results.md.
+- **Slide idea:** show the hard-video radar overlay beside the honest ablation and a correct return rejected by the cloud.
+- **Honest limits:** cloud currently worsens recovery; only three practice videos, no live or Pi speed measurement, and identity probabilities are not calibrated.
+
 ## 2026-11-21 15:02 · Reconciled deployment status with measured device results · Taha (AI: Codex GPT-6)
 - **What:** updated the earlier pending-status notes to the completed custom HEF benchmark and retained artifact-specific compatibility limits.
 - **Why it matters:** keeps the team's deployment handoff consistent with the measured track and monitor demo.
@@ -82,6 +123,12 @@
 - **Slide idea:** show a drone leave and return with its ID, beside the tracker latency and later practice-video scores.
 - **Honest limits:** practice-video accuracy, real stabilization latency, end-to-end FPS and Pi performance are not measured; appearance and belief-grid hooks are empty.
 
+## 2026-11-21 13:07 · Lost-drone possibility clouds · Taha (AI: Codex GPT-6)
+- **What:** lost drones keep weighted ghosts in stabilised sky coordinates; empty sky weakens them and returning detections receive probabilities for each lost ID, a new ID, or uncertainty.
+- **Why it matters:** track and monitor through camera motion and temporary disappearances, using established negative-information tracking theory.
+- **Proof:** Apple M3 Pro CPU, Python 3.13: 78 tests passed; 200-call means with 10 clouds × 256 ghosts and 10 candidates: step 1.347 ms, posterior 0.196 ms, texture map 0.108 ms.
+- **Slide idea:** show ghosts spreading outside the view, fading where the camera sees empty sky, and a returning box scored against lost IDs and a new ID.
+- **Honest limits:** synthetic validation only; live SkyTracker integration, probability calibration, tracking accuracy and Raspberry Pi timing are not measured.
 
 ## 2026-11-21 12:20 · One-command tracking baseline (ByteTrack + BoT-SORT) · Taha (AI: Codex gpt-6.1-sol wrote it, Claude Opus reviewed)
 - **What:** one command scores any YOLO weights with ByteTrack or BoT-SORT on the practice videos, or re-scores saved MOT files (`--score-dir`) so every teammate's numbers are comparable.
