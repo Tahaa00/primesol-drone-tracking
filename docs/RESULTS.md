@@ -428,3 +428,6 @@ Limits: no real detections, Pi or end-to-end validation. All fresh dense runs
 still switch IDs; 8 dense and 2 overtaking fresh runs worsen in IDF1. The
 largest fresh regression is overtaking, 18.25 FPS, seed 104:
 0.784404 → 0.458716. The change remains proposed for lead review.
+
+## 2026-11-21 — Current-main fixed cached motion check
+Darwin arm64 CPU, mainf952e777, same three existing832 caches/cameraoff/defaultconfig except motionweight0 vs2: all three six-column outputs byte-identical; pooled IDF1 .780363944/MOTA .772461752/7switches/10predIDs, easy/medium/hardIDF1 .901320/.955959/.663126. No detector inference, parameter fitting or training. Tracker-only means .145/.169ms are sequential finite replay measurements, not pipelineFPS. Current-main Pi/Hailo performance remains unmeasured; earlier HEF results belong to the frozen older tracker. See docs/MAIN_TRACKER_VALIDATION.md. Host suite406passed4skipped.

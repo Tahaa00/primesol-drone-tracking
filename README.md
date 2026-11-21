@@ -5,7 +5,9 @@ CF Hackathon 2026, Fara Technologies challenge. Detect drones at high FPS and ke
 Detector: OPEN, decide after benchmark on the Pi. Option A: YOLOv8s (default in code; Hailo Model Zoo ~491 FPS on Hailo-8 at 640, batch 1). Option B: YOLO11s (Model Zoo ~111 FPS; possibly more accurate, compile path less proven). Both go Ultralytics .pt -> ONNX -> Hailo DFC -> .hef.
 Deployment target: static ONNX (opset 11, height 576 × width 1024) → Hailo-8 `.hef` on Raspberry Pi 5 + AI HAT+. TensorRT is not used: it runs only on NVIDIA GPUs/Jetson, not on the Hailo-8.
 Compile ONNX with the Hailo Dataflow Compiler on x86 Linux (Colab); compilation runs there, not on the Pi or Mac.
-Tracking: BoT-SORT/ByteTrack → re-ID gallery for re-entry → MOT eval. The current Python demo uses Ultralytics weights; Hailo runtime integration and device FPS are not measured yet.
+Tracking: BoT-SORT/ByteTrack → re-ID gallery for re-entry → MOT eval. The Python pipeline supports Ultralytics weights and Hailo inference. Measured Pi results apply to the frozen sources recorded below; newer tracker changes require separate device validation.
+
+Current-main motion-history check: [fixed cached-detection comparison](docs/MAIN_TRACKER_VALIDATION.md). All three outputs match the zero-weight baseline; current-main Hailo/Pi validation is still separate.
 
 Fara output is exactly `frame,id,left,top,width,height` (six columns, nothing else: no confidence, no extra fields, no option to add them); organisers confirmed only these six are read. Output uses 1-based frames and two decimal places for boxes. Boxes are clipped to each frame; empty boxes are omitted. Track count is unrestricted.
 

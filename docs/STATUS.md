@@ -65,3 +65,7 @@ Paired F3 Pi report complete: all6ONs valid, all4OFF/ON cases independently scor
 F3 report applicability: actual runs use the pinned staged pre-motion-history tracker; current-main22711dd tracker changes and interim B960 checkpoint are not part of these results. Upstream source/binary changes preserved unchanged during main integration; this PR changes documentation only relative to main. Future current-main A/B remains separate, after frozen F1 tests.
 
 F3 report reconciled main22711dd without editing upstream source/binary artifacts; documentation-only diff remains. Combined404hosttests passed6skipped. No current-main hardware adoption claim; frozen pre-motion-history Pi source remains staged for F1 pairing.
+
+Current-main tracker validation (Taha, task/main-tracker-validation): root owns read-only fixed cached-detection A/B of default motion history versus match_motion_weight=0; no fitting, no new detector, no Pi source changes during F1. Scope: tasks/main-tracker-validation.md, docs/MAIN_TRACKER_VALIDATION.md, README index and required STATUS/RESULTS/LEARNINGS/PRESENTATION_LOG records only. E2E worker will separately perform actual-Pi current-main validation after frozen F1 comparisons.
+
+Current-main fixed-cache check complete: all3 predictions byte-identical for motionweight0/default2, pooledIDF1 .780364 and7switches on existing832 caches; no Hailo/Pi claim. Host406tests passed4skipped. Report docs/MAIN_TRACKER_VALIDATION.md. Actual-Pi current-main validation remains separately owned E2E after frozenF1.
