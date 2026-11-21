@@ -1,0 +1,58 @@
+# Compile YOLOv8s for Hailo-8
+
+Run on **x86 Linux with Python 3.10**, using the separately supplied DFC 3.33
+wheel from Hailo's Developer Zone. Read and accept the vendor wheel's licence;
+DFC is proprietary and is not a repository dependency. The existing Ultralytics
+model/export stack uses AGPL-3.0. No model, data, or library is added here.
+
+```bash
+python3.10 -m venv .venv-dfc
+source .venv-dfc/bin/activate
+python -m pip install --upgrade pip
+python -m pip install /path/to/hailo_dataflow_compiler-3.33.0-py3-none-linux_x86_64.whl
+python -m pip install opencv-python 'numpy<2'
+python scripts/hailo/compile_hef.py \
+  --onnx weights/best.onnx --calib-dir data/train/images \
+  --out-dir runs/hailo --hw-arch hailo8 --height 576 --width 1024 \
+  --score-thr 0.05 --iou-thr 0.6 --max-det 50 --calib-size 500 \
+  --opt-level 2 --compression 0
+```
+
+Replace the wheel path with the actual downloaded filename. Follow the wheel's
+host/CUDA requirements for optimization level 2. For a CPU-only trial, use
+`--opt-level 0 --fast-compile`; level 0 reduces optimization quality, and
+`--fast-compile` skips the maximum compiler optimization directive.
+
+Calibration loads up to 500 sorted JPG/JPEG files recursively, letterboxes to
+1024×576 with padding 114, and keeps RGB uint8 NHWC values in 0–255. The inserted
+normalization divides by 255. The default array needs about 844 MiB, in addition
+to DFC's working memory. Fewer available images produce a warning; unreadable
+selected images stop the run.
+
+For translation debugging (no calibration required):
+
+```bash
+python scripts/hailo/compile_hef.py --onnx weights/best.onnx \
+  --out-dir runs/hailo --dry-run
+```
+
+Outputs include parsed and quantized HARs, the translated HN JSON, generated NMS
+JSON and ALLS script, and `runs/hailo/yolov8s_drone_576x1024.hef`.
+Keep generated artifacts under `runs/` and do not commit them. Head names are
+resolved from HN output producers by NHWC shape; ambiguous mappings stop before
+optimization. Each step logs elapsed time and the final ALLS is printed.
+
+**NMS limitation:** the script deliberately omits `engine`, selecting the DFC
+default as requested. This is not a guarantee of on-chip NMS. The official
+[Hailo YOLOv8s ALLS](https://github.com/hailo-ai/hailo_model_zoo/blob/v2.17/hailo_model_zoo/cfg/alls/generic/yolov8s.alls)
+explicitly uses `engine=cpu`; its HEF-integrated postprocessing runs on the host.
+The default engine's behavior in DFC 3.33 is **UNVERIFIED** here. If DFC rejects
+the omitted engine, the script fails without retrying with CPU. A strict
+on-chip requirement needs confirmation of support from Hailo before deployment.
+No DFC or device execution was performed locally.
+
+API/schema references: Hailo's
+[YOLOv8s NMS configuration](https://github.com/hailo-ai/hailo_model_zoo/blob/v2.17/hailo_model_zoo/cfg/postprocess_config/yolov8s_nms_config.json)
+and [HN editor](https://github.com/hailo-ai/hailo_model_zoo/blob/v2.17/hailo_model_zoo/core/hn_editor/layer_splitter.py).
+The generated NMS command uses the documented positional JSON path, rather than
+assuming a `config_path=` keyword is accepted by the ALLS parser.

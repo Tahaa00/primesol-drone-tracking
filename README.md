@@ -18,3 +18,16 @@ Start with [AGENTS.md](AGENTS.md). Results: [docs/RESULTS.md](docs/RESULTS.md).
 After cloning, turn the commit hook on once: `git config core.hooksPath .githooks` (every commit then needs an entry in `PRESENTATION_LOG.md`, see `AGENTS.md` §1).
 
 Contract tests: [tests/test_mot_format.py](tests/test_mot_format.py). Stack decisions: [docs/DECISIONS.md](docs/DECISIONS.md).
+
+Hailo compilation: [scripts/hailo/compile_hef.py](scripts/hailo/compile_hef.py),
+with setup, commands and NMS limitations in [scripts/hailo/README.md](scripts/hailo/README.md).
+
+Pi runtime benchmark (NumPy/OpenCV/HailoRT only): [scripts/pi/bench_pi.py](scripts/pi/bench_pi.py).
+Run `python3 scripts/pi/bench_pi.py --mode full --hef drone.hef --video clip.mp4 --decoder ffmpeg --decode-scale --frames 300 --out mot.txt --json results.json`.
+Use `--mode decode --video clip.mp4` to compare OpenCV and ffmpeg, or `--mode infer --hef drone.hef` for inference only.
+Warmup defaults to 30 additional frames; measurements exclude warmup, while MOT output includes it.
+Full mode overlaps decode, inference and tracking with bounded queues; latency includes queue waits and MOT writes.
+The HEF must expose one NHWC image input and one HAILO_NMS_BY_CLASS output; RGB bytes are submitted to inference.
+Stock multi-class HEFs track all classes together; use the one-class drone HEF for the drone demo.
+Placeholder tracker: [src/primesol/simple_track.py](src/primesol/simple_track.py); synthetic ID tests: [tests/test_simple_track.py](tests/test_simple_track.py).
+Task scope: [tasks/hailo-pi.md](tasks/hailo-pi.md). Pi throughput remains unmeasured.

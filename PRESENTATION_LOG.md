@@ -2,6 +2,20 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 12:08 · Pi benchmark and placeholder stable IDs · Taha (AI: Codex GPT-6)
+- **What:** added decode, inference and pipelined tracking benchmarks with stage timings, JSON results and six-column MOT output.
+- **Why it matters:** measures where the Pi spends time while we track and monitor, and preserves frame coordinates for scoring.
+- **Proof:** Mac arm64/Python 3.13: 27 pytest checks passed; compilation and synthetic-video/fake-device pipeline smoke passed.
+- **Slide idea:** show the Pi's measured decode/resize/inference/tracking times beside its MOT output after a device run.
+- **Honest limits:** Pi FPS and real HailoRT execution are not measured; tracker is a placeholder and ffmpeg execution was not tested locally.
+
+## 2026-11-21 12:08 · Prepared the Hailo compiler handoff · Taha (AI: Codex GPT-6)
+- **What:** added an ONNX-to-HEF script with image calibration, automatic head matching and saved compilation checkpoints.
+- **Why it matters:** gives the team a repeatable path to prepare the drone detector for the track and monitor demo.
+- **Proof:** 35 tests passed on Mac arm64 with Python 3.10 (repository tests plus temporary compiler checks); Python syntax checks passed.
+- **Slide idea:** show the export, calibration and compile checkpoints beside the Pi demo.
+- **Honest limits:** DFC and device performance not measured; default-engine NMS is not verified as on-chip.
+
 ## 2026-11-21 10:45 · MOT output trimmed to the 6 columns organisers read · Taha (AI: Claude Opus 5.5 review, Codex gpt-6.1-sol)
 - **What:** tracker output is exactly `frame,id,left,top,width,height` (6 columns), as the organisers confirmed only these are read. No confidence, no extra fields, no option to add them.
 - **Why it matters:** our submission file matches exactly what the scorer reads, and our own evaluator now scores 6-column predictions against Fara's 9-column gt (motmetrics' loader silently dropped every row of a 6-column file before).
