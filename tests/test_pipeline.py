@@ -353,3 +353,45 @@ def test_motion_bridge_cli_reaches_tracker(tmp_path, monkeypatch, mode):
     baseline = tmp_path / 'baseline.txt'
     replay_cache(cache, baseline, TrackerConfig(reentry_motion_bridge=mode == 'on'))
     assert output.read_bytes() == baseline.read_bytes()
+
+
+@pytest.mark.parametrize('velocity,support', [(None, None), ('off', 0), ('on', 0), ('off', .25), ('on', .25), ('on', .75)])
+def test_combo_cli_reaches_tracker_and_matches_replay(tmp_path, monkeypatch, velocity, support):
+    import run_pipeline as module
+    source, cache = fixture_video(tmp_path), fixture_cache(tmp_path)
+    seen = []
+    original = module.SkyTracker
+
+    def capture(fps, width, height, cfg):
+        seen.append((cfg.active_velocity_evidence, cfg.output_min_support_s))
+        return original(fps, width, height, cfg)
+
+    monkeypatch.setattr(module, 'SkyTracker', capture)
+    output = tmp_path / 'combo.txt'
+    argv = ['--source', str(source), '--cache', str(cache), '--out', str(output), '--motion-bridge', 'on']
+    if velocity is not None:
+        argv += ['--active-velocity-evidence', velocity]
+    if support is not None:
+        argv += ['--output-min-support-s', str(support)]
+    main(argv)
+    assert seen == [(velocity == 'on', support or 0)]
+    baseline = tmp_path / 'replay.txt'
+    replay_cache(cache, baseline, TrackerConfig(reentry_motion_bridge=True,
+                 active_velocity_evidence=velocity == 'on', output_min_support_s=support or 0))
+    assert output.read_bytes() == baseline.read_bytes()
+    lines = output.read_text().splitlines()
+    assert lines == sorted(lines, key=lambda line: tuple(map(int, line.split(',')[:2])))
+
+
+@pytest.mark.parametrize('value', ['-1', 'nan', 'inf'])
+def test_support_cli_rejects_invalid_duration(tmp_path, value):
+    source, cache = fixture_video(tmp_path), fixture_cache(tmp_path)
+    with pytest.raises(SystemExit):
+        main(['--source', str(source), '--cache', str(cache), '--out', str(tmp_path/'bad.txt'),
+              '--output-min-support-s', value])
+
+
+def test_velocity_cli_rejects_invalid_mode(tmp_path):
+    with pytest.raises(SystemExit):
+        main(['--source', 'unused', '--cache', 'unused', '--out', str(tmp_path/'bad.txt'),
+              '--active-velocity-evidence', 'invalid'])

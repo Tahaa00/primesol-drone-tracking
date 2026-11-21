@@ -1,7 +1,8 @@
 """Detector-independent identity tracking in camera-stabilised sky coordinates.
 
-Only measured detections are emitted. ``backfill`` and opt-in ``birth_guard``
-LOST reuse can return earlier tentative observations; sort by Track.frame.
+Only measured detections are emitted. Opt-in output support confirmation,
+``backfill`` and ``birth_guard`` LOST reuse can return earlier observations;
+sort by Track.frame.
 No image, detector, or stabilizer dependency is needed to run this module.
 """
 from collections import deque
@@ -93,12 +94,21 @@ class TrackerConfig:
 
     # Opt-in short-gap re-entry using coherent fast motion on both sides.
     reentry_motion_bridge: bool = False
+    # Allow coherent measured fast flight to expand the visible velocity cap.
+    active_velocity_evidence: bool = False
+    # Delay first output until an ID has this much measured support (hits/fps).
+    # Release its buffered measurements on promotion; zero preserves output.
+    output_min_support_s: float = 0.0
 
     @property
     def appearance_enabled(self):
         return bool(self.appearance_weight or self.appearance_tiebreak is not None)
 
     def __post_init__(self):
+        if not isinstance(self.active_velocity_evidence, bool):
+            raise ValueError("active_velocity_evidence must be bool")
+        if not np.isfinite(self.output_min_support_s) or self.output_min_support_s < 0:
+            raise ValueError("output_min_support_s must be finite and nonnegative")
         if not isinstance(self.reentry_motion_bridge, bool):
             raise ValueError("reentry_motion_bridge must be bool")
         if not isinstance(self.match_uncertainty_penalty, bool):
@@ -282,6 +292,7 @@ class SkyTracker:
         self.reentries = 0
         self._dt = 1 / self.fps
         self._motion_blind = False
+        self._output_support = {}
 
     def _notify_terms(self, method, *args):
         for term in self.cfg.reentry_terms:
@@ -330,7 +341,22 @@ class SkyTracker:
         dt, cfg = self._dt, self.cfg
         F = np.eye(4)
         F[0, 2] = F[1, 3] = dt
-        track.x[2:] = self._bounded_velocity(track.x[2:], track.size)
+        if cfg.active_velocity_evidence and track.status == "active" and not blind:
+            velocity = track.x[2:]
+            limit = cfg.max_speed_boxes_s * max(track.size)
+            # Three consecutive, unambiguous measurements establish local speed.
+            # Reject gaps, overlap and reversals; never relax LOST prediction.
+            samples = list(track.history)[-3:]
+            if (len(samples) == 3 and all(h.get("motion_reliable", True) for h in samples)
+                    and all(abs(samples[i+1]["time_s"] - samples[i]["time_s"] - dt) < 1e-8
+                            for i in range(2))):
+                steps = np.diff([h["centre"] for h in samples], axis=0) / dt
+                if np.dot(steps[0], steps[1]) > 0:
+                    limit = max(limit, min(4 * limit, 2 * np.linalg.norm(steps.mean(axis=0))))
+            speed = np.linalg.norm(velocity)
+            track.x[2:] = velocity * (limit / speed) if speed > limit else velocity
+        else:
+            track.x[2:] = self._bounded_velocity(track.x[2:], track.size)
         if track.status == "lost":
             decay = np.exp(-dt / cfg.velocity_decay_s)
             F[0, 2] = F[1, 3] = cfg.velocity_decay_s * (1 - decay)
@@ -713,9 +739,11 @@ class SkyTracker:
     def step(self, dets, T_img2sky, blind=False, frame_bgr=None) -> list[Track]:
         """Advance one frame; dets are image-space [x1,y1,x2,y2,score].
 
-        T maps image points into first-frame sky coordinates. With backfill=True
-        or short birth_guard LOST reuse, Tracks can refer to previous frames;
-        each (frame, ID) occurs once.
+        T maps image points into first-frame sky coordinates. With backfill=True,
+        output_min_support_s or short birth_guard LOST reuse, Tracks can refer
+        to previous frames; each (frame, ID) occurs once. Output confirmation
+        counts measured samples / fps, so sparse sightings can wait longer
+        than the configured duration. Unpromoted buffers expire with their ID.
         on_frame runs once before joint re-entry; visible IDs are excluded.
         """
         dets = np.asarray(dets, dtype=float)
@@ -817,7 +845,7 @@ class SkyTracker:
         # Keep a separate reliable motion history while observations overlap.
         # Ordinary Kalman updates and emitted measurements are unaffected.
         motion_clear = np.full(len(dets), not blind, dtype=bool)
-        if (cfg.match_motion_weight or cfg.reentry_motion_bridge) and len(dets) > 1:
+        if (cfg.match_motion_weight or cfg.reentry_motion_bridge or cfg.active_velocity_evidence) and len(dets) > 1:
             overlap = np.all(np.minimum(dets[:, None, 2:4], dets[None, :, 2:4])
                              > np.maximum(dets[:, None, :2], dets[None, :, :2]), axis=2)
             np.fill_diagonal(overlap, False)
@@ -827,7 +855,7 @@ class SkyTracker:
         visible_objects = np.array([id(t) for t in visible_tracks])
         for track, index in matches:
             reliable = bool(motion_clear[index])
-            if reliable and (cfg.match_motion_weight or cfg.reentry_motion_bridge) and len(visible_tracks) > 1:
+            if reliable and (cfg.match_motion_weight or cfg.reentry_motion_bridge or cfg.active_velocity_evidence) and len(visible_tracks) > 1:
                 nearby = np.all(np.abs(predicted_centres - centres[index])
                                 < (predicted_sizes + sizes[index]) / 2, axis=1)
                 reliable = not np.any(nearby & (visible_objects != id(track)))
@@ -907,4 +935,22 @@ class SkyTracker:
             else:
                 observation.track_id = track.track_id
                 output.append(observation)
+        if cfg.output_min_support_s:
+            # Output-only confirmation: estimates never count, and suppressing
+            # a short ID must not alter association, cardinality or re-entry.
+            live_ids = {t.track_id for t in self.tracks if t.track_id is not None}
+            self._output_support = {identity: state for identity, state in self._output_support.items()
+                                    if identity in live_ids}
+            released = []
+            for observation in sorted(output, key=lambda t: (t.frame, t.track_id)):
+                state = self._output_support.setdefault(observation.track_id, [0, []])
+                if state[1] is None:
+                    released.append(observation)
+                    continue
+                state[0] += 1
+                state[1].append(observation)
+                if state[0] / self.fps + 1e-9 >= cfg.output_min_support_s:
+                    released.extend(state[1])
+                    state[1] = None
+            output = released
         return sorted(output, key=lambda t: (t.frame, t.track_id))

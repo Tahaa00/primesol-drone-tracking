@@ -105,7 +105,7 @@ class DetectionDump:
 
 
 def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=None, cnn_threshold=None,
-                 cloud_enabled=False, demo=None, device='cpu', imgsz=832, max_frames=0, decoder='auto', demo_height=720, camera_correction='off', dump_detections=None, motion_bridge='off'):
+                 cloud_enabled=False, demo=None, device='cpu', imgsz=832, max_frames=0, decoder='auto', demo_height=720, camera_correction='off', dump_detections=None, motion_bridge='off', active_velocity_evidence='off', output_min_support_s=0.0):
     source, output = Path(source), Path(output)
     if source.resolve() == output.resolve() or (demo and Path(demo).resolve() in (source.resolve(), output.resolve())):
         raise ValueError('Source, MOT output and demo must have different paths')
@@ -121,6 +121,10 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
         raise ValueError('camera-correction must be on or off')
     if motion_bridge not in ('on', 'off'):
         raise ValueError('motion-bridge must be on or off')
+    if active_velocity_evidence not in ('on', 'off'):
+        raise ValueError('active-velocity-evidence must be on or off')
+    if not np.isfinite(output_min_support_s) or output_min_support_s < 0:
+        raise ValueError('output-min-support-s must be finite and nonnegative')
     if cnn is not None and (cnn_threshold is None or not 0 <= cnn_threshold <= 1):
         raise ValueError('CNN requires a valid frozen validation threshold')
     if decoder not in ('auto','opencv','ffmpeg'):
@@ -143,7 +147,9 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
     if data is not None and not np.allclose([fps, width, height], [data['fps'], data['width'], data['height']]):
         cap.release()
         raise ValueError('Video/cache FPS or dimensions differ')
-    cfg = TrackerConfig(reentry_motion_bridge=motion_bridge == 'on')
+    cfg = TrackerConfig(reentry_motion_bridge=motion_bridge == 'on',
+                        active_velocity_evidence=active_velocity_evidence == 'on',
+                        output_min_support_s=output_min_support_s)
     cloud = None
     if cloud_enabled:
         from primesol.cloud_term import CloudReentryTerm
@@ -184,6 +190,7 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
             resources.callback(writer.release)
             if not writer.isOpened():
                 raise ValueError('Cannot open demo video writer')
+        buffered_output = []
         with temporary.open('w') as handle:
             for packet in packets:
                 frame_start = packet.started
@@ -238,7 +245,10 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
                 for track in tracks:
                     line = track.to_mot(img_w=width, img_h=height)
                     if line is not None:
-                        handle.write(line + '\n')
+                        if cfg.output_min_support_s:
+                            buffered_output.append((track.frame, track.track_id, line))
+                        else:
+                            handle.write(line + '\n')
                         rows += 1
                         identities.add(track.track_id)
                 stages['write'] = (time.perf_counter() - stage_start) * 1000
@@ -251,6 +261,8 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
                 for key, value in stages.items():
                     stage_times[key].append(value)
                 frame_times.append((time.perf_counter() - frame_start) * 1000)
+            if cfg.output_min_support_s:
+                handle.writelines(line + '\n' for _, _, line in sorted(buffered_output))
         if not frame_num:
             raise ValueError('Source video contained no decoded frames')
         if expected_frames is not None and data is None:
@@ -279,6 +291,7 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
                'hardware': f'{platform.system()} {platform.machine()}', 'device': 'hailo' if detector is not None else device,
                'detector': detector.metadata() if detector is not None else {'backend': 'cache' if data is not None else 'ultralytics'},
                'cnn_enabled': cnn is not None, 'cnn_rejected': rejected, 'cnn_capped': capped,
+               'active_velocity_evidence': active_velocity_evidence, 'output_min_support_s': output_min_support_s,
                'motion_bridge': motion_bridge, 'cloud_enabled': cloud_enabled, 'source_fps': fps, 'source_frame_count_hint': expected_frames, 'reentries': tracker.reentries}
     output.with_suffix(output.suffix + '.json').write_text(json.dumps(summary, indent=2) + '\n')
     return summary
@@ -304,6 +317,8 @@ def main(argv=None):
     parser.add_argument('--demo', help='Write annotated radar MP4 backup')
     parser.add_argument('--camera-correction', choices=['on','off'], default='off', help='CameraMotion correction; off follows the shared default, on restores stabilization')
     parser.add_argument('--motion-bridge', choices=['on', 'off'], default='off', help='Experimental short-gap re-entry motion bridge; default off')
+    parser.add_argument('--active-velocity-evidence', choices=['on', 'off'], default='off', help='Experimental measured active velocity evidence; default off')
+    parser.add_argument('--output-min-support-s', type=float, default=0.0, help='Measured support before releasing buffered output in seconds; default 0')
     parser.add_argument('--demo-height', type=int, default=720, help='Maximum encoded height after source-coordinate overlay; 0 preserves full resolution')
     parser.add_argument('--device', default='cpu')
     parser.add_argument('--imgsz', type=int, default=832)
@@ -335,7 +350,7 @@ def main(argv=None):
                 detector = resources.enter_context(HailoDetector(args.hef, score_calibration=args.hef_score_calibration, classes=args.hailo_class, inflight=0 if args.hailo_sync else args.hailo_inflight))
             summary = run_pipeline(args.source, args.out, model=model, cache=args.cache, detector=detector, cnn=runner,
                                    cnn_threshold=threshold, cloud_enabled=args.cloud, demo=args.demo,
-                                   device=args.device, imgsz=args.imgsz, max_frames=args.max_frames, decoder=args.decoder, demo_height=args.demo_height, camera_correction=args.camera_correction, dump_detections=args.dump_detections, motion_bridge=args.motion_bridge)
+                                   device=args.device, imgsz=args.imgsz, max_frames=args.max_frames, decoder=args.decoder, demo_height=args.demo_height, camera_correction=args.camera_correction, dump_detections=args.dump_detections, motion_bridge=args.motion_bridge, active_velocity_evidence=args.active_velocity_evidence, output_min_support_s=args.output_min_support_s)
     except (ValueError, OSError, RuntimeError) as exc:
         parser.error(str(exc))
     print(json.dumps(summary, indent=2))

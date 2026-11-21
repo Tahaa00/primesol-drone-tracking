@@ -97,11 +97,11 @@ def replay_cache(cache_path, prediction, cfg, camera_correction=False):
                     continue
                 ids.add(track.track_id)
                 counts[track.frame] = counts.get(track.frame, 0) + 1
-                if cfg.backfill:
+                if cfg.backfill or cfg.output_min_support_s:
                     buffered.append((track.frame, track.track_id, line))
                 else:
                     handle.write(line + "\n")
-        if cfg.backfill:
+        if cfg.backfill or cfg.output_min_support_s:
             handle.writelines(line + "\n" for _, _, line in sorted(buffered))
     return {"video": Path(cache_path).stem, "frames": len(data["frames"]),
             "width": width, "height": height, "source_fps": float(data["fps"]),
