@@ -31,7 +31,7 @@ pip install -r requirements.txt
 ```
 One-command pipeline on a clip (tracks), then an annotated video drawn from the tracks:
 ```
-python scripts/run_pipeline.py --source path/to/video.mp4 --weights weights/yolo26n_drone_b960.pt --imgsz 960 --out runs/demo/tracks.txt --device cuda:0
+python scripts/run_pipeline.py --source path/to/video.mp4 --weights weights/yolo26n_drone_b960.pt --imgsz 960 --device cuda:0
 python scripts/render_mot_video.py --video path/to/video.mp4 --mot runs/demo/tracks.txt --out runs/demo/tracked.mp4
 ```
 Detection caches, then the ID / recovery evaluation on the practice folder (the path the ID work uses):

@@ -95,8 +95,21 @@ def test_stream_counts_empty_frames_and_uses_track_writer(tmp_path, monkeypatch)
     fake_cv2.CAP_PROP_FRAME_HEIGHT = 2
     fake_cv2.CAP_PROP_FPS = 3
     fake_cv2.CAP_PROP_FRAME_COUNT = 4
-    fake_cv2.VideoCapture = lambda _: SimpleNamespace(
-        isOpened=lambda: True, get=lambda prop: {1: 100, 2: 80, 3: 9, 4: 3}[prop], release=lambda: None)
+    wall_clock = [1_700_000_000.0]
+    import primesol.evaluation as evaluation
+    import time
+    monkeypatch.setattr(evaluation, "time", SimpleNamespace(time=lambda: wall_clock[0], perf_counter=time.perf_counter))
+
+    def capture(_):
+        images = iter([np.full((80, 100, 3), f, dtype=np.uint8) for f in (1, 2, 3)])
+        def read():
+            image = next(images, None)
+            wall_clock[0] += 1
+            return image is not None, image
+        return SimpleNamespace(isOpened=lambda: True, get=lambda prop: {1: 100, 2: 80, 3: 9, 4: 3}[prop],
+                               read=read, release=lambda: None)
+
+    fake_cv2.VideoCapture = capture
     fake_torch = ModuleType("torch")
     fake_ultralytics = ModuleType("ultralytics")
     calls, instances = [], []
@@ -117,10 +130,15 @@ def test_stream_counts_empty_frames_and_uses_track_writer(tmp_path, monkeypatch)
 
         def track(self, **kwargs):
             calls.append(kwargs)
-            yield SimpleNamespace(boxes=None)
-            yield SimpleNamespace(boxes=SimpleNamespace(id=None))
-            yield SimpleNamespace(boxes=SimpleNamespace(
-                id=Tensor([7, 8]), xyxy=Tensor([[-1, -2, 101, 81], [110, 0, 120, 5]]), conf=Tensor([0.9, 0.8])))
+            index = kwargs["source"][0, 0, 0]
+            wall_clock[0] += .25
+            if index == 1:
+                return [SimpleNamespace(boxes=None)]
+            if index == 2:
+                return [SimpleNamespace(boxes=SimpleNamespace(id=None))]
+            return [SimpleNamespace(boxes=SimpleNamespace(
+                id=Tensor([7, 8]), xyxy=Tensor([[-1, -2, 101, 81], [110, 0, 120, 5]]), conf=Tensor([0.9, 0.8])))]
+
 
     fake_ultralytics.YOLO = Model
     for name, module in (("cv2", fake_cv2), ("torch", fake_torch), ("ultralytics", fake_ultralytics)):
@@ -129,19 +147,22 @@ def test_stream_counts_empty_frames_and_uses_track_writer(tmp_path, monkeypatch)
     for index in range(2):
         prediction = tmp_path / f"{index}.txt"
         row = evaluate_video(tmp_path / "video.mp4", prediction, args, "cpu")
-        assert prediction.read_text() == "3,7,0.00,0.00,100.00,80.00\n"
+        fields = [line.split(",") for line in prediction.read_text().splitlines()]
+        assert [",".join(row[:6]) for row in fields] == [
+            "1,-1,0,0,0,0", "2,-1,0,0,0,0", "3,7,0.00,0.00,100.00,80.00"]
+        assert all(len(row) == 8 and float(row[7]) - float(row[6]) == .25 for row in fields)
         assert row["frames"] == 3
         assert row["predicted_ids"] == 1
         assert (row["width"], row["height"], row["source_fps"]) == (100, 80, 9)
     assert instances == ["weights.pt", "weights.pt"]
-    assert all(call["stream"] and call["persist"] for call in calls)
+    assert len(calls) == 6 and all(call["persist"] for call in calls)
 
 
-@pytest.mark.parametrize("columns", [6, 7, 9])
+@pytest.mark.parametrize("columns", [6, 7, 8, 9])
 def test_saved_prediction_columns_have_identical_metrics(tmp_path, columns):
     expected = score_sequences([synthetic(tmp_path)], ["seq"])
     pred = tmp_path / "pred.txt"
-    suffix = {6: "", 7: ",0.8", 9: ",0.8,1,1"}[columns]
+    suffix = {6: "", 7: ",0.8", 8: ",1763740800.412,1763740800.447", 9: ",0.8,1,1"}[columns]
     pred.write_text("\n".join(line + suffix for line in pred.read_text().splitlines()) + "\n")
     assert score_sequences([mot_accumulator(tmp_path / "gt.txt", pred)], ["seq"]) == expected
 
@@ -190,3 +211,30 @@ def test_tracker_configs_load_in_ultralytics(name):
     config = IterableSimpleNamespace(**YAML.load(path))
     tracker = {"botsort": BOTSORT, "bytetrack": BYTETracker}[name](config, frame_rate=30)
     assert tracker.args.tracker_type == name
+
+
+def test_timed_results_keep_empty_frames_out_of_scores(tmp_path):
+    from types import SimpleNamespace
+    from primesol.evaluation import load_mot, run_baseline
+    from primesol.mot_io import replay_matches
+
+    seq = tmp_path / "clips" / "sample"
+    seq.mkdir(parents=True)
+    (seq / "video.mp4").touch()
+    (seq / "gt.txt").write_text("2,3,0,0,4,5,1,1,1\n")
+    predictions = seq / "detection.txt"
+    predictions.write_text("1,-1,0,0,0,0,100.001,100.2\n"
+                           "2,3,0,0,4,5,101.001,101.2\n"
+                           "3,-1,0,0,0,0,102.001,102.2\n")
+    (seq.parent / "sample.txt").write_text("")  # The canonical file takes precedence.
+    data = load_mot(predictions)
+    assert list(data.index) == [(2, 3)]
+    assert data.iloc[0]["Confidence"] == 1 and data.iloc[0]["TimeAnswer"] == 101.2
+    assert replay_matches(predictions, b"2,3,0.00,0.00,4.00,5.00\n")
+    assert not replay_matches(predictions, b"2,8,0,0,4,5\n")
+    args = SimpleNamespace(score_dir=seq.parent, videos=seq.parent, out=tmp_path / "metrics",
+                           tracker=Path(__file__).resolve().parents[1] / "configs/bytetrack_drone.yaml",
+                           imgsz=832, conf=.1, iou=.5, save_video=False)
+    rows, overall = run_baseline(args)
+    assert rows[0]["frames"] == 3 and overall["predicted_ids"] == 1
+    assert overall["metrics"]["num_false_positives"] == 0 and overall["metrics"]["idf1"] == 1

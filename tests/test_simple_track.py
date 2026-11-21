@@ -182,16 +182,47 @@ def test_full_fake_device_video(tmp_path, monkeypatch, backend, decode_proc, inf
     args = bench_args(tmp_path, video=video, decoder=backend, decode_proc=decode_proc, inflight=inflight,
                       decode_scale=backend == "ffmpeg", warmup=4, frames=30)
     monkeypatch.setattr(bench, "Hailo", FakeHailo)
+    before = time.time()
     result = bench.full(args)
+    after = time.time()
     assert result["frames"] == 12  # EOF drains a partly filled window.
     assert result["decode_proc"] == decode_proc
     assert result["decoder"] == backend and result["inflight"] == inflight
     assert result["sync"] is False
     assert all(v >= 0 for v in result["stage_mean_ms"].values())
     rows = [line.split(",") for line in Path(args.out).read_text().splitlines()]
-    assert all(len(row) == 6 for row in rows)
+    assert all(len(row) == 8 for row in rows)
     assert [int(row[0]) for row in rows] == list(range(1, 17))
     assert {row[1] for row in rows} == {"1"}
+    assert all([float(value) for value in row[2:6]] == pytest.approx([6.4, 0, 32, 30.4]) for row in rows)
+    assert all(before <= float(row[6]) <= float(row[7]) <= after for row in rows)
+
+
+def test_full_default_file_records_worker_receipt_and_tracker_answer(tmp_path, monkeypatch):
+    video = synthetic_video(tmp_path)
+    args = bench_args(tmp_path, video=video, sync=True, out=None, frames=None, warmup=3)
+    detections = np.array([[0.1, 0.1, 0.6, 0.6, 0.9],
+                           [0.2, 0.6, 0.7, 0.8, 0.9]], np.float32)
+    worker_receipts = (1_700_000_000 + i for i in range(100))
+    answers = (1_700_000_100 + i for i in range(100))
+
+    def wall_time():
+        return next(answers) if threading.current_thread() is threading.main_thread() else next(worker_receipts)
+
+    responses = iter([detections, [], *([detections] * 14)])
+    monkeypatch.setattr(bench, "time", SimpleNamespace(time=wall_time))
+    monkeypatch.setattr(FakeHailo, "infer", lambda self, data: [[next(responses)]])
+    monkeypatch.setattr(bench, "Hailo", FakeHailo)
+    result = bench.full(args)
+    rows = [line.split(",") for line in (tmp_path / "detection.txt").read_text().splitlines()]
+    assert result["mot_rows"] == len(rows) == 31
+    assert result["frames"] == 13  # Warmup excluded from metrics, present in output.
+    assert [row[1] for row in rows[:2]] == ["1", "2"]
+    assert rows[2][:6] == ["2", "-1", "0", "0", "0", "0"]
+    assert rows[-1][0] == "16"
+    for row in rows:
+        offset = int(row[0]) - 1
+        assert [float(value) for value in row[6:]] == [1_700_000_000 + offset, 1_700_000_100 + offset]
 
 
 def test_callback_error_is_reported_in_json(tmp_path, monkeypatch):
@@ -356,6 +387,7 @@ def test_cli_decode_defaults_and_run_config(tmp_path, monkeypatch, flags, decode
 
     def fake_full(args):
         assert args.decoder == decoder and args.decode_scale == scaled
+        assert args.frames is None and args.out == "detection.txt"
         return bench.summarize("full", {}, 1, [1], **bench.config(args))
 
     monkeypatch.setattr(bench, "full", fake_full)

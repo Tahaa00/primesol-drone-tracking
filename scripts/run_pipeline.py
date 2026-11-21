@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Video -> YOLO or Hailo -> optional CNN -> sky ID recovery -> six-column MOT.
+"""Video -> YOLO or Hailo -> optional CNN -> sky ID recovery -> Fara detection.txt.
 
 Headless: no video is written here. Draw videos afterwards from the finished MOT
 (scripts/render_mot_video.py), so every box lands on its own frame.
@@ -7,7 +7,8 @@ Cloud is experimental and disabled by default. --cache replays existing detectio
 and camera transforms offline; its timing is not inference speed.
 """
 import argparse
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack
+from dataclasses import dataclass, field
 import json
 from pathlib import Path
 import platform
@@ -19,24 +20,11 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from primesol.branchfilter import FrameBuffer
+from primesol.result_format import result_path, staged_path, write_result_frame
 from primesol.skytrack import SkyTracker, TrackerConfig
 from primesol.stabilize import CameraMotion
 from primesol.video_stream import VideoFrames
 from eval_idlayer import load_cache
-
-
-@contextmanager
-def _staged_output(temporary, destination):
-    """Publish the completed file after the decoder and writer close successfully."""
-    try:
-        yield temporary
-        temporary.replace(destination)
-    except BaseException as error:
-        try:
-            temporary.unlink(missing_ok=True)
-        except OSError as cleanup_error:
-            error.add_note(f'Could not remove {temporary.name}: {cleanup_error}')
-        raise
 
 
 class DetectionDump:
@@ -67,11 +55,60 @@ class DetectionDump:
                 fps=np.float64(fps), n_frames=np.int64(n))
 
 
-def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=None, cnn_threshold=None,
+@dataclass
+class FrameResult:
+    started: float
+    received: float
+    boxes: list = field(default_factory=list)
+    answered: float | None = None
+
+
+class OrderedResults:
+    """Timestamp a frame when its last pending decision resolves; write in video order."""
+
+    def __init__(self, stream, width, height):
+        self.stream, self.width, self.height = stream, width, height
+        self.frames = {}
+        self.next_frame = 1
+        self.pending = set()
+        self.detections = self.rows = 0
+        self.identities = set()
+        self.frame_times = []
+
+    def update(self, frame, packet, tracks, pending, answered):
+        self.frames[frame] = FrameResult(packet.started, packet.time_got_frame)
+        for track in tracks:
+            line = track.to_mot(img_w=self.width, img_h=self.height)
+            if line is not None:
+                self.frames[track.frame].boxes.append((track.track_id, line))
+                self.detections += 1
+                self.identities.add(track.track_id)
+        self.pending.add(frame)
+        self._finalize(self.pending - pending, answered)
+        self.pending = pending
+
+    def finish(self):
+        # At EOF, no future observation can promote the remaining held boxes.
+        self._finalize(self.pending, time.time())
+
+    def _finalize(self, completed, answered):
+        for frame in completed:
+            self.frames[frame].answered = answered
+        while self.next_frame in self.frames:
+            result = self.frames[self.next_frame]
+            if result.answered is None:
+                break
+            lines = [line for _, line in sorted(result.boxes)]
+            write_result_frame(self.stream, self.next_frame, lines, result.received, result.answered)
+            self.rows += max(1, len(lines))
+            self.frame_times.append((time.perf_counter() - result.started) * 1000)
+            del self.frames[self.next_frame]
+            self.next_frame += 1
+
+
+def run_pipeline(source, output=None, *, model=None, cache=None, detector=None, cnn=None, cnn_threshold=None,
                  cloud_enabled=False, device='cpu', imgsz=832, max_frames=0, decoder='auto', camera_correction='off', dump_detections=None, motion_bridge='off', active_velocity_evidence='off', output_min_support_s=0.0):
-    source, output = Path(source), Path(output)
-    if source.resolve() == output.resolve():
-        raise ValueError('Source and MOT output must have different paths')
+    source, output = Path(source), result_path(source, output)
     if dump_detections and Path(dump_detections).resolve() in {
             Path(p).resolve() for p in (source, output, cache) if p is not None}:
         raise ValueError('Detection dump must have a separate path')
@@ -125,25 +162,23 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
             mask = data['frame_index'] == index
             cached[int(index)] = np.column_stack((data['boxes'][mask], data['scores'][mask]))
     output.parent.mkdir(parents=True, exist_ok=True)
-    rows, identities, frame_num, capped, rejected = 0, set(), 0, 0, 0
-    frame_times = []
+    frame_num, capped, rejected = 0, 0, 0
     stage_times = {key: [] for key in ('decode','detector','stabilize','cnn','track','write')}
     start = time.perf_counter()
     with ExitStack() as outputs, ExitStack() as resources:
         resources.callback(cap.release)
-        temporary = outputs.enter_context(_staged_output(output.with_name(output.name + '.partial'), output))
+        temporary = outputs.enter_context(staged_path(output))
         if dump is not None:
             dump_path = Path(dump_detections)
             dump_path.parent.mkdir(parents=True, exist_ok=True)
-            dump_temp = outputs.enter_context(_staged_output(dump_path.with_name(dump_path.name + '.partial'), dump_path))
+            dump_temp = outputs.enter_context(staged_path(dump_path))
         frames = resources.enter_context(VideoFrames(cap, source, width, height, decoder, max_frames))
         packets = detector.stream(frames,threshold=cfg.lo) if detector is not None and hasattr(detector,'stream') else frames
         if hasattr(packets,'close'):
             resources.callback(packets.close)
-        buffered_output = []
         with temporary.open('w') as handle:
+            results = OrderedResults(handle, width, height)
             for packet in packets:
-                frame_start = packet.started
                 image = packet.image
                 frame_num += 1
                 stages = dict.fromkeys(stage_times, 0.0)
@@ -190,23 +225,14 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
                 if dump is not None:
                     dump.append(dets, transform, blind, stages['stabilize'])
                 tracks = tracker.step(dets, transform, blind)
+                answered = time.time()
                 stages['track'] = (time.perf_counter() - stage_start) * 1000
                 stage_start = time.perf_counter()
-                for track in tracks:
-                    line = track.to_mot(img_w=width, img_h=height)
-                    if line is not None:
-                        if cfg.output_min_support_s:
-                            buffered_output.append((track.frame, track.track_id, line))
-                        else:
-                            handle.write(line + '\n')
-                        rows += 1
-                        identities.add(track.track_id)
+                results.update(frame_num, packet, tracks, tracker.pending_output_frames(), answered)
                 stages['write'] = (time.perf_counter() - stage_start) * 1000
                 for key, value in stages.items():
                     stage_times[key].append(value)
-                frame_times.append((time.perf_counter() - frame_start) * 1000)
-            if cfg.output_min_support_s:
-                handle.writelines(line + '\n' for _, _, line in sorted(buffered_output))
+            results.finish()
         if not frame_num:
             raise ValueError('Source video contained no decoded frames')
         if expected_frames is not None and data is None:
@@ -221,7 +247,9 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
         if dump is not None:
             dump.save(dump_temp, width, height, fps)
     elapsed = time.perf_counter() - start
-    summary = {'frames': frame_num, 'rows': rows, 'predicted_ids': len(identities),
+    frame_times = results.frame_times
+    summary = {'frames': frame_num, 'rows': results.detections, 'result_rows': results.rows,
+               'predicted_ids': len(results.identities),
                'seconds': elapsed, 'processing_fps': frame_num / elapsed,
                'frame_latency_ms': {'mean': float(np.mean(frame_times)), 'p50': float(np.percentile(frame_times,50)),
                                     'p95': float(np.percentile(frame_times,95)), 'max': float(np.max(frame_times))},
@@ -254,7 +282,7 @@ def main(argv=None):
     parser.add_argument('--hailo-class', type=int, action='append', help='Optional HEF class index, repeatable; all classes by default')
     choice.add_argument('--cache', help='Offline detection/transform NPZ matching source exactly')
     parser.add_argument('--dump-detections', help='Lossless NPZ of ordered inputs consumed by tracker, after optional CNN; class is not consumed')
-    parser.add_argument('--out', required=True, help='Six-column MOT output')
+    parser.add_argument('--out', help='Fara result path (default: detection.txt beside the source video)')
     parser.add_argument('--cnn-model', help='Opt-in validated temporal CNN ONNX')
     parser.add_argument('--cnn-card', help='Frozen Fara-val model card beside ONNX by default')
     parser.add_argument('--cloud', action='store_true', help='Experimental cloud; worsened current practice IDF1')

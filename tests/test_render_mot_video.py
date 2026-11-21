@@ -56,10 +56,10 @@ def test_rows_past_the_video_end_fail_without_output(tmp_path):
     assert not out.exists() and not list(tmp_path.glob('*.partial*'))
 
 
-def test_rejects_non_six_column_mot_and_overwriting_inputs(tmp_path):
+def test_rejects_invalid_width_and_overwriting_inputs(tmp_path):
     video, mot = grey_video(tmp_path), tmp_path / 'tracks.txt'
-    mot.write_text('1,1,10,10,20,20,0.9\n')
-    with pytest.raises(ValueError, match='six columns'):
+    mot.write_text('1,1,10,10,20\n')
+    with pytest.raises(ValueError, match='columns'):
         render(video, mot, tmp_path / 'tracked.mp4')
     mot.write_text('1,1,10,10,20,20\n')
     with pytest.raises(ValueError, match='differ'):
@@ -71,3 +71,12 @@ def test_rejects_non_six_column_mot_and_overwriting_inputs(tmp_path):
 def test_id_colours_are_stable_and_distinct():
     assert color(1) == color(1)
     assert len({color(i) for i in range(1, 11)}) == 10
+
+
+def test_render_default_timed_results_do_not_draw_empty_frames(tmp_path):
+    video = grey_video(tmp_path, frames=2)
+    mot, out = tmp_path / 'detection.txt', tmp_path / 'tracked.mp4'
+    mot.write_text('1,-1,0,0,0,0,1000.100,1000.200\n2,7,100,100,60,40,1000.300,1000.400\n')
+    assert render(video, mot, out)['boxes'] == 1
+    main(['--video', str(video), '--out', str(out)])
+    assert len(read_frames(out)) == 2

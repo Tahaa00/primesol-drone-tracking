@@ -48,7 +48,7 @@ real-time drone detection + tracking with **stable IDs** (fast motion, close pas
 - Python 3.11, Ultralytics YOLO fine-tuned on drone data → `src/primesol/detect.py`
 - Detector: OPEN, decide after benchmark on the Pi. Option A: YOLOv8s (default in code; Hailo Model Zoo ~491 FPS on Hailo-8 at 640, batch 1). Option B: YOLO11s (Model Zoo ~111 FPS; possibly more accurate, compile path less proven). Both go Ultralytics .pt -> ONNX -> Hailo DFC -> .hef.
 - Tracking: BoT-SORT / ByteTrack via Ultralytics trackers, configs in `configs/` → `src/primesol/track.py`
-- MOT output: exactly `frame,id,left,top,width,height` (six columns). No confidence, no extra fields, no flag to add them. `eval_mot.py` still reads the 9-column `gt.txt`.
+- Video submission output follows [RESULT_FORMAT.md](RESULT_FORMAT.md). Write `detection.txt` beside each source video, with all eight fields and at least one row per frame. Capture and answer times come from the run. Offline box-only replay files and nine-column ground truth remain valid evaluation inputs.
 - Re-ID gallery for re-entry → `src/primesol/reid.py`
 - Export: static ONNX (opset 11, height 576 × width 1024) → Hailo-8 `.hef` on Raspberry Pi 5 + AI HAT+; compile with the Hailo Dataflow Compiler on x86 Linux (Colab), not on the Pi or Mac
 - Training: Colab (`notebooks/finetune_colab.ipynb`), weights never committed
@@ -58,7 +58,7 @@ real-time drone detection + tracking with **stable IDs** (fast motion, close pas
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python scripts/run_tracker.py --source path/to/video.mp4 --weights weights/best.pt --tracker configs/botsort_drone.yaml --show
-python scripts/eval_mot.py --gt data/gt/seq1.txt --pred runs/pred/seq1.txt
+python scripts/eval_mot.py --gt path/to/gt/gt.txt --pred path/to/detection.txt
 ```
 
 ### Workflow

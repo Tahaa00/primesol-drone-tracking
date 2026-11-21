@@ -1,3 +1,9 @@
+## 2026-11-21 21:55 · Every video frame has a timed result · Tahaa00
+- **What** — Each frame gets its receipt and final answer times in the organisers’ new `detection.txt`, including frames with no drones.
+- **Why it matters** — The judges can measure how long a decision took, including time spent confirming a track.
+- **Proof** — On Apple Silicon, replay of 2,599 practice frames reproduced all 3,062 archived Pi boxes and IDs and recorded 248 empty frames. The standard suite passed 665 tests with one optional cache test skipped.
+- **Slide idea** — Show a frame with two boxes beside its two rows, followed by an empty frame with its timing row.
+
 ## 2026-11-21 21:33 · Headless Pi pipeline, videos drawn from the output · Almoez (AI: Claude Opus 5.5)
 - **What:** removed the pipeline's built-in demo video; a separate script now draws each tracked box on its own frame from the output file.
 - **Why it matters:** the Pi does only what is scored (track and monitor → six-column output), and demo videos can no longer show late boxes on the wrong frame.

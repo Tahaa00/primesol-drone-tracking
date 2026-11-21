@@ -294,6 +294,14 @@ class SkyTracker:
         self._motion_blind = False
         self._output_support = {}
 
+    def pending_output_frames(self) -> set[int]:
+        """Frames that may still gain a measured box in a later step."""
+        frames = {obs.frame for _, held in self._output_support.values()
+                  if held for obs in held}
+        if self.cfg.backfill or self.cfg.birth_guard == "on":
+            frames.update(obs.frame for track in self.tracks for obs in track.pending)
+        return frames
+
     def _notify_terms(self, method, *args):
         for term in self.cfg.reentry_terms:
             # Preserve legacy duck-typed, cost-only constructor terms.

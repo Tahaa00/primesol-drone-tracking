@@ -4,6 +4,7 @@ Every number names its hardware. FPS is **end-to-end** for full runs (decode →
 
 | Date | Run / config | Hardware | FPS e2e | mAP@50 | IDF1 | MOTA | ID switches | Notes |
 |---|---|---|---|---|---|---|---|---|
+| 2026-11-21 | Timed detection.txt, three practice videos replayed from calibrated run1 caches with the archived combo settings | Apple Silicon CPU, macOS arm64 | replay only | — | 0.891092 | 0.825313 | 3 | 2,599 frames, 3,062 boxes, 248 empty frames. Every box and ID matches the archived Pi results. Timestamps measure this replay. |
 | 2026-11-21 | Case 2 BoT-SORT, quick-test YOLOv8s `5777c531e532`, 832, conf 0.10, three practice clips | Windows, Intel Core i5-1145G7 CPU | not measured | not measured | 0.477 | 0.573 | 50 | Same ID on 1/11 labeled returns, detection F1 0.791. |
 | 2026-11-21 | Case 2 SkyTracker camera correction off, quick-test YOLOv8s `5777c531e532`, 832, conf 0.10, three practice clips | Windows, Intel Core i5-1145G7 CPU | not measured | not measured | 0.684 | 0.734 | 11 | Same ID on 5/11 labeled returns, detection F1 0.861. |
 | 2026-11-21 | Case 2 SkyTracker camera correction on, quick-test YOLOv8s `5777c531e532`, 832, conf 0.10, three practice clips | Windows, Intel Core i5-1145G7 CPU | not measured | not measured | 0.728 | 0.731 | 10 | Same ID on 6/11 labeled returns, detection F1 0.859. |

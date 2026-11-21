@@ -16,6 +16,7 @@ for _p in (ROOT / "src", ROOT / "scripts", ROOT / "scripts/case2"):
 
 import demo_tracks
 from run_pipeline import run_pipeline
+from primesol.mot_io import replay_matches
 
 
 def _make_synthetic_dataset(tmp_path: Path, n_frames: int = 24) -> tuple[Path, Path, Path]:
@@ -153,10 +154,10 @@ def test_demo_tracks_matches_run_pipeline_and_validates_contract(tmp_path: Path)
     assert ours_jsonl.is_file()
     assert scores_json.is_file()
 
-    # Verify ours.txt is byte-identical to run_pipeline.py --cache output on the same input.
+    # Cached replay and timed pipeline output describe the same tracks.
     pipeline_out = tmp_path / "pipeline_ours.txt"
     run_pipeline(video_path, pipeline_out, cache=cache_path)
-    assert ours_txt.read_bytes() == pipeline_out.read_bytes()
+    assert replay_matches(pipeline_out, ours_txt.read_bytes())
 
     # Validate JSONL contract and lifecycle semantics.
     records = _validate_jsonl_contract(ours_jsonl, expected_frames=n_frames)
