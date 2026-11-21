@@ -119,7 +119,7 @@ def render(args):
     radar_bounds = (lo-padding, hi+padding)
     stats = {'frames': 0, 'frames_with_ghosts': 0, 'reentry_labels': 0, 'ghost_ids': set(),
              'source_fps': fps, 'output_width': target_w, 'output_height': target_h,
-             'cloud_weight': args.cloud_weight, 'pd_maps': bool(args.pd_maps)}
+             'cloud_enabled': not args.no_cloud, 'cloud_weight': args.cloud_weight, 'pd_maps': bool(args.pd_maps)}
 
     def draw(index, tracks, tracker, decisions, cache):
         ok, frame = cap.read()
@@ -162,7 +162,9 @@ def render(args):
                 text(image, value, (x, y), colour(identity), .7)
         title = 'SkyTracker' if args.no_cloud else f'SkyTracker + possibility cloud | lambda {args.cloud_weight:g}'
         text(image, title, (16, 26), scale=.65)
-        text(image, f'{(index+1)/fps:.1f}s | cloud % is diagnostic | ghosts fade by weight x mass', (16, 49), scale=.46)
+        subtitle = ('stable ID recovery | cloud disabled' if args.no_cloud else
+                    'cloud % is diagnostic | ghosts fade by weight x mass')
+        text(image, f'{(index+1)/fps:.1f}s | {subtitle}', (16, 49), scale=.46)
         radar(image, tracker, cache, index, ghosts, radar_bounds)
         writer.write(image)
         stats['frames'] += 1

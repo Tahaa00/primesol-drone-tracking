@@ -88,7 +88,7 @@ Potential future work in protected tracker: evaluate a coherent old-vs-new likel
 
 ## Continuation verification
 
-A fresh A/B/C replay reproduced the reported IDF1, MOTA, ID-switch and predicted-ID counts exactly. `scripts/baseline_eval.py --score-dir` independently rescored A. All 202 project tests passed. Timings above refer to the earlier serial measurement; the verification runs were concurrent and are not used for latency claims.
+A fresh A/B/C replay reproduced the reported IDF1, MOTA, ID-switch and predicted-ID counts exactly. `scripts/baseline_eval.py --score-dir` independently rescored A. All 202 project tests passed before merging current main; the merged suite passed 243 tests with 2 skips. Timings above refer to the earlier serial measurement; the verification runs were concurrent and are not used for latency claims.
 
 A second recorded backup, `../_cloud_cache/demo_hard_baseline.mp4` relative to the repo root, uses the stronger no-cloud configuration and includes the sky radar. The cloud recording remains an experimental diagnostic.
 
