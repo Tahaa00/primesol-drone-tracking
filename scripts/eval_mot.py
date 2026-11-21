@@ -1,15 +1,29 @@
-"""MOT metrics (IDF1, MOTA, ID switches) from Fara's nine-column gt.txt format.
+"""MOT metrics (IDF1, MOTA, ID switches) for six/seven/nine-column MOT files.
 
 python scripts/eval_mot.py --gt data/gt/seq1.txt --pred runs/pred/seq1.txt
 """
 import argparse
 
 import numpy as np
+import pandas as pd
 
 if not hasattr(np, "asfarray"):  # NumPy 2 removed it; motmetrics 1.4 still calls it
     np.asfarray = lambda a, dtype=float: np.asarray(a, dtype=dtype)
 
 import motmetrics as mm
+
+
+def load_mot(path):
+    """Load MOT boxes, retaining rows whose optional confidence is absent."""
+    columns = ["FrameId", "Id", "X", "Y", "Width", "Height", "Confidence", "ClassId", "Visibility"]
+    try:
+        data = pd.read_csv(path, sep=r"\s+|,", header=None, names=columns, engine="python")
+    except pd.errors.EmptyDataError:
+        data = pd.DataFrame(columns=columns)
+    data["Confidence"] = data["Confidence"].fillna(1)
+    # Match motmetrics' MOTChallenge loader coordinate convention for both files.
+    data[["X", "Y"]] -= 1
+    return data[data["Confidence"] >= -1].set_index(["FrameId", "Id"])
 
 
 def main():
@@ -18,8 +32,8 @@ def main():
     p.add_argument("--pred", required=True)
     p.add_argument("--iou", type=float, default=0.5)
     a = p.parse_args()
-    gt = mm.io.loadtxt(a.gt, fmt="mot15-2D", min_confidence=-1)
-    pr = mm.io.loadtxt(a.pred, fmt="mot15-2D", min_confidence=-1)
+    gt = load_mot(a.gt)
+    pr = load_mot(a.pred)
     acc = mm.utils.compare_to_groundtruth(gt, pr, "iou", distth=1 - a.iou)
     mh = mm.metrics.create()
     s = mh.compute(acc, metrics=["idf1", "mota", "motp", "num_switches", "num_false_positives", "num_misses"], name="seq")

@@ -18,33 +18,32 @@ def track(box=(833, 0, 874, 22), track_id=1, frame=12):
     return Track(track_id=track_id, frame=frame, xyxy=np.array(box, dtype=float), conf=0.37)
 
 
-def test_nine_column_contract():
+def test_six_column_default():
     line = track().to_mot()
-    assert line == "12,1,833.00,0.00,41.00,22.00,1,1,1"
+    assert line == "12,1,833.00,0.00,41.00,22.00"
     columns = line.split(",")
-    assert len(columns) == 9
-    assert columns[6:] == ["1", "1", "1"]
+    assert len(columns) == 6
     assert all(re.fullmatch(r"\d+\.\d{2}", value) for value in columns[2:6])
 
 
 def test_fractional_coordinates():
-    assert track((1.125, 2.375, 4.5, 8.5)).to_mot() == "12,1,1.12,2.38,3.38,6.12,1,1,1"
+    assert track((1.125, 2.375, 4.5, 8.5)).to_mot() == "12,1,1.12,2.38,3.38,6.12"
 
 
 def test_clip_top_edge_without_changing_track():
     t = track((833, -8, 874, 22))
-    assert t.to_mot(img_w=1024, img_h=576) == "12,1,833.00,0.00,41.00,22.00,1,1,1"
+    assert t.to_mot(img_w=1024, img_h=576) == "12,1,833.00,0.00,41.00,22.00"
     np.testing.assert_array_equal(t.xyxy, [833, -8, 874, 22])
 
 
 def test_clip_all_edges():
-    assert track((-10, -8, 1200, 600)).to_mot(1024, 576) == "12,1,0.00,0.00,1024.00,576.00,1,1,1"
+    assert track((-10, -8, 1200, 600)).to_mot(1024, 576) == "12,1,0.00,0.00,1024.00,576.00"
 
 
 @pytest.mark.parametrize("bounds, expected", [
-    ({}, "12,1,0.00,0.00,1200.00,600.00,1,1,1"),
-    ({"img_w": 1024}, "12,1,0.00,0.00,1024.00,600.00,1,1,1"),
-    ({"img_h": 576}, "12,1,0.00,0.00,1200.00,576.00,1,1,1"),
+    ({}, "12,1,0.00,0.00,1200.00,600.00"),
+    ({"img_w": 1024}, "12,1,0.00,0.00,1024.00,600.00"),
+    ({"img_h": 576}, "12,1,0.00,0.00,1200.00,576.00"),
 ])
 def test_optional_image_bounds(bounds, expected):
     assert track((-10, -8, 1200, 600)).to_mot(**bounds) == expected
@@ -61,7 +60,7 @@ def test_empty_or_fully_outside_box_is_omitted(box):
 
 
 def test_seven_tracks_in_one_frame_load_as_nine_columns(tmp_path):
-    lines = [track(track_id=i, frame=1).to_mot() for i in range(1, 8)]
+    lines = [track(track_id=i, frame=1).to_mot(cols=9) for i in range(1, 8)]
     path = tmp_path / "gt.txt"
     path.write_text("\n".join(lines) + "\n")
     loaded = mm.io.loadtxt(path, fmt="mot15-2D", min_confidence=-1)
@@ -71,7 +70,8 @@ def test_seven_tracks_in_one_frame_load_as_nine_columns(tmp_path):
     assert loaded[["Width", "Height"]].eq([41, 22]).all().all()
 
 
-def test_demo_passes_frame_dimensions_and_skips_empty_boxes(tmp_path, monkeypatch):
+@pytest.mark.parametrize("cols_args, suffix", [([], ""), (["--cols", "7"], ",0.37"), (["--cols", "9"], ",1,1,1")])
+def test_demo_passes_frame_dimensions_and_skips_empty_boxes(tmp_path, monkeypatch, cols_args, suffix):
     frame = np.zeros((576, 1024, 3), dtype=np.uint8)
     frames = iter([(True, frame), (False, None)])
     fake_cv2 = ModuleType("cv2")
@@ -92,11 +92,11 @@ def test_demo_passes_frame_dimensions_and_skips_empty_boxes(tmp_path, monkeypatc
     monkeypatch.setitem(sys.modules, "cv2", fake_cv2)
     monkeypatch.setitem(sys.modules, "primesol.track", fake_track)
     output = tmp_path / "pred.txt"
-    monkeypatch.setattr(sys, "argv", ["run_tracker.py", "--out", str(output)])
+    monkeypatch.setattr(sys, "argv", ["run_tracker.py", "--out", str(output), *cols_args])
     runpy.run_path(str(ROOT / "scripts/run_tracker.py"), run_name="__main__")
     assert seen_weights == ["yolov8s.pt"]
     assert output.read_text().splitlines() == [
-        f"1,{i},0.00,0.00,1024.00,576.00,1,1,1" for i in range(1, 8)
+        f"1,{i},0.00,0.00,1024.00,576.00{suffix}" for i in range(1, 8)
     ]
 
 
@@ -109,3 +109,43 @@ def test_export_uses_static_opset_11_onnx(size_args, expected, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["export.py", "--weights", "unused.pt", *size_args])
     runpy.run_path(str(ROOT / "scripts/export.py"), run_name="__main__")
     assert exports == [dict(format="onnx", imgsz=expected, opset=11, dynamic=False, half=False, simplify=False)]
+
+
+@pytest.mark.parametrize("cols, suffix", [(7, ",0.37"), (9, ",1,1,1")])
+def test_optional_column_formats(cols, suffix):
+    assert track().to_mot(cols=cols) == "12,1,833.00,0.00,41.00,22.00" + suffix
+    assert track((-1, -1, 1100, 600)).to_mot(1024, 576, cols) == "12,1,0.00,0.00,1024.00,576.00" + suffix
+    assert track((10, 10, 10, 20)).to_mot(cols=cols) is None
+
+
+@pytest.mark.parametrize("cols", [0, 5, 8, 10, None, "6"])
+def test_invalid_column_count(cols):
+    with pytest.raises(ValueError, match="cols"):
+        track().to_mot(cols=cols)
+    with pytest.raises(ValueError, match="cols"):
+        track((10, 10, 10, 20)).to_mot(cols=cols)
+
+
+@pytest.mark.parametrize("pred_cols", [6, 7, 9])
+@pytest.mark.parametrize("drone_count", [1, 3, 7])
+def test_eval_scores_matching_boxes(tmp_path, monkeypatch, capsys, pred_cols, drone_count):
+    tracks = [
+        track((100 * i + frame, 10, 100 * i + frame + 41, 32), track_id=10 * i, frame=frame)
+        for frame in range(1, 4) for i in range(1, drone_count + 1)
+    ]
+    gt, pred = tmp_path / "gt.txt", tmp_path / "pred.txt"
+    gt.write_text("\n".join(t.to_mot(cols=9) for t in tracks) + "\n")
+    pred.write_text("\n".join(t.to_mot(cols=pred_cols) for t in tracks) + "\n")
+    monkeypatch.setattr(sys, "argv", ["eval_mot.py", "--gt", str(gt), "--pred", str(pred)])
+    module = runpy.run_path(str(ROOT / "scripts/eval_mot.py"), run_name="__main__")
+    assert "| IDF1 1.000 | MOTA 1.000 | IDsw 0 |" in capsys.readouterr().out
+    loaded = module["load_mot"](pred)
+    assert len(loaded) == len(tracks)
+    assert loaded["Confidence"].eq(0.37 if pred_cols == 7 else 1).all()
+
+
+def test_eval_loads_empty_file(tmp_path):
+    path = tmp_path / "empty.txt"
+    path.write_text("")
+    module = runpy.run_path(str(ROOT / "scripts/eval_mot.py"))
+    assert module["load_mot"](path).empty
