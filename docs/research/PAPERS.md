@@ -1,7 +1,7 @@
 # Research papers: what each one is and how it can help us
 
 Reading list for the Fara drone-tracking challenge. Part A = ideas we plan to use. Part B = useful background we are not (yet) using.
-Links are to the original pages (arXiv, CVF, publisher). Full notes from the research rounds are in `docs/research/`.
+Links are to the original pages (arXiv, CVF, publisher). Collected findings are in `docs/research/RESEARCH_REPORT.md`.
 Status: "checked" = we opened the page and confirmed the claim; "exists" = we only confirmed the paper exists.
 
 ## Part A: used in our approach
