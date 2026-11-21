@@ -1,3 +1,10 @@
+## 2026-11-21 16:21 · Verified CNN exports and safe Colab resume · Taha (AI: Codex GPT-6)
+- **What:** preserved the trained CNN checkpoint, fixed CPU export comparisons and restored completed models before fresh Colab runs.
+- **Why it matters:** reproducible checks prevent unnecessary retraining and keep the live demo on the measured stronger pipeline.
+- **Proof:** 413 tests passed, 4 skipped on Mac arm64 CPU; unchanged CNN export differs from its matching CPU reference by at most 5.54e-6.
+- **Slide idea:** show the export check and the real Pi result supporting CNN off.
+- **Honest limits:** one-frame ablation continues; three-frame patch recall is not tracking performance.
+
 ## 2026-11-21 16:16 · Kept paired CNN results separate from new tracker code · Taha (AI: Codex GPT-6)
 - **What:** Reconciled current-main documents while retaining the original model and runtime hashes for the Pi comparison.
 - **Why it matters:** New tracker changes cannot silently inherit an earlier hardware accuracy claim.
