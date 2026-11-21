@@ -1,3 +1,10 @@
+## 2026-11-21 16:23 · Checked new motion history on real detection caches · Taha (AI: Codex GPT-6)
+- **What:** Compared current-main defaults with motion history disabled on the same three recorded detection streams.
+- **Why it matters:** Synthetic crossing gains need checks against the detections used in our demonstration.
+- **Proof:** All three prediction files are byte-identical; pooled IDF1 0.780364, seven switches; 406 host tests passed, four skipped.
+- **Slide idea:** Show fixed-input parity beside the separate pending current-main Pi check.
+- **Honest limits:** Cached 832-pixel detections on Mac CPU, not new Hailo inference or independent held-out evidence.
+
 ## 2026-11-21 16:16 · Kept paired CNN results separate from new tracker code · Taha (AI: Codex GPT-6)
 - **What:** Reconciled current-main documents while retaining the original model and runtime hashes for the Pi comparison.
 - **Why it matters:** New tracker changes cannot silently inherit an earlier hardware accuracy claim.
