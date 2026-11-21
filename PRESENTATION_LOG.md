@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 15:00 · Procedural 3D drone models and a Blender test scene with exact labels · Marc-Antoine (AI: Codex drafts, Claude Fable review subagent, Blender 5.2)
+- **What:** `synth3d/` builds three drone models (Mavic-style, FPV X-frame, hexacopter) from code, renders turntables, and renders a short test clip with pixel-exact boxes for tracking and monitoring.
+- **Why it matters:** real-looking drones from any angle with perfect labels, without scraping licensed assets (models are our own, CC0).
+- **Proof:** turntable review: all three read as multirotors (4/4/6 rotors); smoke run exit 0, 5.9 s/frame for 2 frames, 4 gt rows; two crash bugs fixed (empty-frame strip, start frame above range).
+- **Slide idea:** 8-view turntable of the quadcopter next to a rendered clip frame with its box.
+- **Honest limits:** drones are tiny in the clip (about 8x3 to 17x7 px) and box size jitters between frames; propellers are static; no automated tests for synth3d.
 ## 2026-11-21 14:40 · Non-drone distractors (birds, planes, insects, balloons) in synthetic clips · Marc-Antoine (AI: Claude Sonnet 5.5, Codex draft, Claude Fable review subagent)
 - **What:** `synth/distractors.py` adds five kinds of unlabelled look-alikes flying in the same 3D scene, so the detector learns what is not a drone.
 - **Why it matters:** false alarms are what hurt a track-and-monitor system; training against look-alikes targets exactly the precision drop we saw.
