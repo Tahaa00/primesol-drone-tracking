@@ -1,3 +1,36 @@
+## 2026-11-21 18:26 · Combined tracker controls tested · Taha (AI: Codex gpt-6.1-sol)
+- **What:** combined three optional identity controls and preserved deployed defaults.
+- **Why it matters:** oracle gains alone do not justify changing how we track and monitor real detections.
+- **Proof:** Apple M3 Pro CPU, reused practice data, not blind: 545 tests passed, 7 skipped; 36 OFF MOTs match original bytes; combined cal500 IDF1 .699318 vs .800330 OFF.
+- **Slide idea:** show perfect-box gains beside real-detector and held-out regressions, with all controls kept OFF.
+- **Honest limits:** reused correlated clips, unverified extra-cache checkpoint, no Pi or end-to-end throughput measurement.
+
+## 2026-11-21 18:14 · Tested optional return size gate · Taha (AI: Codex gpt-6.1-sol)
+- **What:** added an optional capped size gate for returning tracks, preserving deployed defaults.
+- **Why it matters:** measured whether wider return gates help track and monitor stable identities without changing deployment.
+- **Proof:** Apple M3 Pro CPU, reused practice data, not blind: 506 tests passed, seven skipped; 36 OFF MOT files match original bytes; docs/RESULTS.md.
+- **Slide idea:** show unchanged cal500 results beside the L0 regression and keep-OFF verdict.
+- **Honest limits:** wider gates alone do not repair competing identity history or clipped-box costs; no Pi or blind validation.
+## 2026-11-21 18:14 · Continuity tested, default preserved · PrimeSol (AI: Codex gpt-6.1-sol)
+- **What:** added one opt-in continuity flag and scored three settings on reused practice data, not blind.
+- **Why it matters:** track and monitor with stable IDs; keep the measured deployed choice when oracle gains do not transfer.
+- **Proof:** Apple M3 Pro CPU: 513 tests passed; 36 OFF outputs byte-identical; cal500 IDF1 0.800330 OFF vs 0.656391 reference ON.
+- **Slide idea:** show perfect-box gains beside real-cache and held-out regressions.
+- **Honest limits:** reused practice data, not blind; no Pi or end-to-end timing; feature stays OFF.
+## 2026-11-21 18:18 · Optional birth guard scored · Taha (AI: Codex gpt-6.1-sol)
+- **What:** Added an opt-in movement guard for new IDs and retroactive reuse of lost IDs during short appearances.
+- **Why it matters:** Shows when extra same-ID returns help us track and monitor, and when identity continuity gets worse.
+- **Proof:** Apple M3 Pro CPU, reused practice data, not blind: cal500 IDF1 0.800330→0.598214, returns 4/11→6/11; 509 tests passed, 7 skipped; .agent/summary.md.
+- **Slide idea:** Show the improved oracle return beside the real-detector regression and the KEEP OFF verdict.
+- **Honest limits:** Hovering new drones wait for movement; two held-out folds regress; 1341 still fails the unchanged size gate.
+
+## 2026-11-21 18:00 · Measured the perfect-box tracking ceiling · Tahaa00 (AI: Codex gpt-6.1-sol)
+- **What:** compared deployed detections with perfect and degraded GT-box detectors without changing tracking behavior.
+- **Why it matters:** separates detection gaps from identity-layer limits when we track and monitor returning drones.
+- **Proof:** Apple M3 Pro CPU, reused practice data, not blind: L0 IDF1 .867744, 6/11 returns; 493 tests passed, seven skipped; docs/ORACLE_TEST.md.
+- **Slide idea:** show the detector-quality ladder and persistent size-gate/short-appearance failures.
+- **Honest limits:** synthetic errors on reused practice data, not blind; no end-to-end throughput or mAP measured.
+
 ## 2026-11-21 17:33 · Tested targeted return recovery · Taha (AI: Codex GPT-6)
 - **What:** tested three optional recovery rules and smaller appearance crops on cached detections.
 - **Why it matters:** tracking and monitoring retains the proven baseline when an extra counted return hides worse identity accuracy.
