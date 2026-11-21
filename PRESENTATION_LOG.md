@@ -1,3 +1,24 @@
+## 2026-11-21 17:33 · Tested targeted return recovery · Taha (AI: Codex GPT-6)
+- **What:** tested three optional recovery rules and smaller appearance crops on cached detections.
+- **Why it matters:** tracking and monitoring retains the proven baseline when an extra counted return hides worse identity accuracy.
+- **Proof:** Apple M3 Pro CPU: 29 configs; frozen4/11 returns, IDF1 .800330; 112px forward24.892ms; 459 tests passed,6 skipped; docs/REENTRY_APPEARANCE.md.
+- **Slide idea:** show the scorer's extra return beside its global IDF1 loss and the retained baseline.
+- **Honest limits:** two reused capture groups, no Pi appearance timing; all additions remain opt-in.
+
+## 2026-11-21 17:19 · Tested appearance for returning IDs · Taha (AI: Codex GPT-6)
+- **What:** added an optional appearance cost and tested retention, hold and gating on cached detections.
+- **Why it matters:** tracking and monitoring keeps its proven baseline when extra evidence worsens identity consistency.
+- **Proof:** Apple M3 Pro CPU: cal500 baseline IDF1 .800330, 4/11 returns; shorter hold .779643, 5/11; 443 tests passed, six skipped; docs/REENTRY_APPEARANCE.md.
+- **Slide idea:** show the extra recovered return beside the lost identity accuracy and rejected adoption gate.
+- **Honest limits:** two reused capture groups; no added labelled videos or measured Pi appearance cost; defaults unchanged.
+
+## 2026-11-21 17:16 · Replayed the exact deployed detections · Tahaa00 (AI: Codex GPT-6)
+- **What:** captured the selected Pi detector inputs and explained every labeled return without training or tuning.
+- **Why it matters:** the team can reproduce track-and-monitor identity decisions and distinguish detector failures from identity reuse mistakes.
+- **Proof:** Pi 5 + Hailo-8 captured 2,599 frames; Mac arm64 replay matched all three deployed MOT files byte-for-byte; 439 tests passed, eight skipped.
+- **Slide idea:** show four successful returns beside the seven failures and their measured gates or competing costs.
+- **Honest limits:** reused practice clips; no additional identity-labeled held-out video found; dump memory grows with clip length.
+
 ## 2026-11-21 17:00 · Validated the integrated Pi demo · Taha (AI: Codex GPT-6)
 - **What:** recorded fresh integrated-main inference and paired one-frame CNN evidence without changing runtime source.
 - **Why it matters:** the selected demo tracks and monitors with reproducible IDs, readable radar and a complete backup.
