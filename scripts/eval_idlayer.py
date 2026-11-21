@@ -2,6 +2,10 @@
 
 No detection, video decoding, or stabilization runs here. Timing is tracker-only;
 stabilizer latency is read from the cache, never included as end-to-end FPS.
+
+Camera correction is OFF by default (docs/DECISIONS.md, 2026-11-21): the tracker gets
+the identity transform and blind=False, and the cached T/blind are ignored. Use
+--camera-correction on to replay the cached CameraMotion transforms.
 """
 import argparse
 from dataclasses import asdict
@@ -63,8 +67,16 @@ def latency(values):
             "p95_ms": float(np.percentile(values, 95)) if len(values) else 0.0}
 
 
-def replay_cache(cache_path, prediction, cfg):
+IDENTITY = np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]])
+
+
+def replay_cache(cache_path, prediction, cfg, camera_correction=False):
     data = load_cache(Path(cache_path))
+    if not camera_correction:
+        # Track in image coordinates: ignore cached camera transforms and blind flags.
+        data["T"] = np.broadcast_to(IDENTITY, data["T"].shape)
+        data["blind"] = np.zeros_like(data["blind"])
+        data["stab_ms"] = np.zeros_like(data["stab_ms"])
     width, height = int(data["width"]), int(data["height"])
     tracker = SkyTracker(float(data["fps"]), width, height, cfg)
     # Group once, allowing unsorted detections without O(frames * detections) scans.
@@ -100,6 +112,7 @@ def replay_cache(cache_path, prediction, cfg):
 
 def run(args):
     cfg = TrackerConfig(**(json.loads(Path(args.config).read_text()) if args.config else {}))
+    camera_correction = getattr(args, "camera_correction", "off") == "on"
     cache_dir, out = Path(args.cache_dir), Path(args.out)
     if args.no_gt:
         sequences = [(p.stem, p, None) for p in sorted(cache_dir.glob("*.npz"))]
@@ -118,7 +131,7 @@ def run(args):
     rows, durations, stabilizer, accumulators, names = [], [], [], [], []
     for name, cache, gt in sequences:
         prediction = out / f"{name}.txt"
-        row, elapsed, stab_ms = replay_cache(cache, prediction, cfg)
+        row, elapsed, stab_ms = replay_cache(cache, prediction, cfg, camera_correction)
         rows.append(row)
         durations.extend(elapsed)
         stabilizer.extend(stab_ms)
@@ -154,8 +167,10 @@ def run(args):
                             f'p95 {row["stabilizer"]["p95_ms"]:.3f}')
     hardware = f"{platform.system()} {platform.machine()} CPU"
     metadata = {"hardware": hardware, "config": asdict(cfg), "no_gt": args.no_gt,
+                "camera_correction": "on" if camera_correction else "off",
                 "timing": "All frames; tracker.step only, excludes cache I/O, detector, stabilization and MOT writing. FPS is tracker-only, not end-to-end. Stabilizer timings come from cache."}
-    report = "# ID layer cache replay\n\n" + hardware + "\n\n" + metadata["timing"] + "\n\n" + table + "\n\n" + "\n".join(timing_lines) + "\n"
+    report = ("# ID layer cache replay\n\n" + hardware + f"; camera correction {metadata['camera_correction']}\n\n"
+              + metadata["timing"]) + "\n\n" + table + "\n\n" + "\n".join(timing_lines) + "\n"
     (out / "results.md").write_text(report)
     (out / "results.json").write_text(json.dumps({"metadata": metadata, "videos": rows, "overall": overall}, indent=2, allow_nan=False) + "\n")
     print(report)
@@ -169,6 +184,8 @@ def main():
     parser.add_argument("--out", required=True)
     parser.add_argument("--config", help="JSON file of TrackerConfig overrides")
     parser.add_argument("--no-gt", action="store_true", help="Replay all NPZ caches without videos or GT")
+    parser.add_argument("--camera-correction", choices=("off", "on"), default="off",
+                        help="off (default): identity transform; on: replay cached CameraMotion transforms")
     args = parser.parse_args()
     if not args.no_gt and not args.videos:
         parser.error("--videos is required unless --no-gt is set")

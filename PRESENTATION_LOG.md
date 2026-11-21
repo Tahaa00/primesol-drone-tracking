@@ -1,3 +1,10 @@
+## 2026-11-21 15:10 · Camera correction switched off by default after Pi A/B tests · Almoez (AI: Claude Opus 5.5)
+- **What:** the ID-layer evaluator and Pi benchmark now track without camera correction unless `--camera-correction on`; tested first on perfect boxes and on simulated imperfect detections.
+- **Why it matters:** steadier drone IDs while we track and monitor, about 9 ms per frame saved on the Pi, and the same result on every machine.
+- **Proof:** Pi 5 CPU, practice videos: perfect boxes IDF1 0.768 → 0.872; simulated detector errors, off better in 4/4 seeds (+0.111 mean IDF1). Tests: 181 passed, 2 failed only because Ultralytics was not installed (Mac arm64, Python 3.12).
+- **Slide idea:** "We measured before keeping a feature": on/off bars per seed, plus ms per frame on the Pi.
+- **Honest limits:** not yet checked on real detector output; ID switches are not consistently lower, so re-entry decisions remain the main error; the Pi throttled at 82.9 °C during the runs.
+
 ## 2026-11-21 14:52 · Pi check: tracker is fast, camera correction costs IDs and time · Almoez (AI: Claude Opus 5.5)
 - **What:** ran the ID-recovery layer on the Raspberry Pi 5 CPU with perfect boxes (the gt answers) to time it and to compare camera correction on vs off.
 - **Why it matters:** shows where the Pi spends time while we track and monitor, and that today's camera correction lowers ID consistency before any detector error is involved.
