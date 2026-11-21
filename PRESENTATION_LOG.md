@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 03:35 · Commit hook made executable · Taha (AI: Claude Opus 5.5)
+- **What:** the presentation-log commit hook is now stored as executable in git, so it actually runs after `git config core.hooksPath .githooks`.
+- **Why it matters:** the evidence trail the final pitch is built from is enforced on every laptop, not just by the GitHub check.
+- **Proof:** `git ls-files -s .githooks/pre-commit` shows mode 100755; this commit passed through the hook.
+- **Slide idea:** none (process fix).
+- **Honest limits:** each clone still has to run `git config core.hooksPath .githooks` once (README says so).
 ## 2026-11-21 03:30 · Research collated into one report · Taha (AI: Claude Opus 5.5)
 - **What:** merged the three separate research reports into one file, docs/research/RESEARCH_REPORT.md, next to the paper list.
 - **Why it matters:** one place to look when a CTO asks "where does this idea come from?" or "was this done before?".
