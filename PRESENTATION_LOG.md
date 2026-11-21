@@ -1,9 +1,23 @@
+## 2026-11-21 19:20 · Kept ID tests compatible with demo updates · Almoez (AI: Codex GPT-6)
+- **What:** integrated current demo utilities and resolved the shared presentation-log conflict.
+- **Why it matters:** the optional tracking improvement can be reviewed alongside the team's current demo.
+- **Proof:** AMD EPYC 9V74 CPU: 593 tests passed, four skipped; eight failures also occur on unchanged main (557 passed); tracker and benchmark hashes unchanged.
+- **Slide idea:** pair the short-gap comparison with the current demo view.
+- **Honest limits:** four Ultralytics imports, three Torch imports and the existing cloud timing check fail in this environment; real cal500/Pi adoption remains pending.
+
 ## 2026-11-21 18:58 · Reduced short-gap ID swaps · Almoez (AI: Codex GPT-6)
 - **What:** added an optional uncertainty penalty and exact-cache switch diagnostics while preserving the demo settings.
 - **Why it matters:** tracking and monitoring can test ID continuity improvements without replacing the proven configuration.
 - **Proof:** AMD EPYC 9V74 CPU: fresh synthetic switches754→516, mean IDF1 .764000→.782362; 583 tests passed, six unchanged baseline failures; docs/VISIBLE_ID_RETENTION.md.
 - **Slide idea:** show the stationary short-gap swap before and after beside the dense-crossing regressions.
 - **Honest limits:** seven fresh cases lose IDF1; real cal500 and Pi checks remain pending; the option stays off.
+
+## 2026-11-21 18:50 · Built the side-by-side demo view · Taha (AI: Antigravity Gemini 4)
+- **What:** offline split-screen render of plain YOLO + BoT-SORT vs our ID-recovery pipeline on the same cached detections, with on-screen re-entry/veto reasons and a sky radar where lost drones keep a fading predicted dot and uncertainty circle.
+- **Why it matters:** judges see ID stability and the reason behind each re-entry decision instead of a number on a slide.
+- **Proof:** Apple M3 Pro CPU, cal500 cache: hard clip baseline IDF1 .485 / 12 ID switches / 39 IDs vs ours .761 / 5 / 5; pooled .482 vs .800; our replay byte-identical to run_pipeline --cache; render 1375 frames in 14 s; 499 tests passed, 7 skipped.
+- **Slide idea:** play 10 s of the hard clip split-screen and pause on a re-entry banner.
+- **Honest limits:** reused practice clips, not blind; offline render, not live on the Pi; mp4v encoding (no ffmpeg on this Mac).
 
 ## 2026-11-21 18:50 · Edge-aware returns validated on the real Pi: same results, same speed · Almoez (AI: Claude Opus 5.5)
 - **What:** ran the full pipeline with the new edge-aware tracker on the Raspberry Pi 5 + Hailo-8: three headless repeats per practice clip plus the 720p radar recording.
@@ -25,24 +39,26 @@
 - **Slide idea:** show perfect-box gains beside real-detector and held-out regressions, with all controls kept OFF.
 - **Honest limits:** reused correlated clips, unverified extra-cache checkpoint, no Pi or end-to-end throughput measurement.
 
-## 2026-11-21 18:14 · Tested optional return size gate · Taha (AI: Codex gpt-6.1-sol)
-- **What:** added an optional capped size gate for returning tracks, preserving deployed defaults.
-- **Why it matters:** measured whether wider return gates help track and monitor stable identities without changing deployment.
-- **Proof:** Apple M3 Pro CPU, reused practice data, not blind: 506 tests passed, seven skipped; 36 OFF MOT files match original bytes; docs/RESULTS.md.
-- **Slide idea:** show unchanged cal500 results beside the L0 regression and keep-OFF verdict.
-- **Honest limits:** wider gates alone do not repair competing identity history or clipped-box costs; no Pi or blind validation.
-## 2026-11-21 18:14 · Continuity tested, default preserved · PrimeSol (AI: Codex gpt-6.1-sol)
-- **What:** added one opt-in continuity flag and scored three settings on reused practice data, not blind.
-- **Why it matters:** track and monitor with stable IDs; keep the measured deployed choice when oracle gains do not transfer.
-- **Proof:** Apple M3 Pro CPU: 513 tests passed; 36 OFF outputs byte-identical; cal500 IDF1 0.800330 OFF vs 0.656391 reference ON.
-- **Slide idea:** show perfect-box gains beside real-cache and held-out regressions.
-- **Honest limits:** reused practice data, not blind; no Pi or end-to-end timing; feature stays OFF.
 ## 2026-11-21 18:18 · Optional birth guard scored · Taha (AI: Codex gpt-6.1-sol)
 - **What:** Added an opt-in movement guard for new IDs and retroactive reuse of lost IDs during short appearances.
 - **Why it matters:** Shows when extra same-ID returns help us track and monitor, and when identity continuity gets worse.
 - **Proof:** Apple M3 Pro CPU, reused practice data, not blind: cal500 IDF1 0.800330→0.598214, returns 4/11→6/11; 509 tests passed, 7 skipped; .agent/summary.md.
 - **Slide idea:** Show the improved oracle return beside the real-detector regression and the KEEP OFF verdict.
 - **Honest limits:** Hovering new drones wait for movement; two held-out folds regress; 1341 still fails the unchanged size gate.
+
+## 2026-11-21 18:14 · Tested optional return size gate · Taha (AI: Codex gpt-6.1-sol)
+- **What:** added an optional capped size gate for returning tracks, preserving deployed defaults.
+- **Why it matters:** measured whether wider return gates help track and monitor stable identities without changing deployment.
+- **Proof:** Apple M3 Pro CPU, reused practice data, not blind: 506 tests passed, seven skipped; 36 OFF MOT files match original bytes; docs/RESULTS.md.
+- **Slide idea:** show unchanged cal500 results beside the L0 regression and keep-OFF verdict.
+- **Honest limits:** wider gates alone do not repair competing identity history or clipped-box costs; no Pi or blind validation.
+
+## 2026-11-21 18:14 · Continuity tested, default preserved · PrimeSol (AI: Codex gpt-6.1-sol)
+- **What:** added one opt-in continuity flag and scored three settings on reused practice data, not blind.
+- **Why it matters:** track and monitor with stable IDs; keep the measured deployed choice when oracle gains do not transfer.
+- **Proof:** Apple M3 Pro CPU: 513 tests passed; 36 OFF outputs byte-identical; cal500 IDF1 0.800330 OFF vs 0.656391 reference ON.
+- **Slide idea:** show perfect-box gains beside real-cache and held-out regressions.
+- **Honest limits:** reused practice data, not blind; no Pi or end-to-end timing; feature stays OFF.
 
 ## 2026-11-21 18:00 · Measured the perfect-box tracking ceiling · Tahaa00 (AI: Codex gpt-6.1-sol)
 - **What:** compared deployed detections with perfect and degraded GT-box detectors without changing tracking behavior.

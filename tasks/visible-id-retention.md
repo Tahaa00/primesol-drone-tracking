@@ -44,3 +44,7 @@ Fresh510 cases improve mean IDF1 .764000 to .782362, switches754 to516; seven de
 regressions remain. All1530 prediction hashes match before/after main integration.
 Default-off stays byte-identical to original main. Real cal500 inputs and Pi
 timing unavailable; pushed implementation remains opt-in for lead review.
+
+## Demo integration follow-up
+
+Main `0ab60d8e302d7df017b6c5dbc37c4af2be8ea797` adds demo utilities and changes the shared presentation log. Those changes are integrated and the log conflict is resolved. Tracker, benchmark, diagnostic and regression-test source hashes are unchanged from the tested `09fd933` integration; no synthetic remeasurement was needed. On the same AMD EPYC 9V74 Linux CPU, the combined full suite gives **593 passed, four skipped, eight failures**; unchanged main gives **557 passed, four skipped, the same eight failures**. Four tests require missing Ultralytics (including two new demo tests), three require missing Torch, and one is the unchanged cloud timing budget. The 36 new tests still pass. No unrelated code or test threshold was changed.

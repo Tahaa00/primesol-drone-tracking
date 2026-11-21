@@ -786,3 +786,7 @@ Validation on this CPU: 36 new tests pass; expanded tracker/diagnostic suite311 
 - Case 2 (gap ≥ 15, before 30, return 60, IoU 0.5): **7/11** same-ID (easy 1/1, medium 1/1, hard 5/9), vs 4/11 on the main 1b6432f Pi run.
 - Speed is unchanged against that run (83.53 / 82.83 / 74.06 headless, 36.87 recorded) within repeat noise. Peak temperature was 78.5 °C; throttle flags stayed `0xe0000` (historical bits only).
 - Limits: only 11 real returns, all from practice clips already used in design; the four remaining failures need better detection, not tracking.
+
+## Demo integration follow-up
+
+Main `0ab60d8e302d7df017b6c5dbc37c4af2be8ea797` adds demo utilities and changes the shared presentation log. Those changes are integrated and the log conflict is resolved. Tracker, benchmark, diagnostic and regression-test source hashes are unchanged from the tested `09fd933` integration; no synthetic remeasurement was needed. On the same AMD EPYC 9V74 Linux CPU, the combined full suite gives **593 passed, four skipped, eight failures**; unchanged main gives **557 passed, four skipped, the same eight failures**. Four tests require missing Ultralytics (including two new demo tests), three require missing Torch, and one is the unchanged cloud timing budget. The 36 new tests still pass. No unrelated code or test threshold was changed.
