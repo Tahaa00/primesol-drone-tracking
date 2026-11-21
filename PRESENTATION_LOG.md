@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 18:10 · Training experiment: does synthetic data help the detector? (and a leak found) · Marc-Antoine (AI: Codex draft, Claude Sonnet 5.5)
+- **What:** `eval/train_value.py` trains the same small detector with several synthetic mixes under one budget and scores each on the real medium and hard clips (detector, tracker, F1, IDF1), marking results whose assets came from the test clip.
+- **Why it matters:** answers the real question for tracking and monitoring: does synthetic data help? It also caught a leak: three of our synthetic sets cut drone crops from the HARD real clip, so their hard-clip scores were invalid.
+- **Proof:** yolo26n, 3 epochs, 1 seed, RTX 3050 Ti 4 GB. Medium: real-only F1 0.913, IDF1 0.65; real + 10 % v6 F1 0.958, IDF1 0.96. Hard (only fair arm, pretrain on leak-free foldB then fine-tune on real): F1 0.776 vs 0.756, IDF1 0.76 vs 0.61. Full suite 156 passed before commit.
+- **Slide idea:** bar chart real-only vs +synthetic per clip, leaked arms hatched.
+- **Honest limits:** one seed, so gaps of 0.02-0.05 may be noise; recall barely moves; leak-free hard-clip mixes are weaker than the leaked ones.
 ## 2026-11-21 17:30 · Scene builder: obstacle distances now match the distance map; drone sizes follow the real width spread · Marc-Antoine (AI: Codex, Claude Sonnet 5.5)
 - **What:** `scene.py` splits obstacles by depth layer and rescales the distance map to each obstacle's metric distance; `path3d.py` lowers the minimum drone distance to 5 m and draws depth from the real width spread.
 - **Why it matters:** consistent distances mean drones are occluded by the right obstacles, and closer drones give bigger, more realistic tracking and monitoring targets.
