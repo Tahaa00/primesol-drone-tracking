@@ -1,3 +1,10 @@
+## 2026-11-21 16:11 · Measured CNN effect on actual Pi identities · Taha (AI: Codex GPT-6)
+- **What:** Compared the same frozen F3 filter on both deployed HEFs across all three complete practice videos.
+- **Why it matters:** A classifier that rejects clutter must also preserve the evidence needed for stable drone IDs.
+- **Proof:** Actual Pi500HEF pooled IDF1 0.800330 off versus0.730255 on; six full runs, no caps;367 host tests passed,6 skipped; docs/CNN_PI_AB.md.
+- **Slide idea:** Show the paired identity result beside the selected500HEF/CNN-off demo.
+- **Honest limits:** Three reused practice clips; no threshold tuning, independent generalization or mAP claim.
+
 ## 2026-11-21 16:01 · Kept training footage out of the pooled Case 2 comparison · Taha
 - **What:** The benchmark guide and teammate handoff identify which checkpoints qualify for a three-clip held-out comparison.
 - **Why it matters:** The interim B960 detector saw easy and medium during training. Including those clips would mix training performance with held-out results.

@@ -353,3 +353,11 @@ additional_hardware_validation.json,cal500.log,medium_cal500.mp4}. Model and raw
 outputs remain outside git. Host checks on current main: **353 passed, 6 skipped**.
 
 - Final cal500 evidence reconciliation with current tracking-default/cloud-map review: combined host suite **360 passed, 6 skipped**. Both sides of shared records retained; no new device measurements or source behavior changes in this documentation follow-up.
+
+## 2026-11-21 — six paired F3 CNN runs on actual Pi
+
+Hardware: Raspberry Pi5 + Hailo8, existing HailoRT4.23, Python3.13.5, OpenCV4.10.0 CPU CNN backend (ORT absent), NumPy2.2.4/SciPy1.18.1, OpenCV4threads/OpenBLAS1. Full report/provenance: [CNN_PI_AB.md](CNN_PI_AB.md). Actual inference, no caches/rendering/training; both64/500 HEFs × easy511/medium713/hard1375 decoded frames. Same frozen F3 epoch2 ONNX/card, Fara-val threshold0.17765314877033234, Ggate0.5/max20, detector admission0.05 on BOTH sides, cameraOFF/OpenCV/async4/cloudOFF. Only classifier gating changes; no threshold or per-video tuning.
+
+Independent baseline_eval.py rescoring gives pooled IDF1/MOTA/switches/IDs:64OFF **0.738428/0.753547/9/12**,64ON **0.740576/0.754103/10/12**;500OFF **0.800330/0.749374/9/12**,500ON **0.730255/0.748818/10/13**. Hard500 IDF1 **0.760902→0.635514**. With500, false positives487→479 but misses405→414; rejected candidate counts are not automatically false-positive removals. The tiny64 gain adds a switch and remains below500OFF. Retain one global500HEF/CNNoff default, including the existing selected full hard backup. Fara-val patch rejection and prior832-cache metrics are not substituted for this paired actual-video result.
+
+CNN-on actual complete-loop FPS easy/medium/hard:64HEF **70.86/64.89/56.56**,500HEF **73.32/66.42/55.87**. CPU CNN mean ms/frame:64 **2.28/3.96/5.65**,500 **2.25/3.61/5.80**. Zero capped boxes, all six complete, every output six-column/finite/in-bounds/unique-frame-ID, hashes and exact metadata retained externally. Board48.8→78.5C, sampledflags0xe0000(currentbitsclear); finite sequential tests, no paired-cold-start or sustained claim. mAP@50 not measured; three reused practice clips cannot establish independent generalization.
