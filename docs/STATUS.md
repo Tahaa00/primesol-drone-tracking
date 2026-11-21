@@ -14,5 +14,6 @@ Claim a task here **before** you start. One owner per task. Update when done or 
 | Benchmark YOLOv8s vs YOLO11s on Hailo (FPS + mAP50 on held-out data) | | | open | Decides detector option A vs B |
 | MOT / Hailo stack contracts | Taha | agent/fix-mot-hailo | in review (PR) | Scope: types, detector/tracker, run/export/eval scripts, tests/test_mot_format.py, README, AGENTS, DECISIONS, STATUS, RESULTS, LEARNINGS. |
 | MOT six-column default | Taha | agent/mot-6col | in review (PR) | Scope: types, run_tracker, eval_mot, tests/test_mot_format.py, README, AGENTS, DECISIONS, STATUS. Exactly 6 columns, no confidence, no `--cols` flag. |
+| Training notebook aspect/count fixes | Taha | agent/notebook-fixes | in review (PR) | Scope: notebooks/train_yolo_colab_v3.ipynb, docs/TRAINING.md, docs/LEARNINGS.md, STATUS, PRESENTATION_LOG. |
 
 Lead (only one who merges): **Taha**

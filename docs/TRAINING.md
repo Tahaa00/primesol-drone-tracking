@@ -19,7 +19,7 @@ Detect and track small drones in phone video (shot on a Google Pixel), in real t
 
 - Notebook: `train_yolo_colab_v3.ipynb`. It merges Waleed's data pipeline with Taha's trainer (branch `task/train-detector`).
 - Hardware: Colab Pro, **A100 40 GB** (about 6.8 compute units per hour; we have about 199 units). Colab Pro does not run in the background, so the browser tab must stay open.
-- **Input size 1024** (we deploy at 576x1024 for 16:9 video; some drones are only 13 px wide, so 640 would lose them).
+- **Input size 1024** (deployment input follows the video aspect and orientation, with long side 1024 and short side rounded up to a multiple of 32; 576x1024 is an example for 16:9 landscape; some drones are only 13 px wide, so 640 would lose them).
 - Up to **80 epochs or 6 GPU-hours**, whichever comes first; early stop after 20 epochs without improvement.
 - Cosine learning-rate schedule, auto batch size (at least 16 on the A100), mixed precision, seed 0.
 - Augmentation: mosaic 1.0 (turned off for the last 10 epochs), scale 0.5, rotation ±5°, translate 0.1, horizontal flip 0.5, **no vertical flip** (the sky is never upside down), mixup 0.05, HSV hue 0.015 / saturation 0.5 / value 0.4.
@@ -48,8 +48,8 @@ YOLO training is supervised: every image has drone boxes, or an empty label file
 3. **Result files** in the format the organisers read: `frame,id,left,top,width,height` (6 columns, no confidence, 1-based frames, 2 decimals, clipped to the image, empty boxes dropped). A second copy with confidence goes to `results_with_conf/` for our own confidence-AUC check only; it is never submitted.
 4. **Scoring** with Waleed's scorer (`MyDrive/CFHackathon/tools/score_tracks.py`, not in this repo; `scripts/eval_mot.py` is the repo's evaluator): detection F1 at IoU 0.5, IDF1 and ID switches, same-ID rate after re-entry, confidence AUC.
 5. **Export for Hailo:**
-   - `best_576x1024.onnx`: opset 11, static input 1x3x576x1024, FP32, NMS not in the graph, simplified. A 736x1280 version is exported too.
-   - `calib_pxl_500_576x1024.zip`: 500 Pixel frames letterboxed to 576x1024 exactly like Ultralytics does at inference (grey 114 padding), for INT8 calibration.
+   - `best_<H>x<W>.onnx`: opset 11, static input 1x3xHxW following the first practice/test video’s aspect and orientation (e.g. 576x1024 for 16:9 landscape), FP32, NMS not in the graph, simplified. The long side is IMGSZ; the short side rounds up to a multiple of 32. A long-side-1280 version follows the same aspect when IMGSZ is 1024 and QUICK_TEST is off. Only when no video is found, the fallback is 576x1024.
+   - `calib_pxl_500_<H>x<W>.zip`: 500 Pixel frames letterboxed to the primary export shape exactly like Ultralytics does at inference (grey 114 padding), for INT8 calibration.
 
 Everything lands in `MyDrive/CFHackathon/runs/<run name>/` (weights in `weights/`, result files in `results/`, scores in `results/score.json`).
 
@@ -60,10 +60,10 @@ Everything lands in `MyDrive/CFHackathon/runs/<run name>/` (weights in `weights/
 
 ## What comes after the detector
 
-- Our re-entry layer on top of BoT-SORT, prototyped outside this repo on **simulated** detections (real gt boxes with added jitter, misses and false alarms): drones that leave at the picture edge keep their ID ("parked"), a fixed ID budget (no new IDs beyond the number of drones), preference for the same edge they left by, a reach gate (how far a drone can have moved while unseen), and darkness of the drone as an appearance cue that switches on only when it actually separates the drones. On the practice videos (simulated detections, 3 seeds) this raised IDF1 from 0.52–0.86 to 0.84–0.89 and the same-ID rate after re-entry from 0–33% to 96–100%. These numbers must be re-checked on the real detector output from this run.
+- Our re-entry layer on top of BoT-SORT, prototyped outside this repo on **simulated** detections (real gt boxes with added jitter, misses and false alarms): drones that leave at the picture edge keep their ID ("parked"), an ID budget equal to the maximum number of drones seen at once so far (grows when more appear, hard cap 10, never fixed to 2), preference for the same edge they left by, a reach gate (how far a drone can have moved while unseen), and darkness of the drone as an appearance cue that switches on only when it actually separates the drones. On the practice videos (simulated detections, 3 seeds) this raised IDF1 from 0.52–0.86 to 0.84–0.89 and the same-ID rate after re-entry from 0–33% to 96–100%. These numbers must be re-checked on the real detector output from this run.
 
 ## Status and known limits (as of 12:00 CET Sat)
 
 - The notebook ran end to end in a CPU smoke test on a tiny fake dataset, including a simulated disconnect and resume. It has not yet run on the real data in Drive; the QUICK_TEST run checks that.
 - Augmentation settings are a compromise between our first notebook (scale 0.3, no mixup) and Taha's (scale 0.6, mixup 0.05).
-- Unconfirmed: whether the finals have more than 2 drones (the practice README says 2).
+- Practice videos have 2 drones; finals may have 5–10, so the ID budget must grow as more drones appear.

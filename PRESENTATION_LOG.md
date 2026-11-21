@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 12:08 · Training notebook follows the video's real shape and drone count · Taha (AI: Claude Opus 5.5 review, Codex gpt-6.1-sol)
+- **What:** the Colab notebook now reads the real width, height and FPS of each test video (first .mp4/.mov/.avi in the folder, no hardcoded `video.mp4`, no assumed 30 fps or 1920x1080) and exports the Hailo ONNX and calibration images in the matching shape (long side 1024, short side rounded up to 32, orientation kept); docs now describe an ID budget that grows with the drones seen at once (cap 10) instead of a fixed 2.
+- **Why it matters:** if the finals use portrait, 4:3 or more than 2 drones, the detector input and tracker still fit instead of silently letterboxing or capping IDs.
+- **Proof:** notebook loads as JSON and every code cell compiles; shape rule gives 576x1024 (16:9), 1024x576 (portrait), 768x1024 (4:3), 1024x1024 (square), 736x1280 (16:9 at 1280). `python -m pytest -q tests`: 24 passed (Mac arm64, Python 3.13).
+- **Slide idea:** none (robustness fix); one line "works on any video shape and 2-10 drones".
+- **Honest limits:** notebook not re-run on Colab; no new training, tracking or FPS numbers.
 ## 2026-11-21 12:05 · One training notebook for the detector, explained for the team · Waleed (AI: Claude)
 - **What:** one Colab notebook now fine-tunes YOLOv8s at 1024 px on Fara's data plus external and synthetic drone images, then tracks and scores the three practice videos and exports a 576x1024 ONNX for the Hailo-8; `docs/TRAINING.md` explains every setting in plain words.
 - **Why it matters:** the whole team, and Fara, can see exactly what the detector learned from and how it was trained, and the export is already in the shape the Pi needs.
