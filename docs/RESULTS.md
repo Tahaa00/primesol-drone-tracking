@@ -692,3 +692,45 @@ Verdict: KEEP OFF. Every tested ON setting lowers cal500 IDF1 and returns; LOVO 
 Verification: 513 passed, 7 skipped (Python3.14 existing environment); twenty new continuity tests. The unit golden SHA256 comes from the pre-change tracker on a fixed synthetic trajectory; all 36 requested real/oracle cache-video outputs also match the pre-change source byte for byte with OFF. Six-column output retained. No added pairwise geometry or assignment solver call: continuity only masks/reduces the existing match matrix and adds a linear scan of active states to the existing reuse pool.
 
 No network/git pull (user forbids network), installs, training, Pi access, new model/dataset/library, commit or push. Tracker-only timing; end-to-end FPS and mAP@50 not measured. Evidence generated under .agent/out/; .agent/summary.md is the requested handoff. Reproduction: python scripts/eval_continuity.py --cache-dir "$CAL500_CACHE" --oracle "$ORACLE_OUT" --videos "$PRACTICE_ROOT" --out .agent/out/eval --before .agent/out/skytrack_before.py . The --before source is the untouched working-tree skytrack.py saved before editing; provenance.json records input/source SHA256 hashes. Original caches are read-only.
+## 2026-11-21 — Opt-in birth guard (reused practice data, not blind)
+
+Hardware: Apple M3 Pro CPU, Darwin arm64; existing Python 3.14 environment. Camera correction/CNN/cloud/motion/backfill OFF. Frozen base d7bdf47; only birth_guard ON differs. No new dependency, model or dataset. End-to-end FPS and mAP@50 not measured.
+
+ON movement thresholds: on005=.05, on010=.10, on020=.20 box lengths; movement evidence expires after one second. Seeds 0–4 are pooled across videos within each seed, then summarized as mean [min–max].
+
+| Config | Dataset | IDF1 | MOTA | IDSW | IDs | Returns /11 |
+|---|---|---:|---:|---:|---:|---:|
+| off | cal500 | 0.800330 | 0.749374 | 9.0 | 12.0 | 4.0 |
+| off | L0 | 0.867744 | 0.977191 | 7.0 | 10.0 | 6.0 |
+| off | L1 | 0.742279 [0.471949–0.846232] | 0.918999 [0.917663–0.921001] | 10.0 [7.0–14.0] | 10.4 [10.0–11.0] | 5.8 [5.0–7.0] |
+| off | L0+FPs-only | 0.627850 [0.567196–0.669699] | 0.570737 [0.568289–0.575800] | 11.6 [9.0–16.0] | 15.2 [14.0–16.0] | 4.0 [2.0–5.0] |
+| on005 | cal500 | 0.598214 | 0.740473 | 9.0 | 13.0 | 6.0 |
+| on005 | L0 | 0.870440 | 0.988317 | 7.0 | 10.0 | 7.0 |
+| on005 | L1 | 0.784997 [0.662371–0.852966] | 0.936968 [0.935744–0.938526] | 9.0 [8.0–11.0] | 10.0 [9.0–11.0] | 7.0 [6.0–8.0] |
+| on005 | L0+FPs-only | 0.674006 [0.634481–0.739021] | 0.679944 [0.658971–0.743533] | 10.0 [9.0–12.0] | 12.2 [12.0–13.0] | 5.8 [5.0–7.0] |
+| on010 | cal500 | 0.598214 | 0.740473 | 9.0 | 13.0 | 6.0 |
+| on010 | L0 | 0.870440 | 0.988317 | 7.0 | 10.0 | 7.0 |
+| on010 | L1 | 0.784997 [0.662371–0.852966] | 0.936968 [0.935744–0.938526] | 9.0 [8.0–11.0] | 10.0 [9.0–11.0] | 7.0 [6.0–8.0] |
+| on010 | L0+FPs-only | 0.674244 [0.635672–0.739021] | 0.681001 [0.658971–0.743533] | 10.0 [9.0–12.0] | 12.2 [12.0–13.0] | 5.8 [5.0–7.0] |
+| on020 | cal500 | 0.598214 | 0.740473 | 9.0 | 13.0 | 6.0 |
+| on020 | L0 | 0.870440 | 0.988317 | 7.0 | 10.0 | 7.0 |
+| on020 | L1 | 0.784997 [0.662371–0.852966] | 0.936968 [0.935744–0.938526] | 9.0 [8.0–11.0] | 10.0 [9.0–11.0] | 7.0 [6.0–8.0] |
+| on020 | L0+FPs-only | 0.674244 [0.635672–0.739021] | 0.681001 [0.658971–0.743533] | 10.0 [9.0–12.0] | 12.2 [12.0–13.0] | 5.8 [5.0–7.0] |
+
+LOVO selects movement threshold using the two training videos’ pooled cal500 IDF1, then training returns, then a prespecified .10/.05/.20 tie preference. All three thresholds tie in every training fold. Held-out cal500 results:
+
+| Held out | Chosen movement boxes | cal500 OFF → ON IDF1 | IDSW | IDs | Returns |
+|---|---:|---:|---:|---:|---:|
+| easy | 0.1 | 0.903306 → 0.905707 | 3 → 3 | 3 → 3 | 0/1 → 0/1 |
+| medium | 0.1 | 0.797732 → 0.557704 | 1 → 2 | 4 → 4 | 1/1 → 1/1 |
+| hard | 0.1 | 0.760902 → 0.495092 | 5 → 4 | 5 → 6 | 3/9 → 5/9 |
+
+Easy and medium are the same recording; folds are dependent and all data are reused practice data, not blind. Per-seed held-out results for every dataset are in [.agent/out/lovo.json](../.agent/out/lovo.json).
+
+Tracker-only timing, five interleaved whole-cal500 replays, mean [min–max]: before 0.157705 [0.152670–0.174900]; off 0.157383 [0.153005–0.169615]; on 0.156512 [0.154642–0.159835] ms/frame. Excludes detection, decoding, stabilization, cache I/O and MOT writing; differences fall within run variability and do not establish a speed gain.
+
+Verdict: KEEP OFF. cal500 IDF1 falls despite returns4/11→6/11; medium/hard LOVO IDF1 regress. L0 and mean L1 improve, but L1 seed2 falls .750326→.727638. Hard L0 988→1015 becomes same-ID after reuse at986; 1314→1341 remains no-ID-before-exit because every lost ID fails the existing size-ratio gate at1314. No wider-gate fix was added. The static guard defers genuinely hovering new drones as well as branches; confirmed IDs are never retracted.
+
+OFF matched frozen MOT bytes for all36 cache/sequence pairs plus a pre-change synthetic SHA256 fixture. Full host suite509passed,7skipped;16new tests. [Handoff](../.agent/summary.md), [full report](../.agent/out/report.md), per-variant JSON/MOT, target diagnostics, input hashes, source hashes and timing evidence remain under .agent/out/. No commits, installs, network, training or Pi access.
+
+- 2026-11-21 combined tracker fixes — Apple M3 Pro CPU, Darwin arm64; reused practice data, not blind: cal500 OFF/continuity+birth/all IDF1 .800330/.699318/.699318, MOTA 0.749374/0.710709/0.710709, IDSW9/11/11, IDs12/11/11, returns4/11 each; best combo combo_0_wide_0.1, LOVO has regressions, all flags KEEP OFF; tracker ms/frame OFF 0.159749 [0.157993–0.163545] vs best ON 0.178037 [0.176461–0.179684]; end-to-end FPS/mAP@50 not measured; 545 tests passed,7skipped;36 OFF MOTs byte-identical. Full evidence: [TRACKER_FIXES.md](TRACKER_FIXES.md), external report and JSON.

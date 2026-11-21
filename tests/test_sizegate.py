@@ -75,3 +75,30 @@ def test_flag_off_mot_matches_frozen_prechange_default():
     assert output == frozen_replay(TrackerConfig(reentry_size_gate_mode='fixed'))
     # Captured from d7bdf47 before editing skytrack.py, independent of new defaults.
     assert hashlib.sha256(output).hexdigest() == '94c9258339bb376c525c22f91677f39cd90f62bd3ce3a19b7c4ad5c1355d5c78'
+
+
+def test_growth_accepts_above_three_before_reaching_cap():
+    assert np.isinf(cost(3.5, 1.))
+    assert np.isfinite(cost(3.5, 1., reentry_size_gate_mode='growing',
+                            reentry_gate_growth=.3, reentry_size_gate_max=5.))
+
+
+def test_revival_cannot_override_growing_cap():
+    assert np.isinf(cost(5.5, 4., reentry_size_gate_mode='growing',
+                         reentry_gate_growth=.6, reentry_size_gate_max=5., revival_size_gate=8.))
+
+
+def test_growing_gate_reuses_id_through_step():
+    def replay(mode):
+        tracker = SkyTracker(30, 1000, 600, TrackerConfig(
+            reentry_size_gate_mode=mode, reentry_gate_growth=.6 if mode == "growing" else 0.,
+            reentry_size_gate_max=5.))
+        first, returned = set(), set()
+        for frame in range(100):
+            boxes = [[190, 190, 210, 210, .9]] if frame < 20 else (
+                [[160, 190, 240, 210, .9]] if frame >= 50 else [])
+            for track in tracker.step(np.asarray(boxes).reshape(-1, 5), np.eye(3)[:2], False):
+                (first if frame < 20 else returned).add(track.track_id)
+        return first, returned
+    assert replay('growing') == ({1}, {1})
+    assert replay('fixed') == ({1}, {2})
