@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 13:10 · Scene model spec and research notes for the synthetic generator · Marc-Antoine (AI: Claude Sonnet 5.5, Codex and Gemini drafts)
+- **What:** two docs: a spec for per-photo obstacles with metric distance, 3D drone paths and per-pixel occlusion, and research notes on phone-camera realism and simulator/game data.
+- **Why it matters:** gives the team one shared definition of "drone hides behind a tree and returns with the same ID", the case fara scores when it tracks and monitors.
+- **Proof:** docs only, not measured; checked for local paths and banned wording (0 hits).
+- **Slide idea:** top-down X-Z map of camera, obstacles and a drone path.
+- **Honest limits:** spec only; the numbers in the research notes are not yet fact-checked against primary sources (UNVERIFIED).
 ## 2026-11-21 12:45 · Bad drone cut-outs filtered out automatically · Marc-Antoine (AI: Claude Opus 5.5, Claude Fable review subagent)
 - **What:** an automatic quality check throws out drone cut-outs with speckles, coloured rims or broken outlines, and a rim key removes leftover background rings; drones get a touch of air haze.
 - **Why it matters:** one pasted-looking drone ruins a demo and teaches a detector a shortcut; now the clips look clean without hand-picking.
