@@ -3,7 +3,7 @@
 - **Why it matters:** case 2 (drones leaving and re-entering) can now be tuned on real detector output, so we track and monitor with fewer lost IDs.
 - **Proof:** held-out hard clip: detector F1 0.810 (precision 0.947, 16 false alarms); with the team ID layer IDF1 0.603, MOTA 0.667, 6 ID switches; overall 3 clips IDF1 0.764. `run_pipeline.py` 11.0 fps end to end on a laptop RTX 3050 Ti. Tests: 280 passed, 13 failed (temp-dir permissions, a speed threshold and an Ultralytics API change on this PC; none touch the detector), 2 skipped.
 - **Slide idea:** "same tracker, better boxes": hard-clip IDF1 before vs after the detector swap.
-- **Honest limits:** easy/medium clips were partly in the training data; the hard clip still gets 3 IDs for 2 drones; not exported to Hailo yet; Ultralytics is AGPL-3.0.
+- **Honest limits:** easy/medium clips were partly in the training data; the hard clip still gets 3 IDs for 2 drones; not exported to Hailo yet; Ultralytics is AGPL-3.0. Measured before merging PRs #21/#22 (tracking defaults, Kalman audit); not re-run after.
 
 ## 2026-11-21 15:46 · Cloud-off replay ignores stale map paths · Taha
 - **What:** The offline baseline skips probability maps whenever the cloud is disabled and reports that setting in its metadata.
