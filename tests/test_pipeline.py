@@ -235,7 +235,8 @@ def test_cli_hef_context_released_when_pipeline_fails(monkeypatch):
     import primesol.hailo_detect as adapter
     events=[]
     class Detector:
-        def __init__(self,path,classes,inflight):
+        def __init__(self,path,classes,inflight,score_calibration=None):
+            assert score_calibration is None
             assert inflight==4
             assert path=='example.hef' and classes==[2]
         def __enter__(self): events.append('opened'); return self

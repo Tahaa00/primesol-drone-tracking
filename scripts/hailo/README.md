@@ -136,3 +136,46 @@ medium worsens. This is a measured tradeoff, not a universal accuracy claim.
 The new full pipeline measured **39.84 FPS including 720p radar encoding** on
 medium; easy/hard headless runs measured **83.28/73.99 FPS**. See
 [HANDOFF.md](HANDOFF.md) for exact controls, checksums, evidence and limits.
+
+## Run1 confidence repair candidate
+
+The compiler now constrains resolved sigmoid class heads to `[0,1]` before NMS, following Hailo’s few-class guidance. Keep RGB uint8 input and the single /255 normalization. This affects fresh optimization only, never an already quantized HAR or HEF. The exact controlled recompile command, measured evidence, source checksum and limits are in [RUN1_HEF_DIAGNOSIS.md](../../docs/RUN1_HEF_DIAGNOSIS.md). The older run1 notebook pins pre-change compiler source; do not use it unchanged for this rebuild. Recovery has not been measured; retain cal500.
+
+### Optional run1 detector score calibration (no recompile)
+
+`--hef-score-calibration configs/run1_score_calibration.json` on `scripts/run_pipeline.py`
+is explicit/default off and validates the HEF SHA256 before inference. It remaps
+scores in the detector, in both synchronous and async modes, then applies the
+requested detector cutoff; tracker source and defaults are unchanged. Native HEF
+NMS still discards scores below its compiled .05 floor, which cannot be recovered.
+
+For reproduction, use the same 500 **training calibration** JPEGs on host and Pi:
+
+```bash
+# Host (ONNX Runtime installed); Pi uses --hef instead, under its shared lock.
+python scripts/hailo/capture_score_calibration.py --onnx best_576x1024.onnx --calib-dir calib --out onnx_calib.json
+python scripts/hailo/capture_score_calibration.py --hef drone_run1_576x1024.hef --calib-dir calib --out hef_calib.json
+python scripts/hailo/fit_score_calibration.py --hef-predictions hef_calib.json --onnx-predictions onnx_calib.json --hef drone_run1_576x1024.hef --out run1_score_calibration.json
+```
+
+The fitter matches boxes one-to-one at IoU >=.5, without GT, then minimizes score
+squared error with `sigmoid(a*logit(HEFscore)+b)`, positive `a`. This fits ONNX score
+parity, not a calibrated probability of correctness. Match selection and limited
+low-score calibration support can bias extrapolation. Practice evaluation is not
+blind. Measured results and limits are in `docs/RESULTS.md`.
+
+### Private-repo range01 Colab notebook
+
+Upload `notebooks/compile_hailo_334_run1_range01.ipynb` to Colab, select CPU
+(accelerator None) + High-RAM, then Run all. At its first code cell upload the
+committed `scripts/hailo/compile_hef.py`; the notebook checks SHA256
+`b73cc92453c3f6a157e9104b6c4b0448fd9b1570677cdd6f6eaa2b504ae0b707`.
+Approve the Drive mount. Existing compiler bundle/six wheel parts must already be
+in `MyDrive/primesol/hailo_compile/`. ONNX/calib use the original Drive IDs and
+checksums. Fresh ONNX optimization uses `runs/hailo/run1_range01`, opt0/compression0,
+500 entries and the forced class range; completed calibration and the logged/saved
+range command are asserted. No resume of the old quantized HAR. The notebook
+preserves logs/HARs and `drone_run1_576x1024_range01.hef` in
+`MyDrive/primesol/hailo_compile/run1_range01/`, and requests a browser download
+(normally Downloads). Allow the browser download prompt. The old notebook is
+unchanged; new HEF accuracy still needs Pi validation after Colab completes.

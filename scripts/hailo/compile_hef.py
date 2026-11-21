@@ -144,6 +144,11 @@ def make_model_script(config, config_path, args, *, calib_count):
     ]
     lines.extend(f"change_output_activation({decoder['cls_layer']}, sigmoid)"
                  for decoder in config["bbox_decoders"])
+    # Custom few-class YOLO heads can lose confidence after quantization.
+    # Preserve the complete sigmoid probability domain (Hailo's published
+    # few-class workaround); never apply this range to regression logits.
+    class_heads = ", ".join(decoder["cls_layer"] for decoder in config["bbox_decoders"])
+    lines.append(f"quantization_param([{class_heads}], force_range_out=[0.0, 1.0])")
     lines.append(f"nms_postprocess({json.dumps(str(config_path))}, meta_arch=yolov8)")
     if not args.fast_compile:
         lines.append("performance_param(compiler_optimization_level=max)")

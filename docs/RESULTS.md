@@ -852,3 +852,103 @@ Validation on this CPU: 36 new tests pass; expanded tracker/diagnostic suite311 
 ## Demo integration follow-up
 
 Main `0ab60d8e302d7df017b6c5dbc37c4af2be8ea797` adds demo utilities and changes the shared presentation log. Those changes are integrated and the log conflict is resolved. Tracker, benchmark, diagnostic and regression-test source hashes are unchanged from the tested `09fd933` integration; no synthetic remeasurement was needed. On the same AMD EPYC 9V74 Linux CPU, the combined full suite gives **593 passed, four skipped, eight failures**; unchanged main gives **557 passed, four skipped, the same eight failures**. Four tests require missing Ultralytics (including two new demo tests), three require missing Torch, and one is the unchanged cloud timing budget. The 36 new tests still pass. No unrelated code or test threshold was changed.
+
+## Run1 confidence diagnosis and controlled recompile — 2026-11-21
+
+Hardware: Apple M3 Pro CPU/ONNX Runtime1.32.0 for matched inference and cache scoring; original and fresh actual inference on Raspberry Pi5 + Hailo8/HailoRT4.23. Supplied detector cache manifest names NVIDIA A100-SXM4-80GB (the summary names Linux x86_64). Reused practice clips: not blind. Full procedure, primary sources, exact compiler checksum/recompile command and limitations: [RUN1_HEF_DIAGNOSIS.md](RUN1_HEF_DIAGNOSIS.md).
+
+Twenty evenly sampled frames per clip (60 total), same runtime RGB letterboxing, ONNX /255 exactly once: raw score.05 F1 ONNX .911392 (72TP/8FP/6FN), Pi .928105 (71/4/7), supplied reference .935065 (72/4/6). At common score.1, .935065/.945946/.935065. At .5, ONNX/reference retain70 true positives each, Pi only5. Across75 matched ONNX/Pi boxes, median IoU .939443 and median scores .819878/.348907. Easy frame1 ONNX/reference/nativeHEF scores .842881/.838585/.388070; raw Pi NMS already contains the depressed value before Python decode. This isolates confidence damage in the converted artifact/Hailo execution, not loss of localization or Python score scaling.
+
+All-frame raw cache counts on the same data (IoU.5; distinct from MOT output F1):
+
+| Detector/hardware | Cutoff | TP | FP | FN |
+|---|---:|---:|---:|---:|
+| run1/Pi5+Hailo8 | .05 | 3082 | 201 | 513 |
+| run1/Pi5+Hailo8 | .1 | 2938 | 62 | 657 |
+| run1/Pi5+Hailo8 | .5 | 238 | 0 | 3357 |
+| reference/A100 | .1 | 3161 | 415 | 434 |
+| reference/A100 | .5 | 3002 | 63 | 593 |
+
+Pi raw F1 at .05 is .896191, versus emitted tracking-box F1 .477037. The deployed hi/birth.5 confirmation contract explains the severe downstream recall loss. All500 calibration frames are576x1024 RGBuint8,0..255 and byte-identical after loading; one /255 in actual saved script/HAR. HEF metadata is576x1024x3/one class; NMS actual config .05/.6/max50 and CPU engine, not on-chip. No mismatch in geometry, colors, normalization or class assumption was found.
+
+Actual Colab log confirms all500 calibration entries, opt0/compression0 and skipped bias correction/Adaround/QAT. Saved quantized class ranges are .886483/.907870/.863407, so their bounds alone do not establish the precise failing internal layer. Patch adds the documented resolved-class-head `force_range_out=[0.0,1.0]` constraint and a renamed-head/rectangular regression test. Fresh quantization and compilation are required; recovery remains unmeasured. First rebuild isolates range-only with the same opt0/fast flags; if still poor, test opt2 separately on compatible GPU x86 Linux. Old cal500 also used opt0, so opt0 alone is not a proven cause. No local compilation or training.
+
+Fresh full existing-HEF runs, publication-branch defaults, four async slots, OpenCV/cameraOFF/CNNOFF/cloudOFF, --dump-detections. Raspberry Pi5+Hailo8/4.23, measured2599 input frames/32.001423seconds, pooled81.215139FPS; GT evaluation covers2595frames. Every new MOT is byte-identical to PR41's frozen3aa4d05 MOT. These are reruns of the original artifact, not scores for a rebuilt HEF.
+
+| Artifact / clip | E2E FPS | IDF1 | MOTA | IDsw | IDs | MOT detection F1 | Returns |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| run1 existing / easy | 83.645 | .718431 | .559509 | 0 | 2 | .718431 | 0/1 |
+| run1 existing / medium | 88.630 | .399173 | .249354 | 0 | 1 | .399173 | 0/1 |
+| run1 existing / hard | 77.041 | .251309 | .235793 | 2 | 2 | .383407 | 0/9 |
+| run1 existing / pooled | 81.215 | .407619 | .312100 | 2 | 5 | .477037 | 0/11 |
+| historical cal500 / pooled, Pi5+Hailo8 | 78.856 | .800330 | .749374 | 9 | 12 | .877338 | 4/11 |
+| supplied case2 BoT-SORT / pooled, Linux x86_64/A100 detector | not measured | .509 | .806 | 25 | not measured | .900 | 0/11 |
+
+Cal500 is a historical baseline; x86 reference differs in geometry/runtime/thresholds/tracker, not a controlled tracker comparison. No mAP@50 or blind generalization measurement. Apple M3 Pro host suite:599passed,7skipped; DFC parsing/execution of the newly generated range command remains pending external compile. Existing Ultralytics export AGPL-3.0; no new repo dependency/model/dataset. All exact frame-level inputs/outputs and actual compile log/HAR are external under diagnosis_c; fresh caches READY/manifest, captures, scores, returns and source/HEF hashes under pi/cache_run1_fix and sibling evidence. Pi idle, lock free, left powered on.
+
+## Run1 train-calibration score remap — 2026-11-21
+
+Apple M3 Pro CPU replay; raw detections captured on Raspberry Pi 5 + Hailo-8/HailoRT4.23. **Practice clips are tuned on; scores are not blind.** Tracker source/defaults unchanged from this branch (motion0/camera off/CNN off/cloud off). Historical cal500 is the fixed .800330/4-of-11 reference, not a rerun using another branch's new defaults. Supplied x86 SkyTracker is the original case2 camera-off output on Linux x86_64 with A100 detector cache, not a controlled rectangular-HEF comparison.
+
+Fitted only on all500 original training calibration JPEGs, not the60 practice diagnosis frames or practice GT. Actual Pi HEF/host ONNX inference used identical 576x1024 RGB uint8 preparation (ONNX NCHW /255), NMS .05/.6/max50; one-to-one IoU>=.5 box matching yields555 score pairs. Least-squares monotonic `sigmoid(0.5337354401885797*logit(s)+1.6375361354529359)` has paired training MAE .0417896463. Match-only fitting is not correctness probability calibration; it can bias low-score extrapolation. The fitted .05 score maps to about .5165, admitting nearly all native-NMS survivors through .5. No practice-driven remap choice/search was performed. JSON is bound to run1 HEF SHA256 eb779871650d6dd7a5918d4397057c604c9ff9ab61d9db64ff04c6315ac555c5 and default off.
+
+The .82/.35 multiplier below is **practice-derived diagnostic only, not deployable evidence**, clipped to[0,1]. Detection F1 in this table scores emitted MOT boxes (including tracker confirmation); raw .05 boxes remain unchanged (original raw F1 .896191). Returns use unchanged scripts/case2 defaults: minimum gap15, before30/return60 frame windows, IoU.5; every GT return remains in the denominator. IDs are observed output counts, summed by sequence, never assumed.
+
+| Configuration / clip | IDF1 | MOTA | IDsw | IDs | MOT det F1 | Returns |
+|---|---:|---:|---:|---:|---:|---:|
+| train-fitted remap / easy | 0.890714 | 0.933742 | 3 | 4 | 0.967783 | 0/1 |
+| train-fitted remap / medium | 0.647482 | 0.842377 | 1 | 5 | 0.920863 | 1/1 |
+| train-fitted remap / hard | 0.843447 | 0.738285 | 2 | 5 | 0.855085 | 5/9 |
+| train-fitted remap / pooled | 0.809999 | 0.805007 | 6 | 14 | 0.896593 | 6/11 |
+| historical cal500 / easy | 0.903306 | 0.955828 | 3 | 3 | 0.979414 | 0/1 |
+| historical cal500 / medium | 0.797732 | 0.886305 | 1 | 4 | 0.945180 | 1/1 |
+| historical cal500 / hard | 0.760902 | 0.612662 | 5 | 5 | 0.810877 | 3/9 |
+| historical cal500 / pooled | 0.800330 | 0.749374 | 9 | 12 | 0.877338 | 4/11 |
+| practice multiplier DIAGNOSTIC / easy | 0.933420 | 0.874847 | 0 | 2 | 0.933420 | 1/1 |
+| practice multiplier DIAGNOSTIC / medium | 0.921254 | 0.854005 | 0 | 2 | 0.921254 | 0/1 |
+| practice multiplier DIAGNOSTIC / hard | 0.700571 | 0.717846 | 4 | 2 | 0.839429 | 4/9 |
+| practice multiplier DIAGNOSTIC / pooled | 0.804701 | 0.782754 | 4 | 6 | 0.879852 | 5/11 |
+| supplied x86 run1 SkyTracker / easy | 0.894504 | 0.933742 | 3 | 3 | 0.967783 | 0/1 |
+| supplied x86 run1 SkyTracker / medium | 0.642393 | 0.855297 | 2 | 4 | 0.928479 | 1/1 |
+| supplied x86 run1 SkyTracker / hard | 0.719825 | 0.735294 | 3 | 5 | 0.855816 | 4/9 |
+| supplied x86 run1 SkyTracker / pooled | 0.743034 | 0.806120 | 8 | 12 | 0.898423 | 5/11 |
+
+Raspberry Pi5 + Hailo8/HailoRT4.23 actual full-clip headless E2E (decode + four-slot inference/remap + unchanged tracker + MOT write, no rendering), one pass per clip with detection-cache capture: easy 82.785 FPS (511 frames/6.172643s), medium 82.386 FPS (713 frames/8.654364s), hard 71.420 FPS (1375 frames/19.252349s); pooled 76.263 FPS (2599 frames/34.079356s). All three live MOT files are byte-identical to remapped host replay. Finish temperatures temp=71.9'C,temp=77.4'C,temp=82.3'C. Pi idle, shared lock free, left powered on. Cached inference timings are not E2E throughput; no render throughput or independent generalization measured.
+
+Host regression: 601 passed,7 skipped on Apple M3 Pro CPU. Calibration unit coverage verifies monotonicity, bounds, score gating, unchanged geometry/class, HEF hash rejection, positive slope and known-curve fitting. No new dependency/model/data added; existing Ultralytics export remains AGPL-3.0. External score_d evidence retains paired predictions, config, transformed caches, scoring/returns JSON, live timings and byte comparison. Original raw cache retained unchanged. This is a no-recompile trial, not independent validation or automatic promotion over cal500.
+
+## Private-repo range01 compile notebook — 2026-11-21
+
+Apple M3 Pro CPU static validation: all8 Python cells parse; first cell uploads and
+checks the committed compiler SHA256, original Drive input IDs/checksums retained,
+fresh ONNX out-dir/opt0/compression0 verified. Four synthetic log cases: complete500
+with forced range accepted; wrong64, incomplete499/500, and missing range rejected.
+Full host suite601 passed/7 skipped. Existing run1 notebook unchanged byte for byte.
+No DFC compilation or new HEF was executed; range01 accuracy and compile time are
+not measured. Reuses existing separately supplied proprietary DFC3.34 bootstrap,
+with unchanged licence requirements; no model/data/dependency added.
+
+## Range01 HEF validation and new-flight capture — 2026-11-21
+
+Raspberry Pi 5 + Hailo-8 / HailoRT4.23; run-D interpreter `primesol_moez/venv/bin/python`, same branch runtime and four-slot headless deployed defaults: camera/CNN/cloud off, no tracker overrides. Every Pi run used the shared flock; no installs, reboot or power-cycle. Apple M3 Pro CPU scoring. Practice clips are tuned on, not blind. Range01 SHA256 `c7f88a023c1ffdcb2a81421343c28274b398d276f2ce6e00d5c809d80bbdab70`; score calibration absent for this HEF.
+
+Same diagnosis-C RGB inputs, 20 evenly sampled frames per clip (60 total), Hungarian one-to-one IoU>=.5 matching: 75 pairs, median HEF/ONNX scores .349020/.819878, median IoU .938339, score MAE .463954. Scores remain depressed; range-only recompilation did not recover confidence. This does not identify the remaining internal quantization cause.
+
+| Configuration / clip | E2E FPS | IDF1 | MOTA | IDsw | IDs | MOT det F1 | Returns |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| range01 raw / easy | 83.673 | 0.718431 | 0.559509 | 0 | 2 | 0.718431 | 0/1 |
+| range01 raw / medium | 86.648 | 0.399173 | 0.249354 | 0 | 1 | 0.399173 | 0/1 |
+| range01 raw / hard | 75.775 | 0.252013 | 0.235294 | 2 | 2 | 0.383253 | 0/9 |
+| range01 raw / pooled | 80.015 | 0.407956 | 0.311822 | 2 | 5 | 0.476936 | 0/11 |
+| run1 + train calibration / easy | 82.785 | 0.890714 | 0.933742 | 3 | 4 | 0.967783 | 0/1 |
+| run1 + train calibration / medium | 82.386 | 0.647482 | 0.842377 | 1 | 5 | 0.920863 | 1/1 |
+| run1 + train calibration / hard | 71.420 | 0.843447 | 0.738285 | 2 | 5 | 0.855085 | 5/9 |
+| run1 + train calibration / pooled | 76.263 | 0.809999 | 0.805007 | 6 | 14 | 0.896593 | 6/11 |
+| historical cal500 / easy | 82.299 | 0.903306 | 0.955828 | 3 | 3 | 0.979414 | 0/1 |
+| historical cal500 / medium | 83.275 | 0.797732 | 0.886305 | 1 | 4 | 0.945180 | 1/1 |
+| historical cal500 / hard | 75.601 | 0.760902 | 0.612662 | 5 | 5 | 0.810877 | 3/9 |
+| historical cal500 / pooled | 78.856 | 0.800330 | 0.749374 | 9 | 12 | 0.877338 | 4/11 |
+
+Pooled throughput is total decoded frames / sum of live pipeline seconds; range01 decoded2599 frames, GT scoring covers2595. F1 scores emitted MOT boxes, not raw detector AP. Case2 defaults: gap15, before30, return60, IoU.5; all11 returns retained. Comparator scores/timings are prior measured Pi runs, not new reruns. IDs are observed and summed per clip, never assumed.
+
+Selected old run1 plus train-only SHA-bound calibration by highest pooled IDF1 (.809999 vs .407956); tie-break unnecessary. New flight has no GT and was not tuned on. Raw six-column Pi output and detection dump remain external in newvid; checksum, FPS/frame/ID/row counts are in report_e.md. No HEF, video or new-flight output committed. Host regression on Apple M3 Pro CPU:601 passed,7 skipped. No source/default changes or new dependencies; existing model export remains AGPL-3.0. External evidence: sanity_e_summary.json, pi/range01_e/manifest.json, pi/cache_run1_range01, pi/scored_range01 and pi/case2_range01.
