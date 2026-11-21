@@ -593,3 +593,49 @@ External `diagnosis.csv` has 11 rows; `diagnosis_evidence.json` preserves observ
 Full host suite: 439 passed, eight skipped, one existing pandas warning. Pi worker finished and benchmark lock was independently confirmed free; sampled final temperature 48.3°C, current throttle bits clear. No dependencies installed or device rebooted. Task and reproduction commands are indexed in README.md.
 
 - 2026-11-21 — Oracle detector ceiling, Apple M3 Pro CPU / Darwin arm64, Python 3.14; reused practice data, not blind. Default cal500 replay IDF1 0.800330, MOTA 0.749374, 9 IDSW, 12 IDs, 4/11 returns reproduced. L0: 0.867744 / 0.977191 / 7 IDSW / 10 IDs / 6/11. Five-seed pooled IDF1 means [min–max]: L1 .742279 [.471949–.846232], L2 .581949 [.501594–.656753], L3 .411993 [.324548–.477797], L2 misses alone .749235 [.712688–.782570], L2 FPs alone .627850 [.567196–.669699]. Complete MOTA/IDSW/IDs/DetF1 and per-video means/ranges: docs/ORACLE_TEST.md. End-to-end FPS and mAP@50 not measured. No source/default changes; 493 tests passed, seven skipped.
+
+
+## 2026-11-21 · Opt-in continuity · reused practice data, not blind
+
+Hardware: Apple M3 Pro CPU, Darwin arm64. All numbers: reused practice data, not blind.
+
+Mean [min–max] across seeds 0–4; pooled per seed. Returns denominator 11.
+
+| Variant | Dataset | IDF1 | MOTA | IDSW | IDs | Returns /11 | tracker ms/frame |
+|---|---|---:|---:|---:|---:|---:|---:|
+| off | cal500 | 0.800330 | 0.749374 | 9.0 | 12.0 | 4.0 | 0.159 |
+| off | L0 | 0.867744 | 0.977191 | 7.0 | 10.0 | 6.0 | 0.140 |
+| off | L1 | 0.742279 [0.471949–0.846232] | 0.918999 [0.917663–0.921001] | 10.0 [7.0–14.0] | 10.4 [10.0–11.0] | 5.8 [5.0–7.0] | 0.137 [0.134–0.139] |
+| off | L0+FPs-only | 0.627850 [0.567196–0.669699] | 0.570737 [0.568289–0.575800] | 11.6 [9.0–16.0] | 15.2 [14.0–16.0] | 4.0 [2.0–5.0] | 0.178 [0.177–0.180] |
+| on | cal500 | 0.656391 | 0.729624 | 9.0 | 12.0 | 3.0 | 0.176 |
+| on | L0 | 0.880090 | 0.980250 | 3.0 | 9.0 | 7.0 | 0.150 |
+| on | L1 | 0.794431 [0.671577–0.849545] | 0.921780 [0.920723–0.923783] | 6.4 [3.0–9.0] | 9.6 [9.0–10.0] | 6.4 [5.0–7.0] | 0.151 [0.147–0.154] |
+| on | L0+FPs-only | 0.650134 [0.600210–0.687638] | 0.572573 [0.570236–0.578025] | 8.4 [5.0–13.0] | 14.8 [14.0–16.0] | 4.8 [3.0–6.0] | 0.188 [0.186–0.189] |
+| gentle | cal500 | 0.658089 | 0.742976 | 8.0 | 12.0 | 3.0 | 0.169 |
+| gentle | L0 | 0.879933 | 0.979972 | 3.0 | 9.0 | 7.0 | 0.148 |
+| gentle | L1 | 0.800131 [0.671577–0.849378] | 0.921613 [0.920445–0.923505] | 6.2 [3.0–9.0] | 9.6 [9.0–10.0] | 6.4 [5.0–7.0] | 0.150 [0.145–0.153] |
+| gentle | L0+FPs-only | 0.645133 [0.600047–0.687566] | 0.572295 [0.569680–0.577747] | 8.8 [5.0–13.0] | 14.8 [14.0–16.0] | 4.8 [3.0–6.0] | 0.191 [0.188–0.195] |
+| wide | cal500 | 0.656391 | 0.729624 | 9.0 | 12.0 | 3.0 | 0.173 |
+| wide | L0 | 0.880090 | 0.980250 | 3.0 | 9.0 | 7.0 | 0.150 |
+| wide | L1 | 0.794431 [0.671577–0.849545] | 0.921780 [0.920723–0.923783] | 6.4 [3.0–9.0] | 9.6 [9.0–10.0] | 6.4 [5.0–7.0] | 0.148 [0.146–0.150] |
+| wide | L0+FPs-only | 0.650134 [0.600210–0.687638] | 0.572573 [0.570236–0.578025] | 8.4 [5.0–13.0] | 14.8 [14.0–16.0] | 4.8 [3.0–6.0] | 0.186 [0.185–0.187] |
+LOVO: select free parameters using only two cal500 videos; score third. Easy and medium are the same recording, so folds are not independent.
+final_test_sample_2_PXL_20261113_155046638_easy: gentle; OFF {'idf1': 0.9033063006862133, 'idsw': 3, 'ids': 3, 'returns': 0, 'total': 1}; selected ON {'idf1': 0.9464508094645081, 'idsw': 1, 'ids': 3, 'returns': 0, 'total': 1}.
+final_test_sample_PXL_20261113_155046638_medium: gentle; OFF {'idf1': 0.7977315689981096, 'idsw': 1, 'ids': 4, 'returns': 1, 'total': 1}; selected ON {'idf1': 0.7952261306532663, 'idsw': 1, 'ids': 3, 'returns': 1, 'total': 1}.
+test_6_hard_PXL_20261113_154422245_hard: on; OFF {'idf1': 0.7609015188633023, 'idsw': 5, 'ids': 5, 'returns': 3, 'total': 9}; selected ON {'idf1': 0.4899540062938756, 'idsw': 7, 'ids': 6, 'returns': 2, 'total': 9}.
+Timing is tracker.step only; excludes detector, I/O, writing and stabilization. End-to-end FPS and mAP@50 not measured.
+OFF vs pre-change source: all 36 requested cache/video MOT outputs byte-identical.
+
+Paired warmed cal500 timing on Apple M3 Pro CPU, Darwin arm64: before 0.149430 [0.148659–0.151384]; off 0.150303 [0.148994–0.153950]; on 0.166317 [0.166097–0.166696] ms/frame. One full warmup/setting, five alternating-order full replays each; 2599 frames/repeat. ON vs OFF 10.65% tracker overhead.
+
+Configuration: continuity="off" remains deployed default. Reference ON: continuity_reuse_frames=2, continuity_gate_growth=0.5; gentle=1/0.25; wide=3/1.0. The gate is base*(1+min(1,growth*completed_misses)); completed misses exclude the current assignment frame. Reuse requires strictly more than the configured completed missed frames and non-overlapping observed lifetimes. Size, speed, birth and confirmation gates are unchanged. A shared unmatched penalty avoids an unintended stale-versus-healthy active-ID preference. All variants were declared before scoring; three ON settings total, no subsequent search.
+
+LOVO selection uses pooled cal500 training IDF1 on two videos, then returns, then fewer switches, then declared order; it only chooses among the three ON variants. The OFF control stays fixed. Easy/medium share a recording, so this is a weak reused-data check, not independent validation. Reported noisy ranges describe five seeds, not confidence intervals. Reference ON improves L0/L1 means and L0+FPs-only but still loses on real cal500; the best cal500 ON variant is gentle (0.658089 IDF1, 8 switches, 12 IDs, 3/11 returns), also below OFF.
+
+Target evidence: L0 easy206/243 and hard19 switches disappear for all ON settings; hard1023 shifts to1024 rather than being fixed. Remaining ON L0 switches are easy437, hard931 and hard1024. Evidence: .agent/out/l0_switches.json. No size-gate, birth-confirmation or other recovery fix was added.
+
+Verdict: KEEP OFF. Every tested ON setting lowers cal500 IDF1 and returns; LOVO medium/hard regress, despite oracle gains. No deployment change or claim of blind generalization.
+
+Verification: 513 passed, 7 skipped (Python3.14 existing environment); twenty new continuity tests. The unit golden SHA256 comes from the pre-change tracker on a fixed synthetic trajectory; all 36 requested real/oracle cache-video outputs also match the pre-change source byte for byte with OFF. Six-column output retained. No added pairwise geometry or assignment solver call: continuity only masks/reduces the existing match matrix and adds a linear scan of active states to the existing reuse pool.
+
+No network/git pull (user forbids network), installs, training, Pi access, new model/dataset/library, commit or push. Tracker-only timing; end-to-end FPS and mAP@50 not measured. Evidence generated under .agent/out/; .agent/summary.md is the requested handoff. Reproduction: python scripts/eval_continuity.py --cache-dir "$CAL500_CACHE" --oracle "$ORACLE_OUT" --videos "$PRACTICE_ROOT" --out .agent/out/eval --before .agent/out/skytrack_before.py . The --before source is the untouched working-tree skytrack.py saved before editing; provenance.json records input/source SHA256 hashes. Original caches are read-only.

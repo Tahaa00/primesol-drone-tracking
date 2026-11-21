@@ -330,3 +330,5 @@ Oracle detector ceiling (analysis only; reused practice data, not blind):
 [report summary](docs/ORACLE_TEST.md), [GT cache generator](scripts/oracle_detections.py),
 [study runner](scripts/eval_oracle.py), [tests](tests/test_oracle_detections.py),
 [task](tasks/oracle-detector-test.md), [handoff](.agent/codex-report.md).
+
+Opt-in continuity experiment: `TrackerConfig(continuity="on")` prioritizes missed active IDs over tentatives inside physical match gates, widens active Mahalanobis gates up to twice the base gate, and allows stale active IDs into joint reuse. Defaults remain `continuity="off"`; `continuity_reuse_frames=2` counts completed missed frames (strictly greater for reuse), and `continuity_gate_growth=0.5` adds a fraction of the base gate per completed missed frame. Output remains six columns. Task: [continuity](tasks/fix-continuity.md); tests: [test_continuity.py](tests/test_continuity.py); offline evaluator: [eval_continuity.py](scripts/eval_continuity.py); evidence: `.agent/out/eval/report.md`, handoff: `.agent/summary.md`.

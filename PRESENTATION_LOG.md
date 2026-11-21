@@ -1,3 +1,10 @@
+## 2026-11-21 18:14 · Continuity tested, default preserved · PrimeSol (AI: Codex gpt-6.1-sol)
+- **What:** added one opt-in continuity flag and scored three settings on reused practice data, not blind.
+- **Why it matters:** track and monitor with stable IDs; keep the measured deployed choice when oracle gains do not transfer.
+- **Proof:** Apple M3 Pro CPU: 513 tests passed; 36 OFF outputs byte-identical; cal500 IDF1 0.800330 OFF vs 0.656391 reference ON.
+- **Slide idea:** show perfect-box gains beside real-cache and held-out regressions.
+- **Honest limits:** reused practice data, not blind; no Pi or end-to-end timing; feature stays OFF.
+
 ## 2026-11-21 18:00 · Measured the perfect-box tracking ceiling · Tahaa00 (AI: Codex gpt-6.1-sol)
 - **What:** compared deployed detections with perfect and degraded GT-box detectors without changing tracking behavior.
 - **Why it matters:** separates detection gaps from identity-layer limits when we track and monitor returning drones.
