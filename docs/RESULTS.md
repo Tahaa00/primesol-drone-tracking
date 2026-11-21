@@ -206,6 +206,42 @@ Same medium first150: 17.522 FPS, p50/p95 56.80/69.12 ms, 145 rows. With full-HD
 Stage-instrumented same150-frame synchronous replay: **17.042 FPS**; mean/p95 decode **10.34/14.62 ms**, detector **28.50/33.76**, stabilization **18.29/29.42**, tracker **1.47/3.01**, writing **0.034/0.068**. Capture/header timings are advisory; later optimization must preserve frame order and source coordinates. The synchronous path is below30 FPS; async/decode overlap is next, not claimed complete.
 
 Mac Darwin arm64 CPU full suite **266 passed, 2 skipped**, one existing pandas warning. Fake-backend tests cover RGB/rounded letterboxing, inverse box projection, scores/classes, native NMS validation and resource cleanup; pipeline tests cover inference failure preserving prior output and substantial early-decode truncation. A reproduced prior bug silently replaced output after premature EOF; the new guard tolerates max(2frames,1%) header-count drift. Hard cached1375-frame output stays byte-identical to the earlier no-cloud baseline. Hardware artifacts and source hashes remain outside git in the external Pi-pipeline output directory.
+## Controlled float ONNX vs 64-entry HEF accuracy — 2026-11-21
+
+Existing static single-class 576×1024 ONNX, Mac arm64 CPU, Python 3.14.6,
+Ultralytics 8.3.253, ONNX Runtime 1.32.0 CPUExecutionProvider, OpenCV 5.1.0.
+Unchanged SkyTracker/stabilizer source matches the Pi branch. The complete medium
+video decoded 713 frames. Detector controls fixed to confidence 0.05, NMS IoU
+0.6, max_det 50, class 0, rect false, exact 576×1024 input; CNN/cloud off.
+No training, parameter fitting or new models. All predictions rescored with
+baseline_eval.py against the same GT at IoU 0.5 (GT spans 710 frames):
+
+- Float ONNX: **IDF1 0.818478, MOTA 0.909561, 5 ID switches, 5 IDs**, detection F1 0.957710, precision 0.964613, recall 0.950904; 27 false positives, 38 misses, 763 output rows.
+- Actual Pi 64-entry HEF + SkyTracker: **IDF1 0.830409, MOTA 0.903101, 6 switches, 5 IDs**, detection F1 0.955166, precision 0.960784, recall 0.949612; 30 false positives, 39 misses, 765 output rows.
+- Earlier 832 cached baseline: **IDF1 0.961812, MOTA 0.923773, 0 switches, 3 IDs**, detection F1 0.961812. This differs input geometry, original NMS defaults (IoU 0.7/max_det 300), and cached camera transforms; its NPZ has no checkpoint hash.
+
+Lineage: local detector best.pt matches the known Drive checkpoint exactly
+(22,526,570 bytes, MD5 d5161993ce3349913d2bbc865f2f2bf9; SHA256
+7debfded389738715dabaa44f70172808c1088b3c70e8dcd5dd1923ded64a8ae).
+Loading/fusing that checkpoint in memory yields **127 named parameter tensors
+bit-exact** to the ONNX initializers (max difference 0; remaining 13 initializers
+are exported graph constants). No model was trained or exported by this check.
+
+Interpretation: the larger change from the old 832 cache also appears in the
+float ONNX run; these results **do not establish quantization as its cause**.
+The float/HEF comparison still combines quantization, runtime/postprocessing and
+platform/preprocessing/stabilization numerics. One previously used practice video
+cannot establish generalization; mAP remains unmeasured. Raw predictions, actual
+controls, lineage checks and three independent score reports are external under
+`_hailo_out/accuracy/` (comparison.json). Score-only report CLI defaults are not
+inference settings; use the accompanying controlled.json for actual controls.
+
+Calibration flag correction: earlier --calib-size 500 prepared 500 images but
+DFC used its default 64. The compiler now explicitly configures the actual
+loaded count. Two boundary regression checks failed before the fix and pass
+after it. A separate train-only cal500 run is prepared, retaining the validated
+64-entry artifact. Full host suite **205 passed, 6 skipped**; no 500-entry result
+is claimed until SDK execution confirms it.
 
 ## ID-recovery layer on the Pi, ground-truth boxes: camera correction on vs off (2026-11-21, Almoez)
 
@@ -248,3 +284,5 @@ Same script with `--noise-seed N`: each gt box is jittered (5 % of box size), mi
 - ID switches do not drop consistently (seed 1: 12 → 21), so remaining errors are re-entry decisions, not camera motion.
 - Decision recorded in docs/DECISIONS.md: camera correction off by default (`--camera-correction on` re-enables it). Re-check with cached real detections when the trained detector exists.
 - The Pi reached 82.9 °C during these runs and reported `throttled=0xe0008` (soft temperature limit active).
+
+- Calibration follow-up execution verified on the same dedicated Colab CPU: the SDK accepts explicit batch_size=1/calibset_size=500 and reports **Using dataset with 500 entries for calibration**. This confirms the flag-semantics fix, not completion or improved accuracy. New cal500 run remains in progress; the validated 64-entry artifact is retained. After rebasing the fix onto current main (including Pi pipeline and camera-correction work), the combined suite passes **289 tests, 6 skipped**.
