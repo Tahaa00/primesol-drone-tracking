@@ -465,3 +465,35 @@ The one-frame Colab ablation continues with its own Fara-validation operating po
 
 ## 2026-11-21 — Current-main fixed cached motion check
 Darwin arm64 CPU, mainf952e777, same three existing832 caches/cameraoff/defaultconfig except motionweight0 vs2: all three six-column outputs byte-identical; pooled IDF1 .780363944/MOTA .772461752/7switches/10predIDs, easy/medium/hardIDF1 .901320/.955959/.663126. No detector inference, parameter fitting or training. Tracker-only means .145/.169ms are sequential finite replay measurements, not pipelineFPS. Current-main Pi/Hailo performance remains unmeasured; earlier HEF results belong to the frozen older tracker. See docs/MAIN_TRACKER_VALIDATION.md. Host suite406passed4skipped.
+
+## 2026-11-21 — PR23 runtime failure correctness
+
+Hardware: Mac Darwin arm64 CPU, Python 3.13; no Hailo device execution or training.
+Reproduced the failed-wait handle loss, masked primary exception and unsafe context
+release using an asynchronous fake runtime. New regressions retain strong references
+to the job, input array and configured context until successful completion; reject
+reuse/new detector opens during retention; and fence after forced shutdown before
+closing native contexts. A shared-deadline simulation verifies HailoRT 4.23's
+potential double-timeout wait cannot multiply the cleanup budget by slot count.
+
+Decoder reproduction: FFmpeg 7.1 differed from OpenCV's compressed-video pixels by
+one intensity level; FFmpeg 9.0 rejected removed -vsync in pipeline and benchmark
+paths. Modern passthrough replaces it in both. Compressed fixture allows only that
+one-level rounding difference; an independent random lossless BGR/FFV1 fixture
+still requires exact pixels, order and separately owned arrays. A 2 MiB stderr
+burst is drained with at most 16 KiB retained and 2000 diagnostic bytes reported.
+Other tests cover partial frames, descendant-held stderr, a trickling-frame absolute
+deadline, terminate/kill timeout and preservation of the primary exception.
+
+Full unchanged-base repository suite with each actual FFmpeg binary: **312 passed,
+2 skipped** (one existing pandas warning). The scope is runtime correctness; no
+new FPS, IDF1, MOTA or mAP measurement. Initial cleanup retains native owners when
+fences remain unresolved; no successful-release claim is made. Native SDK timeouts
+must be honored for the documented bounded waits. Original Pi models/results and
+OpenCV/inference/tracker defaults are unchanged.
+
+On Mac arm64, the integrated suite passed all 438 tests with FFmpeg 7.1 and all
+438 again with FFmpeg 9.0. Two caller regressions first reproduced a locked
+scratch file masking a cache error and a decoder shutdown failure overwriting
+previous outputs. Both now pass. Native Hailo timeout behavior has fake-device
+coverage. These host tests add no Pi speed or tracking measurement.

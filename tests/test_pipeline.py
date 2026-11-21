@@ -63,6 +63,56 @@ def test_bad_cache_cannot_replace_previous_output(tmp_path):
     assert not list(tmp_path.glob('*.partial'))
 
 
+def test_scratch_cleanup_error_preserves_pipeline_failure_and_closes_decoder(tmp_path, monkeypatch):
+    import run_pipeline as module
+    source, cache = fixture_video(tmp_path), fixture_cache(tmp_path, n=11)
+    output = tmp_path / 'tracks.txt'
+    output.write_text('previous result\n')
+    exits = []
+
+    class Decoder(module.VideoFrames):
+        def __exit__(self, exc_type, error, traceback):
+            exits.append(error)
+            return super().__exit__(exc_type, error, traceback)
+
+    unlink = Path.unlink
+
+    def refuse_scratch(path, *args, **kwargs):
+        if path == tmp_path / 'tracks.txt.partial':
+            raise PermissionError('scratch file is locked')
+        return unlink(path, *args, **kwargs)
+
+    monkeypatch.setattr(module, 'VideoFrames', Decoder)
+    monkeypatch.setattr(Path, 'unlink', refuse_scratch)
+    with pytest.raises(ValueError, match='longer') as failure:
+        run_pipeline(source, output, cache=cache)
+
+    assert exits == [failure.value]
+    assert any('scratch file is locked' in note for note in failure.value.__notes__)
+    assert output.read_text() == 'previous result\n'
+
+
+def test_decoder_shutdown_failure_preserves_published_outputs(tmp_path, monkeypatch):
+    import run_pipeline as module
+    source, cache = fixture_video(tmp_path), fixture_cache(tmp_path)
+    output, demo = tmp_path / 'tracks.txt', tmp_path / 'demo.mp4'
+    output.write_text('previous result\n')
+    demo.write_bytes(b'previous recording')
+
+    class Decoder(module.VideoFrames):
+        def __exit__(self, *args):
+            super().__exit__(*args)
+            raise RuntimeError('decoder shutdown failed')
+
+    monkeypatch.setattr(module, 'VideoFrames', Decoder)
+    with pytest.raises(RuntimeError, match='decoder shutdown failed'):
+        run_pipeline(source, output, cache=cache, demo=demo)
+
+    assert output.read_text() == 'previous result\n'
+    assert demo.read_bytes() == b'previous recording'
+    assert not list(tmp_path.glob('*.partial*'))
+
+
 def test_cache_metadata_mismatch_rejected(tmp_path):
     with pytest.raises(ValueError, match='dimensions'):
         run_pipeline(fixture_video(tmp_path), tmp_path/'tracks.txt', cache=fixture_cache(tmp_path,width=170))

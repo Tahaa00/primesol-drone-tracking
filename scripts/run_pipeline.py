@@ -6,7 +6,7 @@ and camera transforms for an offline demo; its timing is not inference speed.
 """
 import argparse
 import colorsys
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 import json
 from pathlib import Path
 import platform
@@ -62,6 +62,20 @@ def overlay(frame, tracks, tracker, transform, camera_correction="on", target_si
     return image
 
 
+@contextmanager
+def _staged_output(temporary, destination):
+    """Publish the completed file after the decoder and writer close successfully."""
+    try:
+        yield temporary
+        temporary.replace(destination)
+    except BaseException as error:
+        try:
+            temporary.unlink(missing_ok=True)
+        except OSError as cleanup_error:
+            error.add_note(f'Could not remove {temporary.name}: {cleanup_error}')
+        raise
+
+
 def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=None, cnn_threshold=None,
                  cloud_enabled=False, demo=None, device='cpu', imgsz=832, max_frames=0, decoder='auto', demo_height=720, camera_correction='off'):
     source, output = Path(source), Path(output)
@@ -110,16 +124,16 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
             mask = data['frame_index'] == index
             cached[int(index)] = np.column_stack((data['boxes'][mask], data['scores'][mask]))
     output.parent.mkdir(parents=True, exist_ok=True)
-    temporary = output.with_name(output.name + '.partial')
-    writer, demo_temp = None, None
+    writer = None
     render_height = max(2,(min(height,demo_height) if demo_height else height)//2*2)
     render_width = max(2,round(width*render_height/height/2)*2)
     rows, identities, frame_num, capped, rejected = 0, set(), 0, 0, 0
     frame_times = []
     stage_times = {key: [] for key in ('decode','detector','stabilize','cnn','track','write','render')}
     start = time.perf_counter()
-    resources = ExitStack()
-    try:
+    with ExitStack() as outputs, ExitStack() as resources:
+        resources.callback(cap.release)
+        temporary = outputs.enter_context(_staged_output(output.with_name(output.name + '.partial'), output))
         frames = resources.enter_context(VideoFrames(cap, source, width, height, decoder, max_frames))
         packets = detector.stream(frames,threshold=cfg.lo) if detector is not None and hasattr(detector,'stream') else frames
         if hasattr(packets,'close'):
@@ -127,8 +141,9 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
         if demo:
             demo = Path(demo)
             demo.parent.mkdir(parents=True, exist_ok=True)
-            demo_temp = demo.with_name(demo.stem + '.partial.mp4')
+            demo_temp = outputs.enter_context(_staged_output(demo.with_name(demo.stem + '.partial.mp4'), demo))
             writer = cv2.VideoWriter(str(demo_temp), cv2.VideoWriter_fourcc(*'mp4v'), fps, (render_width, render_height))
+            resources.callback(writer.release)
             if not writer.isOpened():
                 raise ValueError('Cannot open demo video writer')
         with temporary.open('w') as handle:
@@ -207,19 +222,6 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
                 raise ValueError(f'Video ended early: decoded {frame_num}, expected approximately {expected} frames')
         if data is not None and not max_frames and frame_num != len(data['frames']):
             raise ValueError('Video ended before detection cache')
-        if writer:
-            writer.release()
-            writer = None
-            demo_temp.replace(demo)
-        temporary.replace(output)
-    finally:
-        cap.release()
-        if writer:
-            writer.release()
-        temporary.unlink(missing_ok=True)
-        if demo_temp:
-            demo_temp.unlink(missing_ok=True)
-        resources.close()
     elapsed = time.perf_counter() - start
     summary = {'frames': frame_num, 'rows': rows, 'predicted_ids': len(identities),
                'seconds': elapsed, 'processing_fps': frame_num / elapsed,

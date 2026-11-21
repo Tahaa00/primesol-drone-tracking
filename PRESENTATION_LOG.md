@@ -1,3 +1,17 @@
+## 2026-11-21 16:34 · Kept previous results when video cleanup fails · Taha
+- **What:** The pipeline closes its decoder and writer before publishing the recording and six-column output. A locked scratch file preserves the original error.
+- **Why it matters:** A failed recording cannot replace the previous demo during decoder shutdown.
+- **Proof:** Two failure cases reproduced before the caller fix and passed after it. All 438 host tests passed with FFmpeg 7.1 and again with 9.0 on Mac arm64.
+- **Slide idea:** Show the previous recording and the error reported by an interrupted run.
+- **Limit:** Hardware timeout recovery was exercised with a simulated device.
+
+## 2026-11-21 16:29 · Safer runtime failure recovery · Taha (AI: Codex GPT-6)
+- **What:** Retained asynchronous buffers until confirmed completion and bounded decoder diagnostics and teardown.
+- **Why it matters:** A failed inference must preserve evidence and buffer ownership while the video demo reports a useful error.
+- **Proof:** Full host suite 312 passed, 2 skipped with both FFmpeg 7.1 and 9.0; failed-fence lifetime and exact lossless-pixel tests pass.
+- **Slide idea:** Show normal ordered inference beside a controlled failure that keeps buffers alive until safe cleanup.
+- **Honest limits:** Fake Hailo failure tests on Mac arm64; native Pi failure recovery and new throughput not measured.
+
 ## 2026-11-21 16:29 · Preserved the Colab and cached-video checks in the Pi branch · Taha
 - **What:** Integrated the two latest reports and their regression tests into the Pi review branch.
 - **Why it matters:** Readers can trace each result to the model and tracker that produced it.
