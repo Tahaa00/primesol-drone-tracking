@@ -734,3 +734,38 @@ Verdict: KEEP OFF. cal500 IDF1 falls despite returns4/11→6/11; medium/hard LOV
 OFF matched frozen MOT bytes for all36 cache/sequence pairs plus a pre-change synthetic SHA256 fixture. Full host suite509passed,7skipped;16new tests. [Handoff](../.agent/summary.md), [full report](../.agent/out/report.md), per-variant JSON/MOT, target diagnostics, input hashes, source hashes and timing evidence remain under .agent/out/. No commits, installs, network, training or Pi access.
 
 - 2026-11-21 combined tracker fixes — Apple M3 Pro CPU, Darwin arm64; reused practice data, not blind: cal500 OFF/continuity+birth/all IDF1 .800330/.699318/.699318, MOTA 0.749374/0.710709/0.710709, IDSW9/11/11, IDs12/11/11, returns4/11 each; best combo combo_0_wide_0.1, LOVO has regressions, all flags KEEP OFF; tracker ms/frame OFF 0.159749 [0.157993–0.163545] vs best ON 0.178037 [0.176461–0.179684]; end-to-end FPS/mAP@50 not measured; 545 tests passed,7skipped;36 OFF MOTs byte-identical. Full evidence: [TRACKER_FIXES.md](TRACKER_FIXES.md), external report and JSON.
+## Re-entry edge evidence: same-edge bonus and size gate (2026-11-21, Almoez)
+
+**Change:** `SkyTracker` records the image edges touched by a track's last box before it is lost (`exit_edges`) and by a candidate's boxes while tentative (`entry_edges`), with `edge_margin_px` 4. A shared edge lowers the re-entry cost by `edge_same_bonus` 1.0 and widens the size gate to `edge_same_size_gate` 5.0. New defaults; `edge_margin_px=0` restores the previous tracker byte for byte.
+
+**Why:** per-return diagnosis of the 11 Case 2 returns on exact cal500 detections. Two tracker-caused failures were fixable: easy drone 2 left and came back through the right edge, but its last box was cut by the border (size ratio 4.18 > gate 3.0), so a ghost ID won. In the hard video, drone 1 left through the bottom-left corner and returned through the bottom edge, but a false-alarm ID lost mid-image was cheaper (1.880 vs 2.150); the next return inherited that error. The other four failures are detector misses (three with no box before the exit, one return never confirmed), which tracking cannot fix.
+
+**Cache study** (`scripts/study_reentry_edge.py`, `configs/reentry_edge_study.json`): exact cal500 caches captured on the Pi with `--dump-detections` at main 1b6432f, whose Mac replay is byte-identical to the Pi MOT, replayed on Mac arm64. Simulations use perfect gt boxes plus 8 noisy seeds of `bench_idlayer_gt.DetectorNoise`, 99 returns in total.
+
+| Config | Cache IDF1 / MOTA / IDSW / IDs | Same-ID returns | Sim mean IDF1 (perfect) / IDSW / same-ID |
+|---|---|---|---|
+| Previous (edge off) | 0.800330 / 0.749374 / 9 / 12 | 4/11 | 0.6336 (0.868) / 123 / 48/99 |
+| Same-edge bonus 0.5–2.0, no size gate | 0.810231 / 0.749930 / 7 / 12 | 6/11 | 0.6235–0.6302 / 120–121 / 50/99 |
+| **Bonus 1.0 + same-edge size gate 5 (new default)** | **0.817932 / 0.750209 / 6 / 12** | **7/11** | **0.6450 (0.890) / 111 / 59/99** |
+| Bonus 1.0 + gate 8 | identical to gate 5 | 7/11 | identical |
+| Uncut-size comparison only | 0.714246 / 0.749652 / 8 / 12 | 5/11 | 0.6062 / 120 / 51/99 |
+| Mismatch penalty 0.5 (± bonus) | 0.718097 / 0.749374 / 9 / 14 | 5/11 | 0.5908–0.5910 / 128–130 / 43–44/99 |
+
+- Margin 2, 4 and 8 px give identical cache results. Bonus 0.5 with gate 5 does not fix the easy return.
+- **Leave-one-video-out:** selecting on two videos never picks the previous tracker, and the held-out video is never worse. Easy is unchanged; medium is unchanged; hard improves from 3/9 to 5/9 same-ID and IDF1 0.761 → 0.779.
+- Tracker cost on Mac arm64: 0.143 vs 0.134 ms/frame.
+
+**Actual Pi validation:** Raspberry Pi 5 + Hailo-8, HailoRT 4.23, Python 3.13.5, OpenCV 4.10.0. Source `git archive` of 6563bd1 (archive SHA256 `4eca57f98e82d31d51875d1d60b4dbd316a7ad5a12d157dc893c2e887087be0a`); cal500 HEF `91c09121…`; the same verified practice videos. Settings: OpenCV decoder, 4 async slots, camera correction, CNN and cloud off, motion weight 0, `cv2.setNumThreads(4)`, OpenBLAS 1 thread. The shared benchmark lock was held, and each run started at about 60 °C or below.
+
+| Run | Frames | FPS median [range] | Latency p50 / p95 (median) |
+|---|---|---|---|
+| Easy, headless ×3 | 511 | 83.17 [82.44–83.39] | 47.9 / 48.9 ms |
+| Medium, headless ×3 | 713 | 82.50 [82.41–83.49] | 48.3 / 49.7 ms |
+| Hard, headless ×3 | 1375 | 74.15 [73.57–74.20] | 49.1 / 77.1 ms |
+| Hard + 720p radar recording | 1375 | 36.44 | 99.2 / 143.9 ms |
+
+- All 10 runs exited 0 with empty stderr, decoded every frame and wrote valid six-column MOT. The three repeats per clip are byte-identical, the recorded hard MOT equals the headless one, and all equal the Mac cache replay.
+- Scores: pooled **IDF1 0.817932, MOTA 0.750209, 6 switches**, 12 IDs, 487 FP, 405 misses. Easy / medium / hard IDF1 is 0.938241 / 0.797732 / 0.778540.
+- Case 2 (gap ≥ 15, before 30, return 60, IoU 0.5): **7/11** same-ID (easy 1/1, medium 1/1, hard 5/9), vs 4/11 on the main 1b6432f Pi run.
+- Speed is unchanged against that run (83.53 / 82.83 / 74.06 headless, 36.87 recorded) within repeat noise. Peak temperature was 78.5 °C; throttle flags stayed `0xe0000` (historical bits only).
+- Limits: only 11 real returns, all from practice clips already used in design; the four remaining failures need better detection, not tracking.

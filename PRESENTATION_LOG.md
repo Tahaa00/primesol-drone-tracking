@@ -1,3 +1,16 @@
+## 2026-11-21 18:50 · Edge-aware returns validated on the real Pi: same results, same speed · Almoez (AI: Claude Opus 5.5)
+- **What:** ran the full pipeline with the new edge-aware tracker on the Raspberry Pi 5 + Hailo-8: three headless repeats per practice clip plus the 720p radar recording.
+- **Why it matters:** the live demo now keeps 7 of 11 returning drones on their old ID (was 4), while we track and monitor at unchanged speed.
+- **Proof:** Pi 5 + Hailo-8: IDF1 0.817932, MOTA 0.750209, 6 switches (was 0.800330 / 0.749374 / 9); same-ID returns 7/11; 83.17 / 82.50 / 74.15 FPS headless, 36.44 FPS recording; all runs byte-identical to each other and to the Mac replay.
+- **Slide idea:** before/after table, "returning drone keeps its ID: 4/11 → 7/11", with the radar clip.
+- **Honest limits:** 11 real returns only; the remaining 4 failures are detector misses; the Pi peaked at 78.5 °C.
+
+## 2026-11-21 18:35 · Returning drones keep their ID more often: the tracker remembers the exit edge · Almoez (AI: Claude Opus 5.5)
+- **What:** the tracker remembers which image edge a drone left by; a drone coming back through that edge is preferred for the old ID, and boxes cut by that edge get a wider size check.
+- **Why it matters:** keeping the same ID after a drone leaves and re-enters is Fara's main ask; we track and monitor each drone as one identity.
+- **Proof:** exact Pi cal500 detections replayed on Mac arm64: same-ID returns 4/11 → 7/11, IDF1 0.800330 → 0.817932, switches 9 → 6, IDs unchanged (12); simulations (perfect + 8 noisy seeds) 48/99 → 59/99 same-ID, switches 123 → 111; leave-one-video-out never worse; tracker 0.143 ms/frame. Tests 484 passed (5 fail only without Ultralytics/torch).
+- **Slide idea:** "left right, came back right": the hard-video return that now keeps ID 1 instead of picking a ghost ID.
+- **Honest limits:** the 4 remaining failed returns are detector misses (drone not detected before leaving or when coming back); only 11 real returns; Pi pipeline validation in the next entry.
 ## 2026-11-21 18:26 · Combined tracker controls tested · Taha (AI: Codex gpt-6.1-sol)
 - **What:** combined three optional identity controls and preserved deployed defaults.
 - **Why it matters:** oracle gains alone do not justify changing how we track and monitor real detections.
