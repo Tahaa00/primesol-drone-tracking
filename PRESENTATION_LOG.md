@@ -5,6 +5,20 @@
 - **Slide idea:** compare confidence and practice ID scores, then show the new-flight raw output checksum.
 - **Honest limits:** practice clips are tuned on; new flight has no GT; range-only fix did not recover confidence.
 
+## 2026-11-21 20:23 · Verified optional recovery on hardware · Tahaa00 (AI: Codex GPT-6)
+- **What:** added the optional motion bridge pipeline flag and measured paired real Pi runs.
+- **Why it matters:** track and monitor fast drones with hardware-verified identity continuity and speed.
+- **Proof:** Pi5/Hailo8 pooled IDF1 .810→.872, switches6→5, OFF/ON78.020/76.913FPS; Apple M3 Pro616 tests passed,7 skipped; .agent/report2.md.
+- **Slide idea:** show medium identity recovery beside matching Mac/Pi output hashes and live FPS.
+- **Honest limits:** reused clips, one pair per clip; historical uncalibrated reference differs; default OFF.
+
+## 2026-11-21 20:18 · Fast-gap identity recovery · Tahaa00 (AI: Codex GPT-6)
+- **What:** diagnosed a fast drone taking an old clutter ID and added optional short-gap motion recovery.
+- **Why it matters:** track and monitor the same drone across missed detections with less identity confusion.
+- **Proof:** Darwin arm64 cached Pi5/Hailo8 replay: medium IDF1 .647→.921, pooled .810→.872; 613 tests passed,7 skipped; four extra outputs identical.
+- **Slide idea:** show frame366→388, the rejected correct ID, and the recovered continuous ID.
+- **Honest limits:** reused practice clips; LOVO medium selects baseline, no independent accuracy gain or new Pi timing; default OFF.
+
 ## 2026-11-21 19:55 · Make range01 compilation usable from a private repo · Tahaa00 (AI: Codex GPT-6)
 - **What:** added a Colab notebook that checks an uploaded compiler and re-optimizes run1 from ONNX with the forced class range.
 - **Why it matters:** makes the next track and monitor accuracy trial reproducible without private GitHub download failures.

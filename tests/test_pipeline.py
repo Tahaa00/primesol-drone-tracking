@@ -330,3 +330,26 @@ def test_failed_pipeline_does_not_publish_detection_dump(tmp_path):
         run_pipeline(source, tmp_path/'mot.txt', cache=cache, dump_detections=dump)
     assert dump.read_bytes() == b'previous cache'
     assert not list(tmp_path.glob('*.partial'))
+
+
+@pytest.mark.parametrize('mode', [None, 'off', 'on'])
+def test_motion_bridge_cli_reaches_tracker(tmp_path, monkeypatch, mode):
+    import run_pipeline as module
+    source, cache = fixture_video(tmp_path), fixture_cache(tmp_path)
+    seen = []
+    original = module.SkyTracker
+
+    def capture(fps, width, height, cfg):
+        seen.append(cfg.reentry_motion_bridge)
+        return original(fps, width, height, cfg)
+
+    monkeypatch.setattr(module, 'SkyTracker', capture)
+    output = tmp_path / 'tracks.txt'
+    argv = ['--source', str(source), '--cache', str(cache), '--out', str(output)]
+    if mode is not None:
+        argv += ['--motion-bridge', mode]
+    main(argv)
+    assert seen == [mode == 'on']
+    baseline = tmp_path / 'baseline.txt'
+    replay_cache(cache, baseline, TrackerConfig(reentry_motion_bridge=mode == 'on'))
+    assert output.read_bytes() == baseline.read_bytes()
