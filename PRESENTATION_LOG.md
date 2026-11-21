@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 13:30 · Research: why our 1:1 synthetic mix did not help, and the fix recipe · Marc-Antoine (AI: Claude Sonnet 5.5, Gemini via agy draft, fact-checked)
+- **What:** a research note over 13 published setups on synthetic data for drone detection and tracking, with a three-arm test plan (5-10 % synthetic mix, synthetic pretrain then real fine-tune, real-only baseline).
+- **Why it matters:** published setups only worked with a 5-10 % synthetic share, or with synthetic pretraining followed by real fine-tuning; our 1:1 mix is outside every setup that worked, which explains F1 0.749 -> 0.742 (recall 0.65 -> 0.74, precision 0.90 -> 0.75).
+- **Proof:** 13 papers tabled with arXiv IDs; spot check of 1 number against the abstract (Ghiasi 57.3 box AP, matches); the other numbers come from full texts and were not re-checked here (not measured by us).
+- **Slide idea:** bar chart of synthetic share per published setup, with our 1:1 mix marked.
+- **Honest limits:** none of it is measured on our data; the three arms still have to be run.
 ## 2026-11-21 13:10 · Scene model spec and research notes for the synthetic generator · Marc-Antoine (AI: Claude Sonnet 5.5, Codex and Gemini drafts)
 - **What:** two docs: a spec for per-photo obstacles with metric distance, 3D drone paths and per-pixel occlusion, and research notes on phone-camera realism and simulator/game data.
 - **Why it matters:** gives the team one shared definition of "drone hides behind a tree and returns with the same ID", the case fara scores when it tracks and monitors.
