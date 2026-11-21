@@ -1,3 +1,10 @@
+## 2026-11-21 14:23 · One-command tracking and radar backup · Taha (AI: Codex GPT-6)
+- **What:** Added a video-to-six-column tracking command with optional CNN/cloud and a recorded radar view.
+- **Why it matters:** Reproduce stable-ID tracking and keep an offline presentation backup ready.
+- **Proof:** Darwin arm64 CPU: 241 tests passed; cached practice IDF1 0.721, MOTA 0.781, 4 switches; full hard backup decoded 1,375 frames.
+- **Slide idea:** Show the drone ID box beside the sky radar, then the same six-column evidence file.
+- **Honest limits:** CNN/cloud are opt-in; cached replay is not detector FPS; Hailo backend is not integrated here.
+
 ## 2026-11-21 14:30 · Drone IDs survive close passes; reviewed and checked for overfitting · Taha (AI: Codex gpt-6.1-sol + Antigravity, reviewed by Claude)
 - **What:** sky-coordinate tracker with joint re-entry matching; cross-model review fixed 8 bugs (incl. two crossing drones being merged into one box); leave-one-video-out tuning check.
 - **Why it matters:** a drone that leaves and comes back keeps its ID, and two drones crossing both stay visible. That is what the CTOs will test with 5-10 drones.

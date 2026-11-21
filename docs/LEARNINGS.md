@@ -30,3 +30,5 @@ Dated one-liners. Append, never rewrite. Format: `- YYYY-MM-DD (who): lesson`
 - 2026-11-21 (Taha): On Mac arm64 CPU, newly installed Ultralytics 8.4.216 rejects the existing tracker config tests' frame_rate constructor argument; keep validation on the already recorded 8.3.253 until the separate baseline integration is updated. This follow-up leaves requirements and existing config tests unchanged.
 
 - 2026-11-21 (Taha): On Darwin arm64 CPU, three-video LOO grid selection gives mean IDF1 0.688 versus shared final 0.770; the all-video winner is 0.5/48/6 (0.855), while final ranks 28/96. The hard-video LOO choice scores below untuned; three already-used practice videos cannot establish independent generalization.
+
+- 2026-11-21 (Taha): The new video pipeline reproduces the existing cached ID-layer pooled IDF1 0.720636 through baseline_eval.py; retaining detector confidence after optional CNN gating preserves tracker score semantics. A matching cache still needs caller provenance verification because legacy NPZ files contain no source-video hash.
