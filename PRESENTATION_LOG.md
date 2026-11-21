@@ -1,3 +1,10 @@
+## 2026-11-21 14:47 · Started the custom detector compile on a separate CPU runtime · Taha (AI: Codex GPT-6)
+- **What:** used the authorized DFC 3.34 wheel in an isolated x86 Colab environment, verified uploaded inputs, and added Drive API recovery with checkpoint persistence.
+- **Why it matters:** advances custom detector deployment while keeping the CNN GPU run separate and retaining recovery evidence.
+- **Proof:** Colab CPU: ONNX translation 8.09 s, parsed HAR 44,974,080 bytes; 500 train JPEGs prepared, 64 consumed at CPU optimization level 0. Mac suite: 203 passed, 6 skipped; two persistence-path checks passed.
+- **Slide idea:** show the verified ONNX-to-HAR milestone before the remaining HEF and Pi benchmark stages.
+- **Honest limits:** compilation and custom Pi performance pending; default YOLOv8 NMS confirmed on CPU; reduced optimization needs accuracy evaluation.
+
 ## 2026-11-21 14:24 · Reconciled Pi deployment records with the current pipeline · Taha (AI: Codex GPT-6)
 - **What:** resolved shared documentation conflicts while preserving both the current detector/tracker work and Pi benchmark records.
 - **Why it matters:** the measured hardware fallback and remaining custom compilation step stay reviewable alongside the team's latest work.

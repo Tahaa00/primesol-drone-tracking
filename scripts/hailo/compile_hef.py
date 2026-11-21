@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile a static, one-class YOLOv8s ONNX with DFC 3.33 on x86 Linux.
+"""Compile a static, one-class YOLOv8s ONNX with DFC 3.34 on x86 Linux.
 
 DFC is installed separately. NMS uses the SDK default engine; this does not
 guarantee on-chip execution (the official YOLOv8s recipe uses CPU NMS).
@@ -184,7 +184,7 @@ def main():
     try:
         from hailo_sdk_client import ClientRunner
     except ImportError as exc:
-        raise SystemExit("Install the DFC 3.33 wheel in an x86 Linux Python 3.10 venv "
+        raise SystemExit("Install the DFC 3.34 wheel in an x86 Linux Python 3.10 venv "
                          "(see scripts/hailo/README.md).") from exc
 
     args.out_dir.mkdir(parents=True, exist_ok=True)

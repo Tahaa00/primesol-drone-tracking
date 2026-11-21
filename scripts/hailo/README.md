@@ -1,6 +1,6 @@
 # Compile YOLOv8s for Hailo-8
 
-Run on **x86 Linux with Python 3.10**, using the separately supplied DFC 3.33
+Run on **x86 Linux with Python 3.10**, using the separately supplied DFC 3.34
 wheel from Hailo's Developer Zone. Read and accept the vendor wheel's licence;
 DFC is proprietary and is not a repository dependency. The existing Ultralytics
 model/export stack uses AGPL-3.0. No model, data, or library is added here.
@@ -9,7 +9,7 @@ model/export stack uses AGPL-3.0. No model, data, or library is added here.
 python3.10 -m venv .venv-dfc
 source .venv-dfc/bin/activate
 python -m pip install --upgrade pip
-python -m pip install /path/to/hailo_dataflow_compiler-3.33.0-py3-none-linux_x86_64.whl
+python -m pip install /path/to/hailo_dataflow_compiler-3.34.0-py3-none-linux_x86_64.whl
 python -m pip install opencv-python 'numpy<2'
 python scripts/hailo/compile_hef.py \
   --onnx weights/best.onnx --calib-dir data/train/images \
@@ -46,7 +46,7 @@ optimization. Each step logs elapsed time and the final ALLS is printed.
 default as requested. This is not a guarantee of on-chip NMS. The official
 [Hailo YOLOv8s ALLS](https://github.com/hailo-ai/hailo_model_zoo/blob/v2.17/hailo_model_zoo/cfg/alls/generic/yolov8s.alls)
 explicitly uses `engine=cpu`; its HEF-integrated postprocessing runs on the host.
-The default engine's behavior in DFC 3.33 is **UNVERIFIED** here. If DFC rejects
+The default engine's behavior in DFC 3.34 is **UNVERIFIED** here. If DFC rejects
 the omitted engine, the script fails without retrying with CPU. A strict
 on-chip requirement needs confirmation of support from Hailo before deployment.
 No DFC or device execution was performed locally.
@@ -58,3 +58,26 @@ The generated NMS command uses the documented positional JSON path, rather than
 assuming a `config_path=` keyword is accepted by the ALLS parser.
 
 Current device state, missing artifacts, and exact continuation steps: [HANDOFF.md](HANDOFF.md).
+
+## Dedicated Colab CPU runtime
+
+The user authorized the available DFC 3.34 wheel. Keep the CNN notebook's GPU
+runtime separate. [run_compile_colab.py](run_compile_colab.py) verifies x86 Linux,
+reassembles the supplied wheel from six sub-100-MiB chunks, checks its SHA256,
+creates an isolated Python 3.10 environment with uv, installs DFC plus compatible
+OpenCV, verifies 500 train-only calibration JPEGs, and compiles with CPU
+optimization level 0 and fast compilation. This is a deployment trial; validate
+accuracy before adopting reduced optimization quality.
+
+[../../notebooks/compile_hailo_334_cpu.ipynb](../../notebooks/compile_hailo_334_cpu.ipynb)
+contains the authenticated Drive API bootstrap (enter the approved compiler folder ID). [run_compile_api.py](run_compile_api.py) downloads only the compiler inputs, verifies size/MD5 and driver SHA256, and selects direct persistence when DriveFS is mounted; otherwise it syncs logs/checkpoints every 20 seconds and on exit, including compile failures. Prepared inputs live in the user's existing
+`MyDrive/primesol/hailo_compile` folder. Outputs and bootstrap logs persist under
+its `runs/` subfolder. A new runtime uses Python 3.13 by default; DFC runs only
+inside the separately created Python 3.10 environment.
+
+Do not assume DFC 3.34 requires a Pi upgrade: compile first, then inspect/test the
+HEF with installed HailoRT 4.23. [Hailo's compatibility reply](https://community.hailo.ai/t/download-problem/19749)
+pairs 3.34 with 4.24; cross-version execution remains unverified. The [4.23 HEF parser](https://github.com/hailo-ai/hailort/blob/v4.23.0/hailort/libhailort/src/hef/hef.cpp#L565)
+handles file-header versions 0–3. The DFC's internal platform HEF-version values
+are not assumed to map directly to those header numbers; no speculative override
+or runtime upgrade is applied.
