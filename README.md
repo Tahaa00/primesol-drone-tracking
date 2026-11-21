@@ -206,7 +206,14 @@ Hailo calibration count fix and separate 500-entry run: [scripts/hailo/run_cal50
 
 ## Kalman and assignment audit
 
-[Measured synthetic audit](docs/KALMAN_HUNGARIAN_AUDIT.md), [per-run results](docs/kalman_hungarian_results.json), [reproducer](scripts/bench_kalman_hungarian.py), [independent tests](tests/test_kalman_hungarian.py), and [task scope](tasks/kalman-hungarian-audit.md). Existing tracking defaults are unchanged; real-video accuracy remains a separate validation.
+[Measured synthetic audit](docs/KALMAN_HUNGARIAN_AUDIT.md), [per-run results](docs/kalman_hungarian_results.json), [reproducer](scripts/bench_kalman_hungarian.py), [independent tests](tests/test_kalman_hungarian.py), and [task scope](tasks/kalman-hungarian-audit.md). The audit itself leaves tracker defaults unchanged; real-video accuracy remains a separate validation.
+
+The [crossing follow-up](docs/CROSSING_MOTION.md) adds a soft preference for reliable
+recent speed and direction when active tracks compete for measurements. See the
+[paired results](docs/crossing_motion_results.json), [comparison runner](scripts/bench_crossing_motion.py),
+[regression tests](tests/test_motion_history.py), and [task](tasks/crossing-motion.md).
+Set `TrackerConfig(match_motion_weight=0)` to disable the preference. This change
+has synthetic validation; real detections and Pi timing still need evaluation.
 
 The completed 500-entry Hailo variant runs on existing Pi runtime 4.23. With the
 [async pipeline](https://github.com/Tahaa00/primesol-drone-tracking/pull/23), fixed

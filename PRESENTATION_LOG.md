@@ -1,9 +1,16 @@
-## 2026-11-21 16:09 · Interim YOLO26n detector shared for the recovery work · Murk229 (AI: Claude Opus 5.5 + Claude Sonnet subagents)
+## 2026-11-21 16:11 · Interim YOLO26n detector shared for the recovery work · Murk229 (AI: Claude Opus 5.5 + Claude Sonnet subagents)
 - **What:** added a small fine-tuned drone detector (`weights/yolo26n_drone_b960.pt`, 5.5 MB) with a one-page setup guide, so the ID-recovery work can test with better boxes while the YOLOv8s fine-tune continues.
 - **Why it matters:** case 2 (drones leaving and re-entering) can now be tuned on real detector output, so we track and monitor with fewer lost IDs.
 - **Proof:** held-out hard clip: detector F1 0.810 (precision 0.947, 16 false alarms); with the team ID layer IDF1 0.603, MOTA 0.667, 6 ID switches; overall 3 clips IDF1 0.764. `run_pipeline.py` 11.0 fps end to end on a laptop RTX 3050 Ti. Tests: 280 passed, 13 failed (temp-dir permissions, a speed threshold and an Ultralytics API change on this PC; none touch the detector), 2 skipped.
 - **Slide idea:** "same tracker, better boxes": hard-clip IDF1 before vs after the detector swap.
-- **Honest limits:** easy/medium clips were partly in the training data; the hard clip still gets 3 IDs for 2 drones; not exported to Hailo yet; Ultralytics is AGPL-3.0. Measured before merging PRs #21/#22 (tracking defaults, Kalman audit); not re-run after.
+- **Honest limits:** easy/medium clips were partly in the training data; the hard clip still gets 3 IDs for 2 drones; not exported to Hailo yet; Ultralytics is AGPL-3.0. Measured before merging PRs #21–#27 (tracking defaults, Kalman audit, Case 2 benchmark, crossing motion); not re-run after.
+
+## 2026-11-21 16:02 · Reduced noisy crossing ID swaps · Almoez (AI: Codex GPT-6)
+- **What:** used reliable recent speed and direction to help assign competing drone detections.
+- **Why it matters:** keeps track and monitor identities more consistent during close passes.
+- **Proof:** AMD EPYC 9V74 Linux CPU: 203 targeted passes; full suite 404 passed/3 failed/3 skipped; fresh crossing switches 8→0 across 30 synthetic runs.
+- **Slide idea:** show before/after crossing IDs beside the paired results in docs/CROSSING_MOTION.md.
+- **Honest limits:** dense/overtaking regressions remain; synthetic only, no real-video or Pi validation; full-suite failures documented.
 
 ## 2026-11-21 16:01 · Kept training footage out of the pooled Case 2 comparison · Taha
 - **What:** The benchmark guide and teammate handoff identify which checkpoints qualify for a three-clip held-out comparison.

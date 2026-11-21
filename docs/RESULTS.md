@@ -353,3 +353,71 @@ additional_hardware_validation.json,cal500.log,medium_cal500.mp4}. Model and raw
 outputs remain outside git. Host checks on current main: **353 passed, 6 skipped**.
 
 - Final cal500 evidence reconciliation with current tracking-default/cloud-map review: combined host suite **360 passed, 6 skipped**. Both sides of shared records retained; no new device measurements or source behavior changes in this documentation follow-up.
+
+
+## 2026-11-21 — Close-crossing motion history A/B
+
+Hardware: AMD EPYC 9V74 80-Core Processor, hosted Linux x86_64 CPU,
+Python 3.12.14. Synthetic tracker-only evaluation: 780 paired cases,
+1,560 tracker runs / 180,440 processed frames. End-to-end FPS and mAP@50:
+not measured. IDF1/MOTA are equal-run means; ID switches are totals.
+Baseline is audit commit `de15ef79`; report and source hashes:
+[docs/CROSSING_MOTION.md](CROSSING_MOTION.md), raw
+[crossing_motion_results.json](crossing_motion_results.json).
+
+Equal-run mean IDF1 across all thirteen scenarios: development 0.756102 →
+0.772080; fresh seeds 0.759921 → 0.772216. The scenario mix is synthetic.
+
+Development seeds 0–9:
+
+| Scenario (30 runs each) | IDF1 before → after | MOTA before → after | ID switches before → after | IDF1 better / worse runs |
+|---|---:|---:|---:|---:|
+| clean_linear | 0.991191 → 0.991191 | 0.982536 → 0.982536 | 0 → 0 | 0 / 0 |
+| noisy_linear | 0.824190 → 0.824190 | 0.651450 → 0.651450 | 0 → 0 | 0 / 0 |
+| crossing | 0.756591 → 0.810033 | 0.648871 → 0.651299 | 16 → 4 | 5 / 0 |
+| random_misses | 0.735652 → 0.735777 | 0.528431 → 0.528616 | 0 → 0 | 1 / 0 |
+| one_second_gap | 0.783406 → 0.783406 | 0.590751 → 0.590751 | 0 → 0 | 0 / 0 |
+| abrupt_turn | 0.824190 → 0.824190 | 0.651450 → 0.651450 | 0 → 0 | 0 / 0 |
+| exact_camera_pan | 0.824190 → 0.824190 | 0.651450 → 0.651450 | 0 → 0 | 0 / 0 |
+| clutter | 0.817125 → 0.826059 | 0.654942 → 0.659083 | 42 → 3 | 2 / 0 |
+| dense_crossing | 0.326214 → 0.386340 | 0.166072 → 0.177260 | 612 → 449 | 17 / 8 |
+| right_angle_turn | 0.824190 → 0.824190 | 0.651450 → 0.651450 | 0 → 0 | 0 / 0 |
+| same_direction_overtake | 0.684832 → 0.729166 | 0.646649 → 0.648231 | 32 → 20 | 7 / 3 |
+| stop_restart | 0.824190 → 0.824190 | 0.651450 → 0.651450 | 0 → 0 | 0 / 0 |
+| crossing_turn | 0.613357 → 0.654121 | 0.645648 → 0.647003 | 32 → 26 | 4 / 3 |
+
+Fresh seeds 100–109, source frozen before evaluation:
+
+| Scenario (30 runs each) | IDF1 before → after | MOTA before → after | ID switches before → after | IDF1 better / worse runs |
+|---|---:|---:|---:|---:|
+| clean_linear | 0.991191 → 0.991191 | 0.982536 → 0.982536 | 0 → 0 | 0 / 0 |
+| noisy_linear | 0.816514 → 0.816514 | 0.636233 → 0.636233 | 0 → 0 | 0 / 0 |
+| crossing | 0.790441 → 0.816514 | 0.634576 → 0.636233 | 8 → 0 | 3 / 0 |
+| random_misses | 0.732162 → 0.732162 | 0.520485 → 0.520485 | 0 → 0 | 0 / 0 |
+| one_second_gap | 0.774192 → 0.774192 | 0.573342 → 0.573342 | 0 → 0 | 0 / 0 |
+| abrupt_turn | 0.816514 → 0.816514 | 0.636233 → 0.636233 | 0 → 0 | 0 / 0 |
+| exact_camera_pan | 0.816514 → 0.816514 | 0.636233 → 0.636233 | 0 → 0 | 0 / 0 |
+| clutter | 0.814533 → 0.816400 | 0.633919 → 0.635956 | 22 → 0 | 1 / 0 |
+| dense_crossing | 0.326584 → 0.374619 | 0.162263 → 0.168267 | 533 → 432 | 21 / 8 |
+| right_angle_turn | 0.816514 → 0.816514 | 0.636233 → 0.636233 | 0 → 0 | 0 / 0 |
+| same_direction_overtake | 0.706104 → 0.751203 | 0.631155 → 0.632249 | 28 → 20 | 6 / 2 |
+| stop_restart | 0.816514 → 0.816514 | 0.636233 → 0.636233 | 0 → 0 | 0 / 0 |
+| crossing_turn | 0.661202 → 0.699960 | 0.630461 → 0.631534 | 24 → 18 | 3 / 0 |
+
+Tracker-only timings on the same hardware (first ten frames excluded):
+
+| Fresh-seed scenario | Mean step ms, before → after | Mean of per-run p95 ms, before → after |
+|---|---:|---:|
+| crossing | 0.472 → 0.603 | 0.608 → 0.853 |
+| dense_crossing | 0.660 → 1.064 | 0.863 → 1.446 |
+| same_direction_overtake | 0.473 → 0.666 | 0.619 → 0.933 |
+
+Validation: 203 targeted tests passed (37 new); full suite 404 passed,
+3 failed, 3 skipped. Failures: absent Ultralytics in two config tests;
+existing cloud timing guard at 3.965 ms versus <2 ms. Three Torch tests skipped.
+The same failure classes occurred in the baseline audit.
+
+Limits: no real detections, Pi or end-to-end validation. All fresh dense runs
+still switch IDs; 8 dense and 2 overtaking fresh runs worsen in IDF1. The
+largest fresh regression is overtaking, 18.25 FPS, seed 104:
+0.784404 → 0.458716. The change remains proposed for lead review.
