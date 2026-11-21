@@ -21,3 +21,4 @@ runs/
 *.mov
 *.zip
 .DS_Store
+.agent/

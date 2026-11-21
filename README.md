@@ -20,3 +20,21 @@ Current detector training run (YOLOv8s, Colab A100): [notebooks/train_yolo_colab
 After cloning, turn the commit hook on once: `git config core.hooksPath .githooks` (every commit then needs an entry in `PRESENTATION_LOG.md`, see `AGENTS.md` §1).
 
 Contract tests: [tests/test_mot_format.py](tests/test_mot_format.py). Stack decisions: [docs/DECISIONS.md](docs/DECISIONS.md).
+
+## Baseline evaluation
+
+```bash
+python scripts/baseline_eval.py --weights weights/best.pt --videos data/practice --tracker configs/bytetrack_drone.yaml
+python scripts/baseline_eval.py --weights weights/best.pt --videos data/practice --tracker configs/botsort_drone.yaml
+python scripts/baseline_eval.py --score-dir runs/baseline/best_832 --videos data/practice
+```
+
+Each sequence folder should contain `video.mp4` (preferred), or a single other `.mp4`, `.avi`, or `.mov` video; `preview*` files are ignored. Optional ground truth is `gt/gt.txt` or `gt.txt`. Outputs default to `runs/baseline/<weights stem>_832`: six-column MOT files, `results.md`, and `results.json`. Missing GT produces timing only.
+
+Both tracker configs load in Ultralytics 8.3.253 without changing tuning. Reports record the tracker config path and its YAML `tracker_type`.
+
+Score-only mode requires `--score-dir DIR` instead of `--weights` and skips inference. Supply `<sequence folder>.txt` files with 6, 7, or 9 comma-separated MOT columns (`frame,id,left,top,width,height[,conf[,cls,vis]]`). Empty or missing predictions count as all misses for sequences with GT. The same metric code scores both modes; FPS and latency display `-` in score-only mode. Its default output is `runs/baseline/score_<dirname>`, and the report header records `score_dir` instead of weights.
+
+Options: `--tracker configs/bytetrack_drone.yaml --out runs/baseline/example --imgsz 832 --conf 0.1 --device auto --iou 0.5`. Add `--save-video` for annotated MP4s. Auto device selects MPS, then CUDA, then CPU. FPS includes decode, inference, tracking and MOT writing; the first ten frames per sequence are excluded unless the video has ten frames or fewer. Annotation and encoding are excluded. Overall scores aggregate GT sequences with motmetrics; overall timing includes every sequence. Metrics use fractions, and MOTP is mean matched IoU distance (lower is better).
+
+Implementation: [scripts/baseline_eval.py](scripts/baseline_eval.py), [src/primesol/evaluation.py](src/primesol/evaluation.py). Regression tests: [tests/test_baseline_eval.py](tests/test_baseline_eval.py). Task: [tasks/baseline-eval.md](tasks/baseline-eval.md).

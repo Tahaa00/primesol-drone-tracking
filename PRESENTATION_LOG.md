@@ -1,3 +1,10 @@
+## 2026-11-21 12:20 · One-command tracking baseline (ByteTrack + BoT-SORT) · Taha (AI: Codex gpt-6.1-sol wrote it, Claude Opus reviewed)
+- **What:** one command scores any YOLO weights with ByteTrack or BoT-SORT on the practice videos, or re-scores saved MOT files (`--score-dir`) so every teammate's numbers are comparable.
+- **Why it matters:** we can now prove each change improves stable IDs (IDF1, ID switches) and speed, instead of guessing.
+- **Proof:** v8s weights, imgsz 832, conf 0.1, Apple MPS, 3 practice videos: ByteTrack IDF1 0.373, MOTA 0.658, 51 IDSW, 67.5 FPS; BoT-SORT IDF1 0.487, MOTA 0.724, 36 IDSW, 48.0 FPS. 41 tests passed.
+- **Slide idea:** "baseline" bar chart (IDF1, ID switches) that later bars (re-ID, tuned Kalman) beat.
+- **Honest limits:** 72 predicted IDs for 6 real drones: baseline IDs fragment a lot; MPS numbers, not Pi/Hailo.
+
 # Presentation log
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
