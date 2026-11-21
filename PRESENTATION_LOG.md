@@ -1,3 +1,10 @@
+## 2026-11-21 15:50 · Measured how often returning drones keep their ID · Waleed (AI: Codex GPT-6)
+- **What:** compared BoT-SORT and SkyTracker using the same YOLO detections and all labeled returns, with a reusable benchmark and teammate handoff.
+- **Why it matters:** shows whether the same drone can be tracked after leaving the picture.
+- **Proof:** Windows Intel Core i5-1145G7 CPU, quick-test practice videos: 1/11 IDs retained by BoT-SORT versus 5/11 and 6/11 by SkyTracker with camera correction off and on. Seven new tests passed. Full suite: 351 passed, 13 failed, 2 skipped, with the same failed tests on base main.
+- **Slide idea:** show the matched return counts beside one frame where SkyTracker kept the original ID.
+- **Honest limits:** practice footage and quick-test weights. Marc's and Waleed's final checkpoints and live Pi speed still need their own measurements.
+
 ## 2026-11-21 15:28 · Kalman and matching stress tests · Almoez (AI: Codex GPT-6)
 - **What:** added independent filter/matching tests and reproducible synthetic tracking checks.
 - **Why it matters:** measures when we retain drone IDs and where close passes cause confusion.

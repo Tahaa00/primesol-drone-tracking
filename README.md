@@ -57,6 +57,13 @@ Options: `--tracker configs/bytetrack_drone.yaml --out runs/baseline/example --i
 
 Implementation: [scripts/baseline_eval.py](scripts/baseline_eval.py), [src/primesol/evaluation.py](src/primesol/evaluation.py). Regression tests: [tests/test_baseline_eval.py](tests/test_baseline_eval.py). Task: [tasks/baseline-eval.md](tasks/baseline-eval.md).
 
+## Case 2 re-entry benchmark
+
+Run BoT-SORT and SkyTracker on the same saved YOLO detections, then compare how many
+returning drones kept their original ID. Follow the [setup guide](scripts/case2/README.md)
+and use the [AI handoff prompt](scripts/case2/AI_PROMPT.md) to repeat the benchmark
+with a teammate's checkpoint.
+
 ## Possibility-cloud measurement and offline demo
 
 [scripts/eval_cloud.py](scripts/eval_cloud.py) reuses detection/camera caches and the existing scorer. It accepts the ID-layer evaluator's inputs plus `--cloud-weight` (default 1), `--pd-maps DIR` and `--no-cloud`; outputs are six-column MOT, per-sequence decision CSVs and `results.json`. The cloud adds a lost-ID cost to the existing tracker; its new-ID posterior is diagnostic. Use `--no-gt` for unlabelled caches.

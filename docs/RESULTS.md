@@ -4,6 +4,11 @@ Every number names its hardware. FPS is **end-to-end** for full runs (decode →
 
 | Date | Run / config | Hardware | FPS e2e | mAP@50 | IDF1 | MOTA | ID switches | Notes |
 |---|---|---|---|---|---|---|---|---|
+| 2026-11-21 | Case 2 BoT-SORT, quick-test YOLOv8s `5777c531e532`, 832, conf 0.10, three practice clips | Windows, Intel Core i5-1145G7 CPU | not measured | not measured | 0.477 | 0.573 | 50 | Same ID on 1/11 labeled returns, detection F1 0.791. |
+| 2026-11-21 | Case 2 SkyTracker camera correction off, quick-test YOLOv8s `5777c531e532`, 832, conf 0.10, three practice clips | Windows, Intel Core i5-1145G7 CPU | not measured | not measured | 0.684 | 0.734 | 11 | Same ID on 5/11 labeled returns, detection F1 0.861. |
+| 2026-11-21 | Case 2 SkyTracker camera correction on, quick-test YOLOv8s `5777c531e532`, 832, conf 0.10, three practice clips | Windows, Intel Core i5-1145G7 CPU | not measured | not measured | 0.728 | 0.731 | 10 | Same ID on 6/11 labeled returns, detection F1 0.859. |
+| 2026-11-21 | Case 2 BoT-SORT, eight identical-drone synthetic clips with labeled boxes as detections | Windows, Intel Core i5-1145G7 CPU | not measured | not measured | 0.721 | 0.936 | 40 | Same ID on 0/21 labeled returns, detection F1 0.969. |
+| 2026-11-21 | Case 2 SkyTracker camera correction off, same synthetic boxes | Windows, Intel Core i5-1145G7 CPU | not measured | not measured | 0.899 | 0.969 | 14 | Same ID on 10/21 labeled returns, detection F1 0.985. |
 | 2026-11-21 | Cloud integration A: SkyTracker defaults, no cloud, 3 practice caches / 2,599 frames | Darwin 25.6.0 arm64 CPU, Python 3.13.15 | not measured | not measured | 0.720636 | 0.781085 | 4 | 9 IDs; reuses correct/total 7/19 (7 GT unknown); tracker mean/p95 0.164/0.238 ms/frame. |
 | 2026-11-21 | Cloud integration B: same + global lambda 1, no PD maps | Darwin 25.6.0 arm64 CPU, Python 3.13.15 | not measured | not measured | 0.633149 | 0.779416 | 10 | 20 IDs; reuses 4/8 (4 unknown); tracker+cloud mean/p95 0.433/0.895 ms/frame. Worse than A. |
 | 2026-11-21 | Cloud integration C: same + global lambda 1, aligned texture PD maps | Darwin 25.6.0 arm64 CPU, Python 3.13.15 | not measured | not measured | 0.633149 | 0.779416 | 10 | 18 IDs; reuses 4/10 (6 unknown); tracker+cloud mean/p95 0.429/0.788 ms/frame. Worse than A; conditional lambda search not run. |
