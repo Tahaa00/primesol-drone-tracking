@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 05:45 · Synthetic drone video generator + one eval pipeline · Marc-Antoine (AI: Claude Opus 5.5, Claude Sonnet subagents, Gemini via agy)
+- **What:** a 2D copy-paste generator that pastes real drone cut-outs onto real dusk background clips (real drones removed by filling from neighbour frames) with 3D-like motion, exits with same-ID return, crossings, blur, shake, weather, birds; plus one pipeline video → detector → tracker → fara txt → score that runs on real and synthetic clips alike.
+- **Why it matters:** we can stress-test track and monitor (ID recovery after exits, crossings, 1–10 drones) with exact ground truth, and build a failure map per condition instead of guessing.
+- **Proof:** 19 tests pass (`python -m pytest -q`). Stock COCO yolo26n + our tracker on the 3 real practice clips (RTX 3050 Ti laptop, imgsz 1280): F1 0.89 / 0.56 / 0.48 (easy/medium/hard); IDF1 on easy 0.67 without vs 0.89 with the 2-drone cap. Generator ~175 ms/frame per CPU worker.
+- **Slide idea:** side-by-side real frame vs synthetic frame, plus the failure-map table.
+- **Honest limits:** first realism check (4 early clips): a small CNN still tells synthetic crops from real ones at 0.80 accuracy; tuning in progress. No training gain measured yet.
 ## 2026-11-21 03:35 · Commit hook made executable · Taha (AI: Claude Opus 5.5)
 - **What:** the presentation-log commit hook is now stored as executable in git, so it actually runs after `git config core.hooksPath .githooks`.
 - **Why it matters:** the evidence trail the final pitch is built from is enforced on every laptop, not just by the GitHub check.

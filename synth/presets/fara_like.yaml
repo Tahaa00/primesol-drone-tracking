@@ -1,0 +1,21 @@
+# Looks like fara's handheld dusk test videos: 2 drones, real dusk sky/tree backgrounds, exits with return.
+seconds: [12, 20]
+fps: 30
+n_drones: [2, 2]
+tone: {dark: 0.8, light: 0.2}          # share of drones per crop tone
+size_px: [30, 180]                     # drone width range in px (pinhole: f*size_m/Z)
+speed_mps: [2, 10]                     # max horizontal speed of the drones
+exit_rate_per_min: [0.3, 1.2]            # how often each drone flies out of the picture
+exit_seconds: [1, 6]                   # how long it stays out (same ID when it returns)
+crossing_prob: 0.4                     # chance per clip that two drones are steered across each other
+brightness: [0.85, 1.1]                # global dusk gain
+background: {video: 0.85, still: 0.15} # real background clips (drones painted out) vs stills (other scenes)
+motion_blur: [0.1, 0.5]                # exposure fraction (blur length = speed px/frame * this)
+shake_px: [0, 6]                       # extra handheld shake on top of the real camera motion
+jpeg_quality: [70, 92]
+haze_beta: [0.0, 0.01]                 # far drones fade into the sky: 1 - exp(-beta * Z_m)
+occlusion: 0.5                         # chance that far drones hide behind trees/buildings
+camouflage: [0.0, 0.0]                 # 0 = normal contrast, 0.7 = drone almost the sky colour
+weather: {none: 1.0}
+lookalike: 0.3                         # chance that all drones use the same crop
+birds: [0, 0]

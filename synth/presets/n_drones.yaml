@@ -1,0 +1,21 @@
+# General mode: 1-10 drones, fara-like look. Tests that nothing is hard-coded to 2.
+seconds: [12, 20]
+fps: 30
+n_drones: [1, 10]
+tone: {dark: 0.7, light: 0.3}
+size_px: [20, 200]
+speed_mps: [2, 12]
+exit_rate_per_min: [1, 4]
+exit_seconds: [1, 8]
+crossing_prob: 0.6
+brightness: [0.7, 1.1]
+background: {video: 0.8, still: 0.2}
+motion_blur: [0.3, 1.0]
+shake_px: [0, 8]
+jpeg_quality: [65, 92]
+haze_beta: [0.0, 0.01]
+occlusion: 0.5
+camouflage: [0.0, 0.2]
+weather: {none: 1.0}
+lookalike: 0.3
+birds: [0, 1]

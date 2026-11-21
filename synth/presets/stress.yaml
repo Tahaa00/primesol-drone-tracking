@@ -1,0 +1,21 @@
+# Harder than fara: tiny and fast drones, long exits, many crossings, blur, shake, weather, camouflage, birds.
+seconds: [12, 20]
+fps: 30
+n_drones: [2, 5]
+tone: {dark: 0.6, light: 0.4}
+size_px: [13, 288]
+speed_mps: [5, 18]
+exit_rate_per_min: [2, 6]
+exit_seconds: [1, 8]
+crossing_prob: 0.8
+brightness: [0.5, 1.15]
+background: {video: 0.7, still: 0.3}
+motion_blur: [0.5, 1.0]
+shake_px: [4, 16]
+jpeg_quality: [55, 85]
+haze_beta: [0.0, 0.02]
+occlusion: 0.7
+camouflage: [0.0, 0.6]
+weather: {none: 0.4, rain: 0.2, snow: 0.2, fog: 0.2}
+lookalike: 0.5
+birds: [0, 4]
