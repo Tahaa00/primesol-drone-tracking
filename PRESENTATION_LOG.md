@@ -1,3 +1,9 @@
+## 2026-11-21 15:56 · Preserved calibration and Case 2 evidence together · Waleed (AI: Codex GPT-6)
+- **What:** integrated the new calibration records from main and kept the measured Case 2 comparison.
+- **Why it matters:** the team can trace detector calibration and returning-drone IDs to their respective runs.
+- **Proof:** Windows Intel Core i5-1145G7 CPU, 358 tests passed, 13 failed, and 2 skipped. The test outcomes match the previous verified branch run.
+- **Slide idea:** cite the appropriate measurement for each detector and tracker configuration.
+
 ## 2026-11-21 15:54 · Rechecked the Case 2 benchmark on current main · Waleed (AI: Codex GPT-6)
 - **What:** brought the team's latest tracking defaults into the benchmark branch and kept both presentation records.
 - **Why it matters:** teammates can review the benchmark alongside the latest tracker changes.
@@ -11,6 +17,25 @@
 - **Slide idea:** show the matched return counts beside one frame where SkyTracker kept the original ID.
 - **Honest limits:** practice footage and quick-test weights. Marc's and Waleed's final checkpoints and live Pi speed still need their own measurements.
 
+## 2026-11-21 15:51 · Clarified validation and timing boundaries · Taha (AI: Codex GPT-6)
+- **What:** stated exactly what the compiler timers include and identified the HUD validation as a 150-frame prefix check.
+- **Why it matters:** keeps the measured track and monitor evidence precise.
+- **Proof:** existing timed output-stage logs and byte-identical prefix evidence; source behavior unchanged; current host suite 360 passed, 6 skipped.
+- **Slide idea:** keep timing labels and validation scope next to the results.
+
+## 2026-11-21 15:50 · Reconciled model validation with current tracking records · Taha (AI: Codex GPT-6)
+- **What:** retained the paired calibration results alongside the latest tracking-default review records.
+- **Why it matters:** keeps the measured model tradeoff and current track and monitor pipeline review consistent.
+- **Proof:** merged current-main host suite: 360 passed, 6 skipped; all original device evidence retained.
+- **Slide idea:** show the two detector variants with their full paired practice scores.
+- **Honest limits:** async hardware timings refer to the frozen staged source documented in the handoff.
+
+## 2026-11-21 15:46 · Completed 500-image calibration and measured all three clips · Taha (AI: Codex GPT-6)
+- **What:** compiled the corrected 500-entry model, retained the original 64-entry model, and evaluated both on all three complete practice videos with identical pipeline controls.
+- **Why it matters:** gives track and monitor a measured hardware model choice with its tradeoffs visible.
+- **Proof:** Pi 5 + Hailo-8: 500/64 pooled IDF1 0.800330/0.738428, MOTA 0.749374/0.753547, nine switches each; new model 39.84 FPS including medium 720p radar encode. All 2,599 frames processed; host suite 353 passed, 6 skipped.
+- **Slide idea:** show all three paired identity scores and keep the medium-video/MOTA regression visible.
+- **Honest limits:** reused practice clips, CNN/cloud off, mAP unmeasured; 500 improves hard/pooled identity but is not uniformly better.
 ## 2026-11-21 15:46 · Cloud-off replay ignores stale map paths · Taha
 - **What:** The offline baseline skips probability maps whenever the cloud is disabled and reports that setting in its metadata.
 - **Why it matters:** A saved experiment command can run the baseline even after its map directory moves.
