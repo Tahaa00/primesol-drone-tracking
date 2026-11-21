@@ -1,3 +1,10 @@
+## 2026-11-21 15:17 · Confirmed the SDK uses all requested calibration images · Taha (AI: Codex GPT-6)
+- **What:** validated the calibration-count fix on the real CPU compiler while preserving the deployed 64-entry model.
+- **Why it matters:** makes calibration reproducible before comparing detector quality for track and monitor.
+- **Proof:** DFC 3.34 Statistics Collector reports 500 entries; combined current-main host suite: 289 passed, 6 skipped.
+- **Slide idea:** show the requested count and actual SDK count together, then keep model variants clearly labeled.
+- **Honest limits:** the 500-entry run is still executing; no new HEF or accuracy result is claimed.
+
 ## 2026-11-21 15:14 · Compared detector backends and repaired calibration count · Taha (AI: Codex GPT-6)
 - **What:** compared existing float ONNX and Pi HEF at matching detector controls, verified checkpoint parameters, and fixed the calibration CLI to forward the actual image count to the SDK.
 - **Why it matters:** prevents an unsupported quantization-loss claim and makes the requested calibration count real for track and monitor deployment.

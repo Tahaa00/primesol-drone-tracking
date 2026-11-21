@@ -284,3 +284,5 @@ Same script with `--noise-seed N`: each gt box is jittered (5 % of box size), mi
 - ID switches do not drop consistently (seed 1: 12 → 21), so remaining errors are re-entry decisions, not camera motion.
 - Decision recorded in docs/DECISIONS.md: camera correction off by default (`--camera-correction on` re-enables it). Re-check with cached real detections when the trained detector exists.
 - The Pi reached 82.9 °C during these runs and reported `throttled=0xe0008` (soft temperature limit active).
+
+- Calibration follow-up execution verified on the same dedicated Colab CPU: the SDK accepts explicit batch_size=1/calibset_size=500 and reports **Using dataset with 500 entries for calibration**. This confirms the flag-semantics fix, not completion or improved accuracy. New cal500 run remains in progress; the validated 64-entry artifact is retained. After rebasing the fix onto current main (including Pi pipeline and camera-correction work), the combined suite passes **289 tests, 6 skipped**.
