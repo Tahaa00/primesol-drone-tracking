@@ -2,6 +2,8 @@
 
 Claim a task here **before** you start. One owner per task. Update when done or blocked.
 
+Crossing motion consistency (Almoez, `task/crossing-motion`): implemented and retested; ready for lead review. Scope remains tasks/crossing-motion.md. AMD EPYC 9V74 Linux x86_64 CPU: 203 targeted tests passed; full suite 404 passed / 3 existing environment-performance failures / 3 skipped. 780 synthetic paired cases: fresh two-drone crossing switches 8→0, dense 533→432; some dense/overtaking runs worsen. Current-main integration base b2b7471; audit PR #22 is merged. Report: docs/CROSSING_MOTION.md. Real-video and Pi A/B pending; no merge/deployment by this task.
+
 Case 2 benchmark (Waleed, `task/case2-benchmark`) — ready for lead review. The shared quick-test replay on Windows Intel Core i5-1145G7 CPU retained 1/11 IDs with BoT-SORT and 5/11 or 6/11 with SkyTracker, camera correction off or on. Seven new tests passed. Scope, setup, and evidence are in [tasks/case2-benchmark.md](../tasks/case2-benchmark.md) and [scripts/case2/README.md](../scripts/case2/README.md).
 
 Pi continuation (Taha, task/hailo-pi): completed custom HEF compile and device benchmark; source/records include compiler scripts, CPU/API Colab launchers, compile-only recovery, notebook and required docs. DFC 3.34 produced a 9,768,821-byte HEF (header 2) that parses and runs on installed HailoRT/firmware 4.23 without upgrades. Pi full benchmark with custom detector + placeholder tracker: 115.76 FPS at inflight 4, 36.68/45.17 ms p50/p95; 683 measured frames, 1,152 valid six-column MOT rows. Inflight 2: 85.96 FPS; infer-only inflight 4: 128.95 FPS. Quantized accuracy and full CNN/SkyTracker pipeline remain separate validation. Pi slot passed to end-to-end worker; do not shut down while other SSH users remain connected. Evidence/recovery: scripts/hailo/HANDOFF.md.
@@ -59,3 +61,7 @@ Kalman/assignment audit (Almoez, `task/kalman-hungarian-audit`): complete; ready
 Paired actual Pi CNN evaluation (Taha, task/cnn-pi-ab-results): six F3-ON runs complete. Claim scope docs/CNN_PI_AB.md, tasks/cnn-pi-ab.md, README index and required RESULTS/LEARNINGS/DECISIONS/PRESENTATION_LOG/STATUS records. Fresh branch from mainb2b7471; runtime/model/trainer/evaluator source read-only. CNN worker separately owns training/export report. Global recommendation retained500HEF/CNNoff, no per-video or threshold tuning.
 
 Paired F3 Pi report complete: all6ONs valid, all4OFF/ON cases independently scored;500/CNNoff retained. Fresh docs-only branch from mainb2b7471,367hosttests passed6skipped. Pi lock released; raw scores/metadata preserved externally; F1 remains a future separate fixed-card experiment.
+
+F3 report applicability: actual runs use the pinned staged pre-motion-history tracker; current-main22711dd tracker changes and interim B960 checkpoint are not part of these results. Upstream source/binary changes preserved unchanged during main integration; this PR changes documentation only relative to main. Future current-main A/B remains separate, after frozen F1 tests.
+
+F3 report reconciled main22711dd without editing upstream source/binary artifacts; documentation-only diff remains. Combined404hosttests passed6skipped. No current-main hardware adoption claim; frozen pre-motion-history Pi source remains staged for F1 pairing.

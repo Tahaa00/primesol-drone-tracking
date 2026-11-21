@@ -15,6 +15,8 @@ Ultralytics uses [AGPL-3.0](https://github.com/ultralytics/ultralytics/blob/main
 
 Start with [AGENTS.md](AGENTS.md). Results: [docs/RESULTS.md](docs/RESULTS.md).
 
+Interim fine-tuned detector for tracking tests: [weights/README.md](weights/README.md)
+
 Current detector training run (YOLOv8s, Colab A100): [notebooks/train_yolo_colab_v4.ipynb](notebooks/train_yolo_colab_v4.ipynb), explained for the team in [docs/TRAINING.md](docs/TRAINING.md).
 
 After cloning, turn the commit hook on once: `git config core.hooksPath .githooks` (every commit then needs an entry in `PRESENTATION_LOG.md`, see `AGENTS.md` §1).
@@ -204,7 +206,14 @@ Hailo calibration count fix and separate 500-entry run: [scripts/hailo/run_cal50
 
 ## Kalman and assignment audit
 
-[Measured synthetic audit](docs/KALMAN_HUNGARIAN_AUDIT.md), [per-run results](docs/kalman_hungarian_results.json), [reproducer](scripts/bench_kalman_hungarian.py), [independent tests](tests/test_kalman_hungarian.py), and [task scope](tasks/kalman-hungarian-audit.md). Existing tracking defaults are unchanged; real-video accuracy remains a separate validation.
+[Measured synthetic audit](docs/KALMAN_HUNGARIAN_AUDIT.md), [per-run results](docs/kalman_hungarian_results.json), [reproducer](scripts/bench_kalman_hungarian.py), [independent tests](tests/test_kalman_hungarian.py), and [task scope](tasks/kalman-hungarian-audit.md). The audit itself leaves tracker defaults unchanged; real-video accuracy remains a separate validation.
+
+The [crossing follow-up](docs/CROSSING_MOTION.md) adds a soft preference for reliable
+recent speed and direction when active tracks compete for measurements. See the
+[paired results](docs/crossing_motion_results.json), [comparison runner](scripts/bench_crossing_motion.py),
+[regression tests](tests/test_motion_history.py), and [task](tasks/crossing-motion.md).
+Set `TrackerConfig(match_motion_weight=0)` to disable the preference. This change
+has synthetic validation; real detections and Pi timing still need evaluation.
 
 The completed 500-entry Hailo variant runs on existing Pi runtime 4.23. With the
 [async pipeline](https://github.com/Tahaa00/primesol-drone-tracking/pull/23), fixed
@@ -213,4 +222,4 @@ camera correction OFF and CNN/cloud OFF, its three-video pooled IDF1 is 0.800330
 39.84 FPS including 720p radar encoding. Both models are retained; checksums and
 full paired results are in [scripts/hailo/HANDOFF.md](scripts/hailo/HANDOFF.md).
 
-Actual paired F3 filter results: [docs/CNN_PI_AB.md](docs/CNN_PI_AB.md). Six fixed-threshold Pi runs compare both retained HEFs with their own CNN-off baselines; the best global configuration remains the500-entry HEF with CNN off. Scope: [tasks/cnn-pi-ab.md](tasks/cnn-pi-ab.md).
+Actual paired F3 filter results: [docs/CNN_PI_AB.md](docs/CNN_PI_AB.md). Six fixed-threshold Pi runs compare both retained HEFs with their own CNN-off baselines; among those fixed Pi configurations, the selected global choice is the500-entry HEF with CNN off. Measurements use the report's pinned staged tracker, not the later main-branch motion-history implementation. Scope: [tasks/cnn-pi-ab.md](tasks/cnn-pi-ab.md).

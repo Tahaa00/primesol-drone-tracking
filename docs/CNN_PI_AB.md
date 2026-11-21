@@ -1,6 +1,6 @@
 # Paired F3 CNN evaluation on the actual Pi
 
-2026-11-21. **Keep the 500-entry HEF with CNN off as the global configuration.**
+2026-11-21. **Keep the 500-entry HEF with CNN off across this fixed Pi comparison.**
 The frozen F3 filter lowers that model's pooled IDF1 from 0.800330 to 0.730255,
 lowers hard-video IDF1 from 0.760902 to 0.635514, and increases switches 9→10.
 No threshold, class count, tracker parameter or per-video setting was selected
@@ -46,6 +46,13 @@ Model provenance:
   `bd4d71440178631bd859dad1ce085f1a2ba23fa559d11f2e7c5222938b9c5fef`.
   Runtime results refer to that controlled staged source, not an unmeasured
   main-branch implementation. Module hashes accompany the raw metadata.
+
+Applicability: these runs use the frozen staged SkyTracker SHA256
+`d92a87e8d1073a84ad4b14cf43a98e626e9227c0eabddfa539e78a33abfa88bc`. Later main-branch motion-history changes
+(integrated by22711dd) were not present and are not evaluated by this result.
+The interim B960 checkpoint trained on practice footage is not used here;
+the two evaluated HEFs retain the hashes listed above. A future current-main
+comparison must be labeled separately and must not inherit these metrics.
 
 ## Tracking results
 
@@ -114,10 +121,13 @@ JSON under `hef64`/`hef500`, and four independently generated
 OFF inputs are the retained64/500 canonical prediction sets in the calibration
 validation artifacts. Exact machine locations remain in the shared handoff log.
 
-The global choice remains **500-entry HEF, camera correction off, CNN off,
+Among these fixed, eligible Pi configurations, the global choice remains
+**500-entry HEF, camera correction off, CNN off,
 cloud off**. F3 remains an optional frozen artifact for further independent
 evaluation. Its negative result does not justify lowering the validation
 threshold or selecting different models per practice video. The current full
 hard-video cal500/CNN-off backup therefore remains the selected demo.
 
 Documentation branch checks on Darwin arm64 CPU:367 tests passed,6 skipped, one existing pandas warning. Runtime/trainer/evaluator sources and all model artifacts are unchanged.
+
+After integrating main22711dd records, the combined Darwin arm64 host suite passes404 tests,6 skipped. Runtime, tests and binary artifacts exactly match that upstream main; this branch changes documentation only. Passing those host tests does not validate the newer tracker on the Pi or change the frozen measurement provenance above.
