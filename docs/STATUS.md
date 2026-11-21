@@ -1,5 +1,7 @@
 # STATUS
 
+- Easy calibrated-cache identity diagnosis — Tahaa00, `agent/p90-easy`: ready for review. Complete offline: scope tasks/p90-easy.md, plus docs/EASY_IDENTITY.md. Default-OFF active_velocity_evidence raises easy .890714→.933165, pooled .872192→.882213; switches5→3, returns6/11 unchanged. Medium/hard and4 extras byte-identical;625 passed/7 skipped. LOVO pooled unchanged; keep opt-in. No Pi/training/push/PR; original shared Git metadata blocks staging/pull; local commit preserved in isolated clone/bundle.
+
 - Motion bridge Pi follow-up — Tahaa00, existing agent/p90-medium worktree: complete, uncommitted; 616 passed/7 skipped; actual Pi pooled ON/OFF IDF1 .872192/.809999, FPS76.913/78.020; ON replay parity3/3, calibrated OFF parity3/3, historical uncalibrated reference differs; Pi left on/lock free; report .agent/report2.md. User-authorized scope scripts/run_pipeline.py, tests/test_pipeline.py, .agent/report2.md, task and required records. Wire opt-in CLI, paired live Pi practice measurement under flock; no commit/push/PR.
 
 - Medium run1 calibrated-cache diagnosis — Tahaa00, `agent/p90-medium`: complete implementation/evaluation; scope tasks/p90-medium.md. Medium IDF1 .647→.921, pooled .810→.872; easy/hard and4 extra MOTs byte-identical;613 passed/7 skipped. Conservative LOVO cannot select flag without medium; keep default OFF. Report .agent/report.md. Pull/staging/local commit blocked by shared Git metadata permissions; no Pi/training/push/PR.

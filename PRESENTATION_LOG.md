@@ -1,3 +1,10 @@
+## 2026-11-21 20:30 · Preserve IDs during fast flight · Tahaa00 (AI: Codex GPT-6)
+- **What:** added an optional measured-speed rule and diagnosed every easy identity switch and fragment.
+- **Why it matters:** track and monitor fast drones with fewer false identity changes.
+- **Proof:** Darwin arm64 CPU cache replay: easy IDF1 .890714→.933165, pooled switches5→3;625 tests passed/7 skipped.
+- **Slide idea:** show frames203/206 and240/243 with the old and retained IDs.
+- **Honest limits:** border return still fails; conservative LOVO gains nothing, so default stays OFF; Pi cost unmeasured.
+
 ## 2026-11-21 20:23 · Verified optional recovery on hardware · Tahaa00 (AI: Codex GPT-6)
 - **What:** added the optional motion bridge pipeline flag and measured paired real Pi runs.
 - **Why it matters:** track and monitor fast drones with hardware-verified identity continuity and speed.
