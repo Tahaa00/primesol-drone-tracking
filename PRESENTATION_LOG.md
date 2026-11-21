@@ -1,3 +1,10 @@
+## 2026-11-21 16:29 · Checked motion history with actual Hailo detections · Taha (AI: Codex GPT-6)
+- **What:** Compared the new tracker at two fixed motion settings in a copied Pi runtime while preserving the original comparison stage.
+- **Why it matters:** A synthetic crossing improvement must also preserve stable identities with the deployed detector.
+- **Proof:** Actual cal500 pooled IDF1 0.800330 at motion0 versus0.778664 at default2; switches9→8; six complete runs;404 host tests passed,6 skipped; docs/PI_MAIN_MOTION_AB.md.
+- **Slide idea:** Contrast the actual hardware identity tradeoff with the separate cached and synthetic evidence.
+- **Honest limits:** Three reused clips; isolated tracker substitution, not full-current-main validation or parameter tuning.
+
 ## 2026-11-21 16:23 · Checked new motion history on real detection caches · Taha (AI: Codex GPT-6)
 - **What:** Compared current-main defaults with motion history disabled on the same three recorded detection streams.
 - **Why it matters:** Synthetic crossing gains need checks against the detections used in our demonstration.

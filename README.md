@@ -225,3 +225,5 @@ camera correction OFF and CNN/cloud OFF, its three-video pooled IDF1 is 0.800330
 full paired results are in [scripts/hailo/HANDOFF.md](scripts/hailo/HANDOFF.md).
 
 Actual paired F3 filter results: [docs/CNN_PI_AB.md](docs/CNN_PI_AB.md). Six fixed-threshold Pi runs compare both retained HEFs with their own CNN-off baselines; among those fixed Pi configurations, the selected global choice is the500-entry HEF with CNN off. Measurements use the report's pinned staged tracker, not the later main-branch motion-history implementation. Scope: [tasks/cnn-pi-ab.md](tasks/cnn-pi-ab.md).
+
+Actual cal500 tracker-only adoption gate: [docs/PI_MAIN_MOTION_AB.md](docs/PI_MAIN_MOTION_AB.md). A separately copied runtime changes only the tracker module; fixed motion0 restores the old Pi MOT bytes, while default2 lowers pooled IDF1 despite one fewer switch. This is separate from both the832px cached check and final current-main runtime validation. Scope: [tasks/pi-main-motion-ab.md](tasks/pi-main-motion-ab.md).
