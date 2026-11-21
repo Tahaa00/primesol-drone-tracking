@@ -105,7 +105,7 @@ class DetectionDump:
 
 
 def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=None, cnn_threshold=None,
-                 cloud_enabled=False, demo=None, device='cpu', imgsz=832, max_frames=0, decoder='auto', demo_height=720, camera_correction='off', dump_detections=None):
+                 cloud_enabled=False, demo=None, device='cpu', imgsz=832, max_frames=0, decoder='auto', demo_height=720, camera_correction='off', dump_detections=None, motion_bridge='off'):
     source, output = Path(source), Path(output)
     if source.resolve() == output.resolve() or (demo and Path(demo).resolve() in (source.resolve(), output.resolve())):
         raise ValueError('Source, MOT output and demo must have different paths')
@@ -119,6 +119,8 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
         raise ValueError('demo-height must be nonnegative')
     if camera_correction not in ('on','off'):
         raise ValueError('camera-correction must be on or off')
+    if motion_bridge not in ('on', 'off'):
+        raise ValueError('motion-bridge must be on or off')
     if cnn is not None and (cnn_threshold is None or not 0 <= cnn_threshold <= 1):
         raise ValueError('CNN requires a valid frozen validation threshold')
     if decoder not in ('auto','opencv','ffmpeg'):
@@ -141,7 +143,7 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
     if data is not None and not np.allclose([fps, width, height], [data['fps'], data['width'], data['height']]):
         cap.release()
         raise ValueError('Video/cache FPS or dimensions differ')
-    cfg = TrackerConfig()
+    cfg = TrackerConfig(reentry_motion_bridge=motion_bridge == 'on')
     cloud = None
     if cloud_enabled:
         from primesol.cloud_term import CloudReentryTerm
@@ -277,7 +279,7 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
                'hardware': f'{platform.system()} {platform.machine()}', 'device': 'hailo' if detector is not None else device,
                'detector': detector.metadata() if detector is not None else {'backend': 'cache' if data is not None else 'ultralytics'},
                'cnn_enabled': cnn is not None, 'cnn_rejected': rejected, 'cnn_capped': capped,
-               'cloud_enabled': cloud_enabled, 'source_fps': fps, 'source_frame_count_hint': expected_frames, 'reentries': tracker.reentries}
+               'motion_bridge': motion_bridge, 'cloud_enabled': cloud_enabled, 'source_fps': fps, 'source_frame_count_hint': expected_frames, 'reentries': tracker.reentries}
     output.with_suffix(output.suffix + '.json').write_text(json.dumps(summary, indent=2) + '\n')
     return summary
 
@@ -301,6 +303,7 @@ def main(argv=None):
     parser.add_argument('--cloud', action='store_true', help='Experimental cloud; worsened current practice IDF1')
     parser.add_argument('--demo', help='Write annotated radar MP4 backup')
     parser.add_argument('--camera-correction', choices=['on','off'], default='off', help='CameraMotion correction; off follows the shared default, on restores stabilization')
+    parser.add_argument('--motion-bridge', choices=['on', 'off'], default='off', help='Experimental short-gap re-entry motion bridge; default off')
     parser.add_argument('--demo-height', type=int, default=720, help='Maximum encoded height after source-coordinate overlay; 0 preserves full resolution')
     parser.add_argument('--device', default='cpu')
     parser.add_argument('--imgsz', type=int, default=832)
@@ -332,7 +335,7 @@ def main(argv=None):
                 detector = resources.enter_context(HailoDetector(args.hef, score_calibration=args.hef_score_calibration, classes=args.hailo_class, inflight=0 if args.hailo_sync else args.hailo_inflight))
             summary = run_pipeline(args.source, args.out, model=model, cache=args.cache, detector=detector, cnn=runner,
                                    cnn_threshold=threshold, cloud_enabled=args.cloud, demo=args.demo,
-                                   device=args.device, imgsz=args.imgsz, max_frames=args.max_frames, decoder=args.decoder, demo_height=args.demo_height, camera_correction=args.camera_correction, dump_detections=args.dump_detections)
+                                   device=args.device, imgsz=args.imgsz, max_frames=args.max_frames, decoder=args.decoder, demo_height=args.demo_height, camera_correction=args.camera_correction, dump_detections=args.dump_detections, motion_bridge=args.motion_bridge)
     except (ValueError, OSError, RuntimeError) as exc:
         parser.error(str(exc))
     print(json.dumps(summary, indent=2))

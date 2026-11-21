@@ -91,11 +91,16 @@ class TrackerConfig:
     # Opt-in until paired real-cache/Pi validation; append to preserve positional config.
     match_uncertainty_penalty: bool = False
 
+    # Opt-in short-gap re-entry using coherent fast motion on both sides.
+    reentry_motion_bridge: bool = False
+
     @property
     def appearance_enabled(self):
         return bool(self.appearance_weight or self.appearance_tiebreak is not None)
 
     def __post_init__(self):
+        if not isinstance(self.reentry_motion_bridge, bool):
+            raise ValueError("reentry_motion_bridge must be bool")
         if not isinstance(self.match_uncertainty_penalty, bool):
             raise ValueError("match_uncertainty_penalty must be bool")
         if self.continuity not in {"off", "on"}:
@@ -288,6 +293,33 @@ class SkyTracker:
     def _noise(self, size):
         return max(self.cfg.min_noise_px, self.cfg.measurement_noise_boxes * max(size)) ** 2
 
+    def _observed_velocity(self, track):
+        """Recent coherent measurements can establish flight faster than the prior.
+
+        Use at least three samples and reject fits with residual above two
+        measurement-noise standard deviations. Bound expansion to four times
+        the configured prior; blind/overlap observations never license it.
+        """
+        if not self.cfg.reentry_motion_bridge or self._motion_blind:
+            return None
+        samples = [h for h in track.history if h.get("motion_reliable", True)
+                   and h["time_s"] >= track.last_seen - self.cfg.match_motion_window_s - 1e-9]
+        if len(samples) < 3:
+            return None
+        times = np.array([h["time_s"] for h in samples])
+        if times[-1] - times[0] < 2 * self._dt - 1e-9:
+            return None
+        points = np.array([h["centre"] for h in samples])
+        times -= times.mean()
+        velocity = times @ (points - points.mean(axis=0)) / (times @ times)
+        residual = np.sqrt(np.mean(np.sum((points - points.mean(axis=0)
+                                            - times[:, None] * velocity) ** 2, axis=1)))
+        prior = self.cfg.max_speed_boxes_s * max(track.size)
+        speed = np.linalg.norm(velocity)
+        if speed <= prior or residual > 2 * np.sqrt(self._noise(track.size)):
+            return None
+        return velocity * min(1., 4 * prior / speed)
+
     def _bounded_velocity(self, velocity, size):
         # Use the same physical speed limit for prediction and re-entry gating.
         speed = np.linalg.norm(velocity)
@@ -466,7 +498,18 @@ class SkyTracker:
         scale = max(lost.size)
         displacement = candidate.last_position - lost.last_position
         distance = np.linalg.norm(displacement)
-        if distance > scale * (cfg.max_speed_boxes_s * gap + cfg.speed_margin_boxes):
+        bridge = None
+        if cfg.reentry_motion_bridge and gap <= cfg.history_s:
+            before, after = self._observed_velocity(lost), self._observed_velocity(candidate)
+            if before is not None and after is not None and np.dot(before, after) > 0:
+                # Trapezoidal integration connects measured velocities across a
+                # short gap, allowing acceleration without changing active matching.
+                bridge = displacement - (before + after) * gap / 2
+                tolerance = (cfg.speed_margin_boxes + cfg.match_gate) * max(scale, max(candidate.size))
+                if np.linalg.norm(bridge) > tolerance:
+                    bridge = None
+        if (distance > scale * (cfg.max_speed_boxes_s * gap + cfg.speed_margin_boxes)
+                and bridge is None):
             return np.inf
         if cfg.edge_full_size:
             # Boxes cut by the image border understate size; compare uncut sizes,
@@ -495,17 +538,27 @@ class SkyTracker:
             return np.inf
         variance = np.diag(lost.P)[:2] + np.diag(candidate.P)[:2]
         variance += (cfg.reentry_uncertainty_boxes * scale) ** 2
-        position = np.sqrt(np.sum((candidate.x[:2] - lost.x[:2]) ** 2 / variance))
+        if bridge is not None:
+            # Unknown acceleration spans the two measured endpoint velocities.
+            variance += ((after - before) * gap / 2) ** 2
+        residual = candidate.x[:2] - lost.x[:2] if bridge is None else bridge
+        position = np.sqrt(np.sum(residual ** 2 / variance))
         implied = displacement / max(gap, self._dt)
         # Direction and speed continuity are soft: a drone can turn off-screen.
-        old_velocity = self._bounded_velocity(lost.last_velocity, lost.size)
-        speed_fit = np.linalg.norm(implied - old_velocity) / (cfg.max_speed_boxes_s * scale)
+        old_velocity = before if bridge is not None else self._bounded_velocity(lost.last_velocity, lost.size)
+        velocity_scale = (max(np.linalg.norm(before), np.linalg.norm(after))
+                          if bridge is not None else cfg.max_speed_boxes_s * scale)
+        speed_fit = np.linalg.norm(implied - old_velocity) / velocity_scale
         old_speed, new_speed = np.linalg.norm(old_velocity), np.linalg.norm(candidate.x[2:])
         direction = 0.0
         if old_speed > self.cfg.min_noise_px and new_speed > self.cfg.min_noise_px:
             direction = 1 - np.clip(np.dot(old_velocity, candidate.x[2:]) / (old_speed * new_speed), -1, 1)
         cost = cfg.position_weight * position + cfg.size_weight * ratios.sum()
         cost += cfg.motion_weight * (speed_fit + direction)
+        if bridge is not None:
+            # Coherent motion at both endpoints is positive identity evidence;
+            # a bounded bonus lets it compete with a diffuse, stale clutter ID.
+            cost -= 1.0
         if cfg.edge_enabled:
             # Soft evidence after the physical gates: the same exit/entry edge
             # supports reuse; an edge exit returning mid-image (or vice versa)
@@ -764,7 +817,7 @@ class SkyTracker:
         # Keep a separate reliable motion history while observations overlap.
         # Ordinary Kalman updates and emitted measurements are unaffected.
         motion_clear = np.full(len(dets), not blind, dtype=bool)
-        if cfg.match_motion_weight and len(dets) > 1:
+        if (cfg.match_motion_weight or cfg.reentry_motion_bridge) and len(dets) > 1:
             overlap = np.all(np.minimum(dets[:, None, 2:4], dets[None, :, 2:4])
                              > np.maximum(dets[:, None, :2], dets[None, :, :2]), axis=2)
             np.fill_diagonal(overlap, False)
@@ -774,7 +827,7 @@ class SkyTracker:
         visible_objects = np.array([id(t) for t in visible_tracks])
         for track, index in matches:
             reliable = bool(motion_clear[index])
-            if reliable and cfg.match_motion_weight and len(visible_tracks) > 1:
+            if reliable and (cfg.match_motion_weight or cfg.reentry_motion_bridge) and len(visible_tracks) > 1:
                 nearby = np.all(np.abs(predicted_centres - centres[index])
                                 < (predicted_sizes + sizes[index]) / 2, axis=1)
                 reliable = not np.any(nearby & (visible_objects != id(track)))
