@@ -26,3 +26,5 @@ Short entries: date, decision, why, who. Newest at the bottom.
 - 2026-11-21 (Tahaa00): The organisers’ [result specification](../RESULT_FORMAT.md) supersedes the previous six-column submission decision. Live video writers produce one eight-field `detection.txt` per video. The two Unix timestamps measure receipt of the decoded image and availability of the final frame result. Each empty frame has a timing row. Six-field MOT prefixes remain useful for offline replay and comparisons with archived runs.
 
 - 2026-11-21 (Waleed, Tahaa00): Keep the timed submission as the default. When callers explicitly request both `--out` and `--detection-txt`, write the six box and ID fields to `--out` and the complete timed submission to `--detection-txt`. Both files use the same finalized frames. Report receipt-to-answer latency per frame in the JSON sidecar.
+
+- 2026-11-21 (Tahaa00) — The Pi submission command writes exactly one eight-field `detection.txt` beside the input video and exits quietly on success. This supersedes the dual-output option above. Offline tools can read the box and ID fields from the submission.

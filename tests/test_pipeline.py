@@ -1,5 +1,5 @@
 """Exercise the complete video/track/output boundary without downloading weights."""
-import json
+import os
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -121,14 +121,13 @@ def test_cached_pipeline_matches_existing_tracker_and_writes_no_video(tmp_path):
     assert summary['mode'] == 'cached replay'
     assert 'render' not in summary['stage_ms'] and 'demo_size' not in summary
     assert all(len(line.split(',')) == 8 for line in output.read_text().splitlines())
-    # Headless: only the MOT, its JSON sidecar and the replay baseline are new.
-    assert set(tmp_path.iterdir()) - before == {output, output.with_suffix('.txt.json'), baseline}
+    assert set(tmp_path.iterdir()) - before == {output, baseline}
 
 
 @pytest.mark.parametrize('flag', [['--demo', 'radar.mp4'], ['--demo-height', '720']])
 def test_cli_rejects_removed_demo_video_options(flag):
     with pytest.raises(SystemExit):
-        main(['--source', 'video.mp4', '--out', 'tracks.txt', '--cache', 'cache.npz', *flag])
+        main(['--source', 'video.mp4', '--cache', 'cache.npz', *flag])
 
 
 def test_bad_cache_cannot_replace_previous_output(tmp_path):
@@ -234,7 +233,7 @@ def test_cloud_option_runs_without_changing_output_format(tmp_path):
 
 def test_cli_rejects_options_without_required_inputs():
     with pytest.raises(SystemExit):
-        main(['--source','video.mp4','--out','tracks.txt','--cache','cache.npz','--max-frames','-1'])
+        main(['--source','video.mp4','--cache','cache.npz','--max-frames','-1'])
 
 
 def test_hailo_inference_failure_preserves_output_and_removes_partial(tmp_path):
@@ -323,13 +322,13 @@ def test_cli_hef_context_released_when_pipeline_fails(monkeypatch):
     monkeypatch.setattr(adapter,'HailoDetector',Detector)
     monkeypatch.setattr(module,'run_pipeline',failing)
     with pytest.raises(SystemExit):
-        main(['--source','video.mp4','--out','tracks.txt','--hef','example.hef','--hailo-class','2'])
+        main(['--source','video.mp4','--hef','example.hef','--hailo-class','2'])
     assert events==['opened','closed']
 
 
 def test_cli_rejects_mixed_hef_and_cache():
     with pytest.raises(SystemExit):
-        main(['--source','video.mp4','--out','tracks.txt','--hef','example.hef','--cache','cache.npz'])
+        main(['--source','video.mp4','--hef','example.hef','--cache','cache.npz'])
 
 
 @pytest.mark.parametrize('mode',['on','off'])
@@ -420,8 +419,8 @@ def test_motion_bridge_cli_reaches_tracker(tmp_path, monkeypatch, mode):
         return original(fps, width, height, cfg)
 
     monkeypatch.setattr(module, 'SkyTracker', capture)
-    output = tmp_path / 'tracks.txt'
-    argv = ['--source', str(source), '--cache', str(cache), '--out', str(output)]
+    output = source.with_name('detection.txt')
+    argv = ['--source', str(source), '--cache', str(cache)]
     if mode is not None:
         argv += ['--motion-bridge', mode]
     main(argv)
@@ -443,8 +442,8 @@ def test_combo_cli_reaches_tracker_and_matches_replay(tmp_path, monkeypatch, vel
         return original(fps, width, height, cfg)
 
     monkeypatch.setattr(module, 'SkyTracker', capture)
-    output = tmp_path / 'combo.txt'
-    argv = ['--source', str(source), '--cache', str(cache), '--out', str(output), '--motion-bridge', 'on']
+    output = source.with_name('detection.txt')
+    argv = ['--source', str(source), '--cache', str(cache), '--motion-bridge', 'on']
     if velocity is not None:
         argv += ['--active-velocity-evidence', velocity]
     if support is not None:
@@ -463,13 +462,13 @@ def test_combo_cli_reaches_tracker_and_matches_replay(tmp_path, monkeypatch, vel
 def test_support_cli_rejects_invalid_duration(tmp_path, value):
     source, cache = fixture_video(tmp_path), fixture_cache(tmp_path)
     with pytest.raises(SystemExit):
-        main(['--source', str(source), '--cache', str(cache), '--out', str(tmp_path/'bad.txt'),
+        main(['--source', str(source), '--cache', str(cache),
               '--output-min-support-s', value])
 
 
 def test_velocity_cli_rejects_invalid_mode(tmp_path):
     with pytest.raises(SystemExit):
-        main(['--source', 'unused', '--cache', 'unused', '--out', str(tmp_path/'bad.txt'),
+        main(['--source', 'unused', '--cache', 'unused',
               '--active-velocity-evidence', 'invalid'])
 
 
@@ -487,8 +486,10 @@ def _late_drone_cache(tmp_path, n=12, first=4):
 @pytest.mark.parametrize('support_s', [0.0, 0.2])
 def test_detection_txt_matches_organiser_format(tmp_path, support_s):
     source, cache = fixture_video(tmp_path), _late_drone_cache(tmp_path)
-    output, submission = tmp_path/'tracks.txt', tmp_path/'detection.txt'
-    summary = run_pipeline(source, output, cache=cache, detection_txt=submission, output_min_support_s=support_s)
+    submission = source.with_name('detection.txt')
+    before = set(tmp_path.iterdir())
+    summary = run_pipeline(source, cache=cache, output_min_support_s=support_s)
+    assert set(tmp_path.iterdir()) - before == {submission}
     lines = submission.read_text().splitlines()
     rows = [line.split(',') for line in lines]
     assert all(len(r) == 8 for r in rows)
@@ -496,9 +497,7 @@ def test_detection_txt_matches_organiser_format(tmp_path, support_s):
     # Frames start at 1, none skipped or out of order, every frame at least once.
     frames = [int(r[0]) for r in rows]
     assert frames == sorted(frames) and sorted(set(frames)) == list(range(1, 13))
-    # The first six columns are exactly the six-column MOT rows; the rest are empty frames.
-    tracked = [','.join(r[:6]) for r in rows if r[1] != '-1']
-    assert tracked == output.read_text().splitlines()
+    assert sum(r[1] != '-1' for r in rows) == summary['rows'] > 0
     empty = [r for r in rows if r[1] == '-1']
     assert all(r[2:6] == ['0', '0', '0', '0'] for r in empty)
     assert {int(r[0]) for r in empty} == set(range(1, 13)) - {int(r[0]) for r in rows if r[1] != '-1'}
@@ -514,59 +513,95 @@ def test_detection_txt_matches_organiser_format(tmp_path, support_s):
     info = summary['detection_txt']
     assert info['frames'] == 12 and info['empty_frames'] == len(empty)
     assert Path(info['path']) == submission
-    assert json.loads(output.with_suffix('.txt.json').read_text())['detection_txt'] == info
     if support_s:
         # Rows held back for output support are answered when released, not earlier.
         assert info['delayed_frames'] > 0
         assert info['answer_latency_ms']['max'] >= info['answer_latency_ms']['p50']
 
 
-@pytest.mark.parametrize('name', ['auto', 'custom.txt'])
-def test_cli_detection_txt_can_be_the_only_output(tmp_path, name):
-    source, cache = fixture_video(tmp_path), fixture_cache(tmp_path)
-    submission = tmp_path / ('detection.txt' if name == 'auto' else name)
-    before = set(tmp_path.iterdir())
-    main(['--source', str(source), '--cache', str(cache), '--detection-txt',
-          'auto' if name == 'auto' else str(submission)])
+def test_hailo_cli_writes_only_detection_txt_beside_video(tmp_path, monkeypatch, capsys):
+    import primesol.hailo_detect as adapter
+
+    class FakeHailo:
+        def __init__(self, *args, **kwargs):
+            assert os.environ['HAILORT_LOGGER_PATH'] == 'NONE'
+            self.frame = 0
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def detect(self, image, threshold):
+            self.frame += 1
+            if self.frame <= 2:
+                return np.empty((0, 6))
+            return np.array([[40., 40., 55., 55., .9, 0.], [90., 70., 105., 85., .9, 0.]])
+
+        def metadata(self):
+            return {'backend': 'hailo'}
+
+    monkeypatch.setattr(adapter, 'HailoDetector', FakeHailo)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv('HAILORT_LOGGER_PATH', str(tmp_path))
+    video_dir = tmp_path / 'sample'
+    video_dir.mkdir()
+    source = fixture_video(video_dir)
+    submission = video_dir / 'detection.txt'
+    before = set(tmp_path.rglob('*'))
+    main(['--source', str(source), '--hef', 'example.hef'])
+    assert set(tmp_path.rglob('*')) - before == {submission}
+    assert capsys.readouterr().out == ''
     rows = [line.split(',') for line in submission.read_text().splitlines()]
     assert all(len(row) == 8 for row in rows)
-    assert {int(row[0]) for row in rows} == set(range(1, 13))
-    sidecar = submission.with_suffix('.txt.json')
-    assert Path(json.loads(sidecar.read_text())['detection_txt']['path']) == submission
-    assert set(tmp_path.iterdir()) - before == {submission, sidecar}
+    by_frame = {}
+    for frame, identity, left, top, width, height, got, answered in rows:
+        assert 0 < float(got) <= float(answered)
+        by_frame.setdefault(int(frame), []).append((int(identity), left, top, width, height, got, answered))
+    assert list(by_frame) == list(range(1, 13))
+    for first_rows in (by_frame[1], by_frame[2]):
+        assert [row[:5] for row in first_rows] == [(-1, '0', '0', '0', '0')]
+    final_rows = by_frame[12]
+    assert [(row[0], *map(float, row[1:5])) for row in final_rows] == [
+        (1, 40., 40., 15., 15.), (2, 90., 70., 15., 15.)]
+    assert final_rows[0][5:] == final_rows[1][5:]
 
 
-def test_cli_detection_txt_auto_alongside_legacy_output(tmp_path):
+@pytest.mark.parametrize('flag', ['--out', '--detection-txt', '--dump-detections'])
+def test_cli_rejects_alternate_outputs(tmp_path, flag, capsys):
     source, cache = fixture_video(tmp_path), fixture_cache(tmp_path)
-    legacy = tmp_path / 'out' / 'tracks.txt'
-    main(['--source', str(source), '--cache', str(cache), '--out', str(legacy),
-          '--detection-txt', 'auto'])
-    projection = detection_prefixes(tmp_path / 'detection.txt')
-    assert projection and legacy.read_text().splitlines() == projection
+    with pytest.raises(SystemExit) as error:
+        main(['--source', str(source), '--cache', str(cache), flag, 'other.txt'])
+    assert error.value.code == 2
+    captured = capsys.readouterr()
+    assert captured.out == ''
+    assert flag in captured.err
+    assert set(tmp_path.iterdir()) == {source, cache}
 
 
-@pytest.mark.parametrize('name', ['source.mp4', 'tracks.txt', 'cache.npz', 'dump.npz', 'tracks.txt.json'])
-def test_detection_txt_cannot_overwrite_other_inputs_or_outputs(tmp_path, name):
+@pytest.mark.parametrize('name', ['source.mp4', 'cache.npz', 'dump.npz'])
+def test_result_cannot_overwrite_input_or_offline_archive(tmp_path, name):
     source, cache = fixture_video(tmp_path), fixture_cache(tmp_path)
-    legacy, dump = tmp_path / 'tracks.txt', tmp_path / 'dump.npz'
-    for path in (legacy, legacy.with_suffix('.txt.json'), dump):
-        path.write_bytes(b'previous result')
-    # Also cover aliases of the same path.
+    dump = tmp_path / 'dump.npz'
+    dump.write_bytes(b'previous archive')
     submission = tmp_path / 'alias'
     submission.symlink_to(tmp_path / name)
     before = {p: p.read_bytes() for p in tmp_path.iterdir()}
     with pytest.raises(ValueError):
-        run_pipeline(source, legacy, cache=cache, detection_txt=submission, dump_detections=dump)
+        run_pipeline(source, submission, cache=cache, dump_detections=dump)
     assert {p: p.read_bytes() for p in tmp_path.iterdir()} == before
 
 
-def test_failed_dual_output_preserves_both_files_and_sidecar(tmp_path):
+def test_failed_cli_run_preserves_existing_submission(tmp_path, capsys):
     source, cache = fixture_video(tmp_path), fixture_cache(tmp_path, n=11)
-    legacy, submission = tmp_path / 'tracks.txt', tmp_path / 'detection.txt'
-    for path in (legacy, submission, legacy.with_suffix('.txt.json')):
-        path.write_text(f'previous {path.name}')
-    with pytest.raises(ValueError, match='longer'):
-        run_pipeline(source, legacy, cache=cache, detection_txt=submission)
-    for path in (legacy, submission, legacy.with_suffix('.txt.json')):
-        assert path.read_text() == f'previous {path.name}'
-    assert not list(tmp_path.glob('*.partial'))
+    submission = source.with_name('detection.txt')
+    submission.write_text('previous result')
+    with pytest.raises(SystemExit) as error:
+        main(['--source', str(source), '--cache', str(cache)])
+    assert error.value.code == 2
+    captured = capsys.readouterr()
+    assert captured.out == ''
+    assert 'longer' in captured.err
+    assert submission.read_text() == 'previous result'
+    assert set(tmp_path.iterdir()) == {source, cache, submission}

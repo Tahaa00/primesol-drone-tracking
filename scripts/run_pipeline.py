@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
 """Video -> YOLO or Hailo -> optional CNN -> sky ID recovery -> Fara detection.txt.
 
-Headless: no video is written here. Draw videos afterwards from the finished MOT
-(scripts/render_mot_video.py), so every box lands on its own frame.
+The command writes detection.txt beside the input video.
 Cloud is experimental and disabled by default. --cache replays existing detections
 and camera transforms offline; its timing is not inference speed.
 """
 import argparse
 from contextlib import ExitStack
 from dataclasses import dataclass, field
-import json
+import os
 from pathlib import Path
 import platform
 import sys
@@ -66,9 +65,8 @@ class FrameResult:
 class OrderedResults:
     """Timestamp a frame when its last pending decision resolves; write in video order."""
 
-    def __init__(self, stream, width, height, legacy_stream=None):
+    def __init__(self, stream, width, height):
         self.stream, self.width, self.height = stream, width, height
-        self.legacy_stream = legacy_stream
         self.frames = {}
         self.next_frame = 1
         self.pending = set()
@@ -105,8 +103,6 @@ class OrderedResults:
                 break
             lines = [line for _, line in sorted(result.boxes)]
             write_result_frame(self.stream, self.next_frame, lines, result.received, result.answered)
-            if self.legacy_stream is not None:
-                self.legacy_stream.writelines(line + '\n' for line in lines)
             self.answer_times_ms.append((result.answered - result.received) * 1000)
             self.rows += max(1, len(lines))
             self.frame_times.append((time.perf_counter() - result.started) * 1000)
@@ -120,17 +116,10 @@ def latency_summary(samples):
             'p95': float(p95), 'max': float(np.max(samples))}
 
 
-def output_paths(source, output, detection_txt, cache, dump):
-    """An explicit pair selects both formats. A single destination is always timed."""
-    legacy = Path(output) if output is not None and detection_txt is not None else None
-    timed = output if detection_txt is None else detection_txt
-    if timed is None or detection_txt == 'auto':
-        timed = result_path(source)
-    timed = Path(timed)
-    primary = legacy or timed
-    summary = primary.with_suffix(primary.suffix + '.json')
+def check_output_paths(source, cache, output, dump):
+    """Protect input files and keep the optional Python replay archive separate."""
     used = {Path(path).resolve() for path in (source, cache) if path is not None}
-    for dest in (timed, legacy, summary, dump):
+    for dest in (output, dump):
         if dest is None:
             continue
         path = Path(dest).resolve()
@@ -139,13 +128,13 @@ def output_paths(source, output, detection_txt, cache, dump):
         if path.exists() and not path.is_file():
             raise ValueError(f'Output destination is not a file: {dest}')
         used.add(path)
-    return timed, legacy, summary
 
 
-def run_pipeline(source, output=None, *, detection_txt=None, model=None, cache=None, detector=None, cnn=None, cnn_threshold=None,
+def run_pipeline(source, output=None, *, model=None, cache=None, detector=None, cnn=None, cnn_threshold=None,
                  cloud_enabled=False, device='cpu', imgsz=832, max_frames=0, decoder='auto', camera_correction='off', dump_detections=None, motion_bridge='off', active_velocity_evidence='off', output_min_support_s=0.0):
     source = Path(source)
-    output, legacy, summary_path = output_paths(source, output, detection_txt, cache, dump_detections)
+    output = result_path(source, output)
+    check_output_paths(source, cache, output, dump_detections)
     dump = DetectionDump() if dump_detections else None
     if sum(value is not None for value in (model, cache, detector)) != 1:
         raise ValueError('Provide exactly one YOLO model, Hailo detector or detection cache')
@@ -202,10 +191,6 @@ def run_pipeline(source, output=None, *, detection_txt=None, model=None, cache=N
     with ExitStack() as outputs, ExitStack() as resources:
         resources.callback(cap.release)
         temporary = outputs.enter_context(staged_path(output))
-        legacy_stream = None
-        if legacy is not None:
-            legacy_temp = outputs.enter_context(staged_path(legacy))
-            legacy_stream = resources.enter_context(legacy_temp.open('w', encoding='utf-8', newline='\n'))
         if dump is not None:
             dump_path = Path(dump_detections)
             dump_path.parent.mkdir(parents=True, exist_ok=True)
@@ -215,7 +200,7 @@ def run_pipeline(source, output=None, *, detection_txt=None, model=None, cache=N
         if hasattr(packets,'close'):
             resources.callback(packets.close)
         with temporary.open('w') as handle:
-            results = OrderedResults(handle, width, height, legacy_stream)
+            results = OrderedResults(handle, width, height)
             for packet in packets:
                 image = packet.image
                 frame_num += 1
@@ -305,13 +290,11 @@ def run_pipeline(source, output=None, *, detection_txt=None, model=None, cache=N
                'cnn_enabled': cnn is not None, 'cnn_rejected': rejected, 'cnn_capped': capped,
                'active_velocity_evidence': active_velocity_evidence, 'output_min_support_s': output_min_support_s,
                'motion_bridge': motion_bridge, 'cloud_enabled': cloud_enabled, 'source_fps': fps, 'source_frame_count_hint': expected_frames, 'reentries': tracker.reentries}
-    with staged_path(summary_path) as temporary_summary:
-        temporary_summary.write_text(json.dumps(summary, indent=2) + '\n', encoding='utf-8')
     return summary
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument('--source', required=True)
     choice = parser.add_mutually_exclusive_group(required=True)
     choice.add_argument('--weights', help='Local YOLO checkpoint; never trained here')
@@ -322,9 +305,6 @@ def main(argv=None):
     parser.add_argument('--decoder', choices=['auto','opencv','ffmpeg'], default='auto', help='auto preserves OpenCV decoding; FFmpeg is an explicit comparison option')
     parser.add_argument('--hailo-class', type=int, action='append', help='Optional HEF class index, repeatable; all classes by default')
     choice.add_argument('--cache', help='Offline detection/transform NPZ matching source exactly')
-    parser.add_argument('--dump-detections', help='Lossless NPZ of ordered inputs consumed by tracker, after optional CNN; class is not consumed')
-    parser.add_argument('--out', help='Result path; with --detection-txt, write the separate six-column MOT here')
-    parser.add_argument('--detection-txt', help='Timed Fara result path; auto selects detection.txt beside the source video (the default)')
     parser.add_argument('--cnn-model', help='Opt-in validated temporal CNN ONNX')
     parser.add_argument('--cnn-card', help='Frozen Fara-val model card beside ONNX by default')
     parser.add_argument('--cloud', action='store_true', help='Experimental cloud; worsened current practice IDF1')
@@ -358,14 +338,18 @@ def main(argv=None):
         with ExitStack() as resources:
             detector = None
             if args.hef:
+                # HailoRT otherwise creates hailort.log in the working directory.
+                os.environ['HAILORT_LOGGER_PATH'] = 'NONE'
                 from primesol.hailo_detect import HailoDetector
                 detector = resources.enter_context(HailoDetector(args.hef, score_calibration=args.hef_score_calibration, classes=args.hailo_class, inflight=0 if args.hailo_sync else args.hailo_inflight))
-            summary = run_pipeline(args.source, args.out, detection_txt=args.detection_txt, model=model, cache=args.cache, detector=detector, cnn=runner,
-                                   cnn_threshold=threshold, cloud_enabled=args.cloud,
-                                   device=args.device, imgsz=args.imgsz, max_frames=args.max_frames, decoder=args.decoder, camera_correction=args.camera_correction, dump_detections=args.dump_detections, motion_bridge=args.motion_bridge, active_velocity_evidence=args.active_velocity_evidence, output_min_support_s=args.output_min_support_s)
+            run_pipeline(args.source, model=model, cache=args.cache, detector=detector,
+                         cnn=runner, cnn_threshold=threshold, cloud_enabled=args.cloud,
+                         device=args.device, imgsz=args.imgsz, max_frames=args.max_frames,
+                         decoder=args.decoder, camera_correction=args.camera_correction,
+                         motion_bridge=args.motion_bridge, active_velocity_evidence=args.active_velocity_evidence,
+                         output_min_support_s=args.output_min_support_s)
     except (ValueError, OSError, RuntimeError) as exc:
         parser.error(str(exc))
-    print(json.dumps(summary, indent=2))
 
 
 if __name__ == '__main__':

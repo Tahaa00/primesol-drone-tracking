@@ -1,3 +1,9 @@
+## 2026-11-21 · One submission file per video · Tahaa00
+- The team can hand in the `detection.txt` beside each video directly. Each frame has its box and ID rows or a timed empty-frame row.
+- On Apple Silicon, all three practice replays created exactly one file apiece and ran silently. All 3,310 rows matched the saved Pi results in the first six fields. The full suite passed 685 tests with one optional cache check skipped.
+- Show one sequence folder and its result file, including one frame with multiple rows and one empty frame.
+- The Pi was offline during this check. The timestamps are from replay.
+
 ## 2026-11-21 · Live-test output and per-frame answer latency · Waleed and Tahaa00
 - The pipeline reports when each frame’s answer became final, including empty frames and decisions deferred until the video ended.
 - One command can also save a six-column copy for tools that use the original box format.

@@ -20,8 +20,8 @@ Make `run_pipeline.py` headless. Submit the [per-video detection.txt](../RESULT_
 python -m pytest -q
 python scripts/run_pipeline.py --source <medium video> --hef <run1 HEF> --hef-score-calibration configs/run1_score_calibration.json \
   --decoder opencv --hailo-inflight 4 --camera-correction off --motion-bridge on --active-velocity-evidence on \
-  --output-min-support-s 0.75 --out tracks.txt          # on the Pi, under the shared lock
-python scripts/render_mot_video.py --video <medium video> --mot tracks.txt --out tracked.mp4
+  --output-min-support-s 0.75          # on the Pi, under the shared lock
+python scripts/render_mot_video.py --video <medium video> --out tracked.mp4
 ```
 Gate: same test failures as main only (environment), new tests pass; Pi MOT byte-identical to the same run on main; `--demo` rejected; renderer draws every MOT row on its own frame.
 
