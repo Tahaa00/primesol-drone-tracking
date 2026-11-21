@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 10:03 · Generator: new landscapes as 2.5D scenes, handheld camera, drones flying nearer/farther · Marc-Antoine (AI: Claude Opus 5.5, Claude Sonnet subagents)
+- **What:** 35 free (CC0) forest/city/mountain/sky/snow photos become moving 2.5D scenes (near ground moves more than far sky), a handheld camera model (drift, jitter, roll, quick pans), drones that fly towards and away from the camera, new presets `moving_camera` and `demo`, and a "Make demo clips" button in START_SYNTH.bat.
+- **Why it matters:** fara's test camera may move and the backgrounds will differ from our practice clips; now we can stress the tracker on scenes it has never seen, with exact labels.
+- **Proof:** 8 demo clips (12 s, 2–3 drones, forest/city/mountains) pass the label check 8/8; render 47–79 ms/frame on the laptop CPU (3 workers); 29 tests pass. Clips in `runs/synth/demo_v3`.
+- **Slide idea:** side-by-side: same drone pair over a city skyline, a forest edge and a mountain, with a shaky camera.
+- **Honest limits:** depth is a simple height-based guess, not a real depth model; horizons of the 35 photos were set by hand; some light-coloured cut-outs show a pale halo; not measured yet whether these clips change detector or tracker scores.
 ## 2026-11-21 07:10 · Second training fold, failure map, realism re-check · Marc-Antoine (AI: Claude Opus 5.5, Claude Sonnet subagents)
 - **What:** trained real-only vs real+synthetic again with the hard clip (a separate recording) held out, ran the same detector+tracker on synthetic clips to get a failure map per condition, and re-ran the realism check.
 - **Why it matters:** tells the team where the tracker breaks (fog, dark sky, occlusion) and that synthetic data is a test tool for us, not a free accuracy gain.

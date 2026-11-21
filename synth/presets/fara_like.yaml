@@ -19,3 +19,9 @@ camouflage: [0.0, 0.0]                 # 0 = normal contrast, 0.7 = drone almost
 weather: {none: 1.0}
 lookalike: 0.3                         # chance that all drones use the same crop
 birds: [0, 0]
+# newer knobs, set to "as before" (omitting depth_change keeps the legacy random-z goals)
+drift_px: [0, 0]                       # slow handheld drift
+roll_deg: [0, 0]                       # slow camera roll
+pan_events_per_min: [0, 0]             # quick re-aiming pans
+pan_px: [0, 0]
+camera_move: [0, 0]                    # parallax (photo backgrounds only)

@@ -77,3 +77,71 @@ def test_drone_exit_and_return_same_id(assets):
             u, v, s = d.project()
             break
     assert seen_out and d.mode == "in" and d.id == 1
+
+
+# ---------------------------------------------------------------- new features
+def test_set_parsing():
+    assert g.parse_overrides(["n_drones=3"]) == {"n_drones": 3}
+    assert g.parse_overrides(["n_drones=[3,3]"]) == {"n_drones": [3, 3]}
+    assert g.parse_overrides(["photo_category=mountain"]) == {"photo_category": ["mountain"]}
+    for bad in ("n_drones=abc", "n_drones=[1,2,3]", "nope=1", "n_drones", "background=sky"):
+        with pytest.raises(ValueError):
+            g.parse_overrides([bad])
+    rng = np.random.default_rng(0)
+    p = g.load_preset("fara_like")
+    assert g.sample_conditions(p, rng, g.parse_overrides(["n_drones=[3,3]"]))["n_drones"] == 3
+    assert g.sample_conditions(p, rng, g.parse_overrides(["n_drones=4", "shake_px=[2,3]"]))["n_drones"] == 4
+
+
+def test_new_presets_load():
+    rng = np.random.default_rng(0)
+    for name in ("moving_camera", "demo", "fara_like"):
+        c = g.sample_conditions(g.load_preset(name), rng)
+        assert c["drift_px"] >= 0 and c["background"] in g.BG_KINDS
+
+
+def test_shake_within_cover():
+    rng = np.random.default_rng(2)
+    tr = g.shake_track(300, 12, rng, 30, 60, 2, 3, 250)
+    tr, z = g.fit_shake(tr)
+    assert 1.03 <= z <= 1.25 + 1e-6
+    assert np.abs(tr[:, 2]).max() <= 2 + 12 * 0.04 * 4
+    white = np.full((g.H, g.W, 3), 255, np.uint8)
+    for dx, dy, da in tr[::10]:
+        S = cv2.getRotationMatrix2D((g.W / 2, g.H / 2), da, z)
+        S[:, 2] += (dx, dy)
+        out = cv2.warpAffine(white, S, (g.W, g.H), borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+        assert out.min() > 0
+
+
+def test_photo_bg_no_black_borders(tmp_path):
+    img = np.full((600, 900, 3), (220, 200, 180), np.uint8)
+    img[300:] = (60, 90, 60)
+    rng = np.random.default_rng(5)
+    img[300:] = np.clip(img[300:].astype(int) + rng.integers(-40, 40, (300, 900, 3)), 1, 255).astype(np.uint8)
+    cv2.imwrite(str(tmp_path / "p.jpg"), img)
+    bg = g.PhotoBG(str(tmp_path / "p.jpg"), 60, np.random.default_rng(1), camera_move=150)
+    t0 = None
+    for k in range(60):
+        f, T = bg.get(k)
+        assert f.shape == (g.H, g.W, 3)
+        assert min(f[:4].mean(), f[-4:].mean(), f[:, :4].mean(), f[:, -4:].mean()) > 25   # no black border
+        assert T.shape == (3, 3)
+        if k == 0:
+            assert np.allclose(T, np.eye(3), atol=1e-6)
+            t0 = f
+    assert np.abs(f.astype(int) - t0.astype(int)).mean() > 1     # camera really moved
+
+
+def test_depth_change_widens_boxes():
+    def width_range(depth):
+        rng = np.random.default_rng(4)
+        c = dict(speed_mps=10.0, fps=30, exit_seconds_min=1.0, exit_seconds_max=1.0, depth_change=depth)
+        d = g.Drone(1, c, {}, rng, (4.0, 40.0))
+        w = []
+        for k in range(30 * 20):
+            d.step(1 / 30, k)
+            w.append(d.project()[2])
+        return max(w) / min(w)
+    assert width_range(0.0) < 1.5
+    assert width_range(1.0) > 2 * width_range(0.0)

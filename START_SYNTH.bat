@@ -42,21 +42,25 @@ if %WORKERS% LSS 1 set WORKERS=1
 echo.
 echo ================ Synthetic drone clips ================
 echo   1) Make clips
-echo   2) Preview one clip live (window)
-echo   3) Check labels of the last output
-echo   4) Build assets (do this once)
-echo   5) Quit
+echo   2) Make demo clips (8 clips, forest/city/mountains, shaky camera)
+echo   3) Preview one clip live (window)
+echo   4) Check labels of the last output
+echo   5) Build assets (do this once)
+echo   6) Download free background photos (once)
+echo   7) Quit
 echo.
 set "CHOICE="
-set /p "CHOICE=Choose 1-5: "
+set /p "CHOICE=Choose 1-7: "
 if "%CHOICE%"=="1" goto :make
-if "%CHOICE%"=="2" goto :preview
-if "%CHOICE%"=="3" goto :check
-if "%CHOICE%"=="4" goto :assets
-if "%CHOICE%"=="5" goto :end
+if "%CHOICE%"=="2" goto :demo
+if "%CHOICE%"=="3" goto :preview
+if "%CHOICE%"=="4" goto :check
+if "%CHOICE%"=="5" goto :assets
+if "%CHOICE%"=="6" goto :photos
+if "%CHOICE%"=="7" goto :end
 set /a BAD+=1
 if %BAD% GEQ 5 goto :end
-echo Please type a number from 1 to 5.
+echo Please type a number from 1 to 7.
 goto :menu
 
 :need_assets
@@ -64,23 +68,27 @@ if exist "%ASSETS%\crops.json" exit /b 0
 echo.
 echo No assets found in "%ASSETS%".
 echo The generator needs cut-outs and backgrounds built from the practice clips first.
-echo Choose 4 in the menu (only needed once), then try again.
+echo Choose 5 in the menu (only needed once), then try again.
 exit /b 1
 
 :make
 call :need_assets
 if errorlevel 1 goto :menu
 set "PRESET="
-set /p "PRESET=Preset (fara_like, stress, n_drones) [fara_like]: "
+set /p "PRESET=Preset (fara_like, moving_camera, demo, stress, n_drones) [fara_like]: "
 if "%PRESET%"=="" set "PRESET=fara_like"
 set "NCLIPS="
 set /p "NCLIPS=Number of clips [5]: "
 if "%NCLIPS%"=="" set "NCLIPS=5"
+set "NDR="
+set /p "NDR=How many drones? [preset default]: "
+set "SETARGS="
+if not "%NDR%"=="" set "SETARGS=--set n_drones=%NDR%"
 call :stamp
 set "OUT=runs\synth\%PRESET%_%STAMP%"
 echo.
 echo Making %NCLIPS% clip(s) with %WORKERS% worker(s) into %OUT% ...
-python -m synth.generate --assets "%ASSETS%" --out "%OUT%" --preset "%PRESET%" --clips %NCLIPS% --workers %WORKERS% --seed 1
+python -m synth.generate --assets "%ASSETS%" --out "%OUT%" --preset "%PRESET%" --clips %NCLIPS% --workers %WORKERS% --seed 1 %SETARGS%
 if errorlevel 1 (
   echo.
   echo Something went wrong, see the message above. See synth\README.md, section "Common errors".
@@ -90,7 +98,40 @@ set "LASTOUT=%OUT%"
 call :save
 echo.
 echo Finished. Open "%OUT%\clips\" and look into a clip's preview folder.
-echo Tip: choose 3 to check the labels.
+echo Tip: choose 4 to check the labels.
+goto :menu
+
+:demo
+call :need_assets
+if errorlevel 1 goto :menu
+call :stamp
+set "OUT=runs\synth\demo_%STAMP%"
+echo.
+echo Making 8 demo clips with %WORKERS% worker(s) into %OUT% ...
+python -m synth.generate --assets "%ASSETS%" --out "%OUT%" --preset demo --clips 8 --workers %WORKERS% --seed 1
+if errorlevel 1 (
+  echo.
+  echo Something went wrong, see the message above. See synth\README.md, section "Common errors".
+  goto :menu
+)
+set "LASTOUT=%OUT%"
+call :save
+echo.
+echo Checking the labels ...
+python -m synth.check_labels "%OUT%"
+if not errorlevel 1 echo All good. Contact sheet: %OUT%\labels_contact_sheet.jpg
+echo Finished. Open "%OUT%\clips\".
+goto :menu
+
+:photos
+echo.
+echo Downloading free (CC0) background photos from Wikimedia Commons into "%ASSETS%\bg_photo" ...
+python -m synth.fetch_backgrounds --out "%ASSETS%\bg_photo" --per-category 5
+if errorlevel 1 (
+  echo Download failed, see the message above. If it says 429, wait a minute and choose 6 again.
+) else (
+  echo Photos are ready. Licences and links: "%ASSETS%\bg_photo\SOURCES.md"
+)
 goto :menu
 
 :preview
@@ -107,7 +148,7 @@ goto :menu
 
 :check
 if "%LASTOUT%"=="" (
-  echo No output yet. Choose 1 first.
+  echo No output yet. Choose 1 or 2 first.
   goto :menu
 )
 if not exist "%LASTOUT%\clips" (
@@ -166,7 +207,7 @@ python -m synth.prepare_assets --clips !CLIPARGS! !IMGARGS! --out "%ASSETS%"
 if errorlevel 1 (
   echo Building assets failed, see the message above.
 ) else (
-  echo Assets are ready in "%ASSETS%". You can now choose 1.
+  echo Assets are ready in "%ASSETS%". You can now choose 1 or 2.
 )
 goto :menu
 

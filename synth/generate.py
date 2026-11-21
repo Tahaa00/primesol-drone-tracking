@@ -29,6 +29,16 @@ HFOV_DEG = 60.0
 F_PX = (W / 2) / math.tan(math.radians(HFOV_DEG / 2))  # ~1663 px
 CX, CY = W / 2, H / 2
 PRESET_DIR = Path(__file__).parent / "presets"
+HORIZON_FILE = Path(__file__).parent / "photo_horizons.yaml"
+MIN_HORIZON = 0.15          # photos with less sky than this are never used
+
+
+def load_horizons() -> dict:
+    """Hand-curated horizon (sky fraction of the 16:9 cover-crop height) per photo stem."""
+    try:
+        return {str(k): float(v) for k, v in (yaml.safe_load(open(HORIZON_FILE)) or {}).items()}
+    except (OSError, ValueError, AttributeError):
+        return {}
 
 
 # ---------------------------------------------------------------- knobs
@@ -55,6 +65,74 @@ def _pick(rng: np.random.Generator, v, integer=False, log=False):
     return v
 
 
+INT_KNOBS = {"n_drones", "birds", "jpeg_quality"}
+RANGE_KNOBS = {"seconds", "n_drones", "size_px", "speed_mps", "exit_rate_per_min", "brightness", "motion_blur",
+               "shake_px", "jpeg_quality", "haze_beta", "camouflage", "birds", "drift_px", "roll_deg",
+               "pan_events_per_min", "pan_px", "depth_change", "camera_move", "exit_seconds"}
+CHOICE_KNOBS = {"background", "weather"}          # str or {name: weight}
+BOOL_KNOBS = {"crossing", "occlusion", "lookalike"}
+OTHER_KNOBS = {"fps", "tone", "light_share", "photo_category", "soft_share", "crossing_prob"}
+BG_KINDS = ("video", "still", "photo")
+
+
+def _is_num(x) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def validate_override(k: str, v):
+    """Return the cleaned value of a --set override or raise ValueError with a readable message."""
+    if k in RANGE_KNOBS:
+        if _is_num(v):
+            val = v
+        elif isinstance(v, (list, tuple)) and len(v) == 2 and all(_is_num(x) for x in v):
+            val = sorted(v)
+        else:
+            raise ValueError(f"'{k}' needs a number (n_drones=3) or a range [lo, hi] (n_drones=[2,3]), got {v!r}")
+        lo = val if _is_num(val) else val[0]
+        if k in INT_KNOBS and lo < 0:
+            raise ValueError(f"'{k}' must be >= 0, got {v!r}")
+        if k == "n_drones" and (val if _is_num(val) else val[1]) < 1:
+            raise ValueError("'n_drones' must be at least 1")
+        return val
+    if k in CHOICE_KNOBS:
+        if isinstance(v, str) or (isinstance(v, dict) and v and all(_is_num(x) and x >= 0 for x in v.values())):
+            names = [v] if isinstance(v, str) else list(v)
+            if k == "background" and any(x not in BG_KINDS for x in names):
+                raise ValueError(f"'background' must be one of {BG_KINDS} or {{video: 0.5, photo: 0.5}}, got {v!r}")
+            return v
+        raise ValueError(f"'{k}' needs a name or a weight map like {{none: 1.0}}, got {v!r}")
+    if k in BOOL_KNOBS:
+        if isinstance(v, bool):
+            return v
+        raise ValueError(f"'{k}' needs true/false, got {v!r}")
+    if k == "photo_category":
+        if isinstance(v, str):
+            return [v]
+        if isinstance(v, (list, tuple)) and all(isinstance(x, str) for x in v):
+            return list(v)
+        raise ValueError(f"'photo_category' needs a name or a list of names (forest, city, ...), got {v!r}")
+    if k in OTHER_KNOBS:
+        return v
+    valid = sorted(RANGE_KNOBS | CHOICE_KNOBS | BOOL_KNOBS | {"photo_category"})
+    raise ValueError(f"unknown knob '{k}'. Valid knobs: {', '.join(valid)}")
+
+
+def parse_overrides(items: list[str]) -> dict:
+    """['n_drones=3', 'n_drones=[2,3]'] -> {knob: value}; scalar, [lo, hi] or YAML value. Raises ValueError."""
+    out = {}
+    for kv in items:
+        if "=" not in kv:
+            raise ValueError(f"--set expects knob=value, got '{kv}'")
+        k, v = kv.split("=", 1)
+        k = k.strip()
+        try:
+            val = yaml.safe_load(v)
+        except yaml.YAMLError as e:
+            raise ValueError(f"cannot read value of '{k}': {v!r} ({e})") from None
+        out[k] = validate_override(k, val)
+    return out
+
+
 def sample_conditions(preset: dict, rng: np.random.Generator, overrides: dict | None = None) -> dict:
     c = dict(
         seconds=_pick(rng, preset["seconds"]), fps=int(preset.get("fps", 30)),
@@ -77,9 +155,28 @@ def sample_conditions(preset: dict, rng: np.random.Generator, overrides: dict | 
         lookalike=bool(rng.random() < preset.get("lookalike", 0.0)),
         birds=_pick(rng, preset["birds"], integer=True),
     )
+    # newer knobs; a missing knob keeps the old behaviour (0 = off, depth_change None = legacy random-z goals)
+    c["drift_px"] = _pick(rng, preset.get("drift_px", 0.0))
+    c["roll_deg"] = _pick(rng, preset.get("roll_deg", 0.0))
+    c["pan_events_per_min"] = _pick(rng, preset.get("pan_events_per_min", 0.0))
+    c["pan_px"] = _pick(rng, preset.get("pan_px", 0.0))
+    c["camera_move"] = _pick(rng, preset.get("camera_move", 60.0))
+    c["depth_change"] = _pick(rng, preset["depth_change"]) if "depth_change" in preset else None
+    cat = preset.get("photo_category")
+    c["photo_category"] = [cat] if isinstance(cat, str) else (list(cat) if cat else [])
     c["seconds"] = round(c["seconds"], 1)
-    if overrides:
-        c.update(overrides)
+    for k, v in (overrides or {}).items():
+        v = validate_override(k, v)
+        if k in RANGE_KNOBS - {"exit_seconds"} or k in CHOICE_KNOBS:
+            c[k] = _pick(rng, v, integer=k in INT_KNOBS, log=(k == "size_px"))
+            if k == "size_px" and isinstance(v, list):
+                c["size_px_range"] = list(v)
+        elif k == "exit_seconds":
+            lo, hi = (v, v) if _is_num(v) else v
+            c["exit_seconds_min"], c["exit_seconds_max"] = float(lo), float(hi)
+        else:
+            c[k] = v
+    c["seconds"] = round(float(c["seconds"]), 1)
     return c
 
 
@@ -96,8 +193,108 @@ class Assets:
             info["path"] = str(j.with_suffix(".mp4"))
             info["motion"] = [np.vstack([np.array(m), [0, 0, 1]]) for m in info["motion"]]
             self.videos.append(info)
-        self.stills = sorted(str(p) for p in (self.root / "bg_still").glob("*.jpg"))
         self._cache: dict[str, np.ndarray] = {}
+        self._fcache = self._load_filter_cache()
+        self.stills, self.n_stills_all = self._filter_stills()
+        self.photos_skipped: list[str] = []
+        self.photos = self._load_photos()
+
+    # -- background image filters (cached in <assets>/.bg_filter_cache.json)
+    def _load_filter_cache(self) -> dict:
+        try:
+            return json.load(open(self.root / ".bg_filter_cache.json"))
+        except Exception:
+            return {}
+
+    def _stats(self, path: Path) -> dict:
+        st = path.stat()
+        key = f"{path.parent.name}/{path.name}"
+        e = self._fcache.get(key)
+        if e and e.get("mtime") == st.st_mtime and e.get("size") == st.st_size:
+            return e
+        img = cv2.imread(str(path), cv2.IMREAD_REDUCED_COLOR_2)
+        if img is None:
+            return dict(sky=0.0, lap=0.0, thumb=[0] * 144, mtime=st.st_mtime, size=st.st_size, bad=True)
+        img = cv2.resize(img, (960, 540), interpolation=cv2.INTER_AREA)
+        m = sky_mask(img)
+        mf = cv2.resize(m, (960, 540)) < 0.5
+        g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+        lap = cv2.Laplacian(g, cv2.CV_32F)
+        lv = float(lap[mf].var()) if mf.sum() > 500 else 1e3   # no non-sky part: nothing to be smeared
+        th = cv2.resize(g, (16, 9), interpolation=cv2.INTER_AREA).astype(int).ravel().tolist()
+        e = dict(sky=float(m.mean()), lap=lv, thumb=th, mtime=st.st_mtime, size=st.st_size)
+        self._fcache[key] = e
+        try:
+            tmp = self.root / f".bg_filter_cache.{os.getpid()}.tmp"
+            json.dump(self._fcache, open(tmp, "w"))
+            os.replace(tmp, self.root / ".bg_filter_cache.json")
+        except OSError:
+            pass
+        return e
+
+    def _filter_stills(self, sky_lo=0.25, sky_hi=0.9, min_lap=8.0, dup_mad=6.0):
+        files = sorted((self.root / "bg_still").glob("*.jpg"))
+        cand = []
+        for f in files:
+            try:
+                e = self._stats(f)
+            except OSError:
+                continue
+            if e.get("bad") or not (sky_lo <= e["sky"] <= sky_hi) or e["lap"] < min_lap:
+                continue
+            cand.append((e["lap"], str(f), np.array(e["thumb"], np.float32)))
+        kept = []
+        for lap, f, th in sorted(cand, key=lambda t: -t[0]):      # sharpest of a near-duplicate cluster wins
+            if all(np.abs(th - k[2]).mean() >= dup_mad for k in kept):
+                kept.append((lap, f, th))
+        out = sorted(k[1] for k in kept)
+        if files and not out:
+            print("[warn] still filter rejected everything; using all stills", flush=True)
+            out = [str(f) for f in files]
+        return out, len(files)
+
+    def _load_photos(self) -> list[dict]:
+        d = self.root / "bg_photo"
+        if not d.is_dir():
+            return []
+        cats = {}
+        sj = d / "sources.json"
+        if sj.exists():
+            try:
+                cats = {m["file"]: m.get("category") for m in json.load(open(sj, encoding="utf-8"))}
+            except Exception:
+                print("[warn] bg_photo/sources.json unreadable; photos without category", flush=True)
+        out = []
+        hor = load_horizons()
+        self.photos_skipped = []
+        for f in sorted(d.glob("*.jpg")):
+            try:
+                e = self._stats(f)
+            except OSError:
+                continue
+            if e.get("bad"):
+                continue
+            hz = hor.get(f.stem)
+            if hz is not None and hz < MIN_HORIZON:
+                self.photos_skipped.append(f"{f.name} (horizon {hz:.2f})")
+                continue
+            if hz is None and e["sky"] < 0.25:
+                self.photos_skipped.append(f"{f.name} (sky_mask {e['sky']:.2f}, no horizon entry)")
+            out.append(dict(path=str(f), category=cats.get(f.name), sky=e["sky"] if hz is None else hz, horizon=hz))
+        return out
+
+    def photo_choices(self, categories) -> list[dict]:
+        """Photos matching the category filter (mountain == mountains) with some sky for the drones."""
+        def norm(x):
+            return str(x).lower().rstrip("s")
+        want = {norm(x) for x in categories or []}
+        ok = [m for m in self.photos if (not want or norm(m["category"]) in want)]
+        good = [m for m in ok if m["horizon"] is not None or 0.25 <= m["sky"] <= 0.97]
+        if not good and ok:      # only unlisted photos with little sky_mask sky: take the 3 skyiest and say so
+            ok = sorted(ok, key=lambda m: -m["sky"])[:3]
+            print(f"[warn] no photo with sky >= 0.25 for {sorted(want) or 'all'}; using {[Path(m['path']).name for m in ok]}", flush=True)
+            return ok
+        return good
 
     def crop(self, m: dict) -> np.ndarray:
         if m["file"] not in self._cache:
@@ -166,12 +363,150 @@ class StillBG:
         return f, T
 
 
-def shake_track(n: int, amp: float, rng: np.random.Generator) -> np.ndarray:
-    """Smoothed noise -> per-frame dx, dy (px), rotation (deg)."""
+def _smooth(x: np.ndarray, sigma: float) -> np.ndarray:
+    r = int(sigma * 3) + 1
+    k = np.exp(-0.5 * (np.arange(-r, r + 1) / sigma) ** 2)
+    k /= k.sum()
+    pad = np.pad(x, ((r, r),) + ((0, 0),) * (x.ndim - 1), mode="edge")
+    return np.stack([np.convolve(pad[:, i], k, "valid") for i in range(x.shape[1])], 1)
+
+
+def _smoothstep(x):
+    x = np.clip(x, 0, 1)
+    return x * x * (3 - 2 * x)
+
+
+def shake_track(n: int, amp: float, rng: np.random.Generator, fps: int = 30, drift_px: float = 0.0,
+                roll_deg: float = 0.0, pan_events_per_min: float = 0.0, pan_px: float = 0.0) -> np.ndarray:
+    """Handheld model -> per-frame dx, dy (px), roll (deg): fast jitter (amp) + slow drift (random walk, low-passed,
+    peak = drift_px) + slow roll (peak = roll_deg) + a few quick eased pans (bump of up to pan_px, then back)."""
     r = rng.normal(0, 1, (n + 10, 3))
     k = np.ones(5) / 5
     s = np.stack([np.convolve(r[:, i], k, "same") for i in range(3)], 1)[5:n + 5]
-    return s * [amp, amp, amp * 0.04]
+    out = s * [amp, amp, amp * 0.04]
+    if drift_px > 0:
+        d = _smooth(np.cumsum(rng.normal(0, 1, (n, 2)), 0), fps * 0.6)
+        d -= d[0]
+        out[:, :2] += d / max(np.abs(d).max(), 1e-6) * drift_px * rng.uniform(0.6, 1.0)
+    if roll_deg > 0:
+        d = _smooth(np.cumsum(rng.normal(0, 1, (n, 1)), 0), fps * 0.8)[:, 0]
+        d -= d[0]
+        out[:, 2] += d / max(np.abs(d).max(), 1e-6) * roll_deg * rng.uniform(0.6, 1.0)
+    if pan_events_per_min > 0 and pan_px > 0:
+        t = np.arange(n)
+        for _ in range(int(rng.poisson(pan_events_per_min * n / fps / 60.0))):
+            t0 = rng.uniform(0.05 * n, 0.9 * n)
+            up, hold, back = rng.uniform(0.25, 0.7) * fps, rng.uniform(0.3, 1.0) * fps, rng.uniform(1.0, 2.0) * fps
+            bump = _smoothstep((t - t0) / up) * (1 - _smoothstep((t - t0 - up - hold) / back))
+            dx = pan_px * rng.uniform(0.5, 1.0) * (1 if rng.random() < 0.5 else -1)
+            out[:, 0] += bump * dx
+            out[:, 1] += bump * dx * 0.2 * rng.normal()
+    return out
+
+
+def fit_shake(track: np.ndarray, max_zoom: float = 1.25, min_zoom: float = 1.03):
+    """-> (track', zoom): zoom-in just enough that roll + shift never expose the border; offsets are scaled
+    down proportionally when more than max_zoom would be needed."""
+    track = track.copy()
+    ar = max(W / H, H / W)
+    need_roll = ar * math.radians(float(np.abs(track[:, 2]).max()))
+    if need_roll > (max_zoom - 1) * 0.6:
+        track[:, 2] *= (max_zoom - 1) * 0.6 / need_roll
+        need_roll = (max_zoom - 1) * 0.6
+    need_off = max(2 * float(np.abs(track[:, 0]).max()) / W, 2 * float(np.abs(track[:, 1]).max()) / H)
+    avail = max_zoom - 1 - need_roll
+    if need_off > avail:
+        track[:, :2] *= avail / need_off
+        need_off = avail
+    return track, max(min_zoom, 1 + need_roll + need_off + 0.002)
+
+
+class PhotoBG:
+    """Photo as a cheap 2.5D scene: ONE smooth depth map (sky = infinitely far, ground by image row: higher = farther)
+    and ONE cv2.remap per frame from an oversized cover crop. The virtual camera pans/zooms a little and moves
+    sideways; pixel shift = pan + parallax * (1 / depth), so near ground moves more. A single warp cannot double
+    trunks, and the oversized crop leaves no black borders. T (for the drones) = the sky's motion (pan + zoom)."""
+    SKY_MIN = 0.25
+
+    def __init__(self, path: str, n: int, rng: np.random.Generator, camera_move: float = 60.0,
+                 horizon: float | None = None):
+        img = cv2.imread(path)
+        m = max(float(camera_move), 0.0)
+        t = np.linspace(0, 1, max(n, 2))[:n]
+        nu, ph = rng.uniform(0.4, 0.9), rng.uniform(0, 6.28)
+        f = np.sin(2 * math.pi * nu * t + ph) - math.sin(ph)
+        ang = rng.uniform(-0.25, 0.25) + (0 if rng.random() < 0.5 else math.pi)
+        vec = np.array([math.cos(ang), 0.3 * math.sin(ang)])
+        self.par = (m / 2) * f[:, None] * vec[None]               # near-ground parallax shift (px)
+        self.pan = 0.3 * self.par                                 # camera yaw: moves everything, sky included
+        zmax = min(0.03, 0.008 + 0.00008 * m)
+        z = 1 + zmax * (0.5 - 0.5 * np.cos(2 * math.pi * rng.uniform(0.3, 0.8) * t + rng.uniform(0, 1)))
+        self.zoom = 1 + (z - z[0])
+        tot = np.abs(self.pan) + np.abs(self.par)
+        Wb, Hb = int(max(W * 1.15, W + 2 * (tot[:, 0].max() + 6))), int(max(H * 1.15, H + 2 * (tot[:, 1].max() + 6)))
+        sc = max(Wb / img.shape[1], Hb / img.shape[0])
+        img = cv2.resize(img, (int(img.shape[1] * sc) + 1, int(img.shape[0] * sc) + 1),
+                         interpolation=cv2.INTER_AREA if sc < 1 else cv2.INTER_CUBIC)
+        y0, x0 = (img.shape[0] - Hb) // 2, (img.shape[1] - Wb) // 2
+        self.big = np.ascontiguousarray(img[y0:y0 + Hb, x0:x0 + Wb])
+        self.cb = np.array([Wb / 2, Hb / 2])
+        ml = sky_mask(self.big)
+        self.sky_frac = float(ml.mean())
+        rows = (np.arange(Hb, dtype=np.float32) / Hb)[:, None]
+        if horizon is not None:                                   # hand-curated horizon: rows above = sky
+            hor = float(horizon)
+            sky = cv2.GaussianBlur(np.repeat((rows < hor).astype(np.float32), Wb, 1), (0, 0), 4)
+        else:
+            sky = cv2.GaussianBlur(cv2.resize(ml, (Wb, Hb), interpolation=cv2.INTER_LINEAR), (0, 0), 4)
+            sky_rows = np.where(ml.mean(1) > 0.5)[0]              # horizon: last mostly-sky row
+            hor = float((sky_rows.max() + 1) / ml.shape[0]) if len(sky_rows) else 0.0
+        rr = np.clip((rows - hor) / max(1 - hor, 0.2), 0, 1)
+        invd = (1 - sky) * (0.2 + 0.8 * _smoothstep(rr))          # 0 = sky ... 1 = nearest ground
+        self.invd = cv2.GaussianBlur(invd.astype(np.float32), (0, 0), 6)
+        self.n = n
+        self.A0 = self._A(0)
+        # low-res (240x135) sky mask in output coordinates at frame 0: where drones may fly
+        if horizon is not None:      # drone band: rows above (horizon - 0.03) in output coordinates
+            yh = (self.A0[1, 1] * hor * Hb + self.A0[1, 2]) / H - 0.03
+            self.sky_out = np.repeat((np.arange(135)[:, None] / 135.0 < yh).astype(np.float32), 240, 1)
+        else:
+            sk = cv2.warpAffine(sky.astype(np.float32), self.A0, (W, H), flags=cv2.INTER_LINEAR,
+                                borderMode=cv2.BORDER_REPLICATE)
+            self.sky_out = cv2.resize(sk, (240, 135), interpolation=cv2.INTER_AREA)
+        nz = rng.normal(0, 1.6, (H + 64, W + 64, 3)).round().astype(np.int16)
+        self.npos, self.nneg = np.clip(nz, 0, 255).astype(np.uint8), np.clip(-nz, 0, 255).astype(np.uint8)
+        self.gx, self.gy = np.arange(W, dtype=np.float32), np.arange(H, dtype=np.float32)   # base grid (1-D, cached)
+        self.buf = np.empty((H, W), np.float32)
+        self.mx, self.my = np.empty((H, W), np.float32), np.empty((H, W), np.float32)
+        self.rng = rng
+        self.n = n
+        self.name = Path(path).stem
+
+    def _A(self, k: int) -> np.ndarray:
+        """Sky (far) transform: big-image coords -> output."""
+        k = min(k, self.n - 1)
+        z = float(self.zoom[k])
+        sx, sy = self.pan[k]
+        return np.array([[z, 0, W / 2 + sx - z * self.cb[0]], [0, z, H / 2 + sy - z * self.cb[1]]])
+
+    def get(self, k: int):
+        k = min(k, self.n - 1)
+        A = self._A(k)
+        z = float(self.zoom[k])
+        d = cv2.warpAffine(self.invd, A, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        px, py = self.par[k]
+        # map = base grid / z + const - displacement * depth   (float32, no per-pixel temporaries beyond 3 buffers)
+        rowx = ((self.gx - (W / 2 + self.pan[k][0])) / z + self.cb[0]).astype(np.float32)
+        rowy = ((self.gy - (H / 2 + self.pan[k][1])) / z + self.cb[1]).astype(np.float32)
+        np.multiply(d, np.float32(px / z), out=self.buf)
+        np.subtract(rowx[None, :], self.buf, out=self.mx)
+        np.multiply(d, np.float32(py / z), out=self.buf)
+        np.subtract(rowy[:, None], self.buf, out=self.my)
+        out = cv2.remap(self.big, self.mx, self.my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        ox, oy = self.rng.integers(0, 64, 2)
+        out = cv2.subtract(cv2.add(out, self.npos[oy:oy + H, ox:ox + W]), self.nneg[oy:oy + H, ox:ox + W])
+        T = np.vstack([A, [0, 0, 1]]) @ np.linalg.inv(np.vstack([self.A0, [0, 0, 1]]))
+        return out, T
 
 
 def sky_mask(frame: np.ndarray) -> np.ndarray:
@@ -196,11 +531,18 @@ def mask_roi(mlow: np.ndarray, x0: int, y0: int, pw: int, ph: int) -> np.ndarray
 
 # ---------------------------------------------------------------- drones
 class Drone:
-    def __init__(self, tid: int, c: dict, crop_meta: dict, rng: np.random.Generator, z_range):
+    def __init__(self, tid: int, c: dict, crop_meta: dict, rng: np.random.Generator, z_range, sky=None):
         self.id, self.rng, self.c = tid, rng, c
+        self.sky = sky                                # low-res sky mask: inside points stay in the open sky
+        if sky is not None:                           # per column: lowest row of the sky connected to the top
+            below = sky <= 0.6
+            first = np.where(below.any(0), below.argmax(0), sky.shape[0])
+            self.sky_lim = first / sky.shape[0] * H
         self.meta = crop_meta
         self.size_m = float(rng.uniform(0.28, 0.45))
         self.zmin, self.zmax = z_range
+        self.depth = c.get("depth_change")            # None = legacy: every goal at a random z in the full range
+        self.logz_c = float(rng.uniform(math.log(self.zmin), math.log(self.zmax)))
         self.vmax = c["speed_mps"] * float(rng.uniform(0.6, 1.0))
         self.amax = 4.0
         self.pos = self._inside_point()
@@ -215,10 +557,23 @@ class Drone:
         self.labelled = False
 
     def _inside_point(self, u=None, v=None):
+        if u is None and v is None and self.sky is not None:
+            u = self.rng.uniform(0.08 * W, 0.92 * W)
+            vlim = float(np.clip(self.sky_lim[min(int(u / W * 240), 239)], 0.12 * H, 0.70 * H))
+            v = self.rng.uniform(0.05 * H, vlim - 0.02 * H)
         u = self.rng.uniform(0.08 * W, 0.92 * W) if u is None else u
         v = self.rng.uniform(0.06 * H, 0.70 * H) if v is None else v
-        z = math.exp(self.rng.uniform(math.log(self.zmin), math.log(self.zmax)))
+        z = self._pick_z()
         return np.array([(u - CX) * z / F_PX, (v - CY) * z / F_PX, z])
+
+    def _pick_z(self) -> float:
+        """Goal distance. depth_change 0 = stay at the drone's own distance, 1 = anywhere in the clip's z range."""
+        lo, hi = math.log(self.zmin), math.log(self.zmax)
+        if self.depth is None:
+            return math.exp(self.rng.uniform(lo, hi))
+        span = float(np.clip(self.depth, 0, 1)) * (hi - lo)
+        a = float(np.clip(self.logz_c - span / 2, lo, hi - span))
+        return math.exp(a + span * float(self.rng.random()))
 
     def project(self):
         x, y, z = self.pos
@@ -262,7 +617,8 @@ class Drone:
         self.jit = 0.92 * self.jit + self.rng.normal(0, 0.08, 3)  # hover jitter (OU noise)
         self.vel = self.vel + acc * dt
         self.pos = self.pos + (self.vel + self.jit) * dt
-        self.pos[2] = float(np.clip(self.pos[2], self.zmin * 0.8, self.zmax * 1.2))
+        lim = (0.8, 1.2) if self.depth is None else (1.0, 1.0)
+        self.pos[2] = float(np.clip(self.pos[2], self.zmin * lim[0], self.zmax * lim[1]))
         self.roll = 0.85 * self.roll + 0.15 * float(np.clip(acc[0] / 9.81 * 57.3, -25, 25))  # bank tilt
 
 
@@ -425,7 +781,23 @@ def _make_clip(job: dict) -> dict:
     out = Path(job["out"]) / "clips" / name
     (out / "preview").mkdir(parents=True, exist_ok=True)
 
-    if c["background"] == "video" and assets.videos:
+    if c["background"] == "photo":
+        photos = assets.photo_choices(c["photo_category"])
+        if photos:
+            if "idx" in job:     # no repeats within a run: permute the pool with the run seed, index by clip number
+                perm = np.random.default_rng(job.get("run_seed", 0)).permutation(len(photos))
+                m = photos[int(perm[job["idx"] % len(photos)])]
+            else:
+                m = photos[int(rng.integers(len(photos)))]
+            bg = PhotoBG(m["path"], n, rng, c["camera_move"], m.get("horizon"))
+            c["photo_category_used"] = m["category"]
+        else:
+            print(f"[warn] {job['name']}: no photos in bg_photo (or none match {c['photo_category']}); "
+                  "using another background", flush=True)
+            c["background"] = "video" if assets.videos else "still"
+    if c["background"] == "photo":
+        pass
+    elif c["background"] == "video" and assets.videos:
         info = assets.videos[int(rng.integers(len(assets.videos)))]
         n = min(n, info["n_frames"])
         bg = VideoBG(info, n, rng)
@@ -450,14 +822,15 @@ def _make_clip(job: dict) -> dict:
         s_lo, s_hi = max(lo, c["size_px"] * 0.5), min(hi, c["size_px"] * 2.0)
         size_m = 0.36
         zr = (F_PX * size_m / s_hi, F_PX * size_m / max(s_lo, 1.0))
-        drones.append(Drone(i + 1, c, meta, rng, zr))
+        drones.append(Drone(i + 1, c, meta, rng, zr, getattr(bg, "sky_out", None)))
     # crossings: pairs swap places a few times per clip
     cross_frames = set()
     if c["crossing"] and len(drones) >= 2:
         cross_frames = {int(x) for x in rng.uniform(fps, max(n - 2 * fps, fps + 1), max(1, int(c["seconds"] // 5)))}
     exit_p = c["exit_rate_per_min"] / (60.0 * fps)
     birds = [Bird(rng) for _ in range(c["birds"])]
-    shake = shake_track(n, c["shake_px"], rng)
+    shake, zoom_s = fit_shake(shake_track(n, c["shake_px"], rng, fps, c["drift_px"], c["roll_deg"],
+                                          c["pan_events_per_min"], c["pan_px"]))
     wstate: dict = {}
 
     vw = VideoOut(out / "clip.mp4", fps, job.get("writer", "ffmpeg") == "ffmpeg")
@@ -471,7 +844,7 @@ def _make_clip(job: dict) -> dict:
     for k in range(n):
         frame, T = bg.get(k)
         dx, dy, da = shake[k]
-        S = cv2.getRotationMatrix2D((W / 2, H / 2), da, 1.03)
+        S = cv2.getRotationMatrix2D((W / 2, H / 2), da, zoom_s)
         S[:, 2] += (dx, dy)
         frame = cv2.warpAffine(frame, S, (W, H), borderMode=cv2.BORDER_REFLECT)
         frame = cv2.LUT(frame, lut)
@@ -626,16 +999,20 @@ def main() -> None:
                  "Build them once first: double-click START_SYNTH.bat and choose 4, "
                  "or run python -m synth.prepare_assets (see synth/README.md).")
     preset = load_preset(a.preset)
-    overrides = {}
-    for kv in a.set:
-        k, v = kv.split("=", 1)
-        overrides[k] = yaml.safe_load(v)
+    try:
+        overrides = parse_overrides(a.set)
+    except ValueError as e:
+        sys.exit(f"Bad --set value: {e}")
+    pre = Assets(a.assets)
+    if pre.photos_skipped:
+        print(f"photos skipped (too little sky): {', '.join(pre.photos_skipped)}", flush=True)
+    print(f"stills: kept {len(pre.stills)} of {pre.n_stills_all}; photos: {len(pre.photos)}", flush=True)
     out = Path(a.out)
     (out / "yolo" / "images").mkdir(parents=True, exist_ok=True)
     (out / "yolo" / "labels").mkdir(parents=True, exist_ok=True)
     pname = Path(a.preset).stem
     jobs = [dict(assets=a.assets, out=str(out), preset=preset, seed=a.seed * 100000 + i, name=f"{pname}_s{a.seed}_{i:04d}",
-                 overrides=overrides, yolo_every=a.yolo_every, yolo_class=a.yolo_class,
+                 overrides=overrides, idx=i, run_seed=a.seed, yolo_every=a.yolo_every, yolo_class=a.yolo_class,
                  preview_window=a.preview and i == 0) for i in range(a.clips)]
     t0 = time.time()
     res = []

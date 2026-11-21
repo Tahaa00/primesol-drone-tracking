@@ -1,0 +1,37 @@
+# Hand-curated horizon per photo in ASSETS/bg_photo: sky fraction of the 16:9 centre cover-crop height
+# (rows above it are sky; skyline objects may poke above). Photos below 0.15 are never used.
+city_02: 0.45
+city_04: 0.30
+city_05: 0.25
+city_07: 0.30
+city_08: 0.20
+city_09: 0.50
+forest_01: 0.35
+forest_02: 0.08
+forest_04: 0.30
+forest_07: 0.03
+forest_09: 0.25
+forest_10: 0.40
+mountains_01: 0.20
+mountains_02: 0.40
+mountains_03: 0.25
+mountains_06: 0.40
+mountains_07: 0.35
+mountains_09: 0.12
+overcast_02: 0.35
+overcast_04: 0.50
+overcast_05: 0.50
+overcast_06: 0.90
+overcast_07: 1.0
+overcast_08: 0.85
+snow_04: 0.45
+snow_05: 0.25
+snow_06: 0.17
+snow_07: 0.15
+snow_08: 0.35
+sunset_03: 0.25
+sunset_04: 0.65
+sunset_05: 0.50
+sunset_06: 0.40
+sunset_07: 0.45
+sunset_09: 0.50
