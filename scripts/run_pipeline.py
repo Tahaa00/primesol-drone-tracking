@@ -28,12 +28,14 @@ def color(identity):
     return tuple(int(v * 255) for v in colorsys.hsv_to_rgb(identity * .61803398875 % 1, .7, 1)[::-1])
 
 
-def overlay(frame, tracks, tracker, transform, camera_correction="on"):
-    """Draw observed boxes and a sky-coordinate mini-map; never invent boxes."""
-    image = frame.copy()
+def overlay(frame, tracks, tracker, transform, camera_correction="on", target_size=None):
+    """Render readable HUD at output size; keep all tracking geometry in source pixels."""
+    source_h, source_w = frame.shape[:2]
+    image = cv2.resize(frame, target_size, interpolation=cv2.INTER_AREA) if target_size and target_size != (source_w,source_h) else frame.copy()
     h, w = image.shape[:2]
+    pixel_scale = np.array([w/source_w,h/source_h,w/source_w,h/source_h])
     for track in tracks:
-        a, b, c, d = np.rint(track.xyxy).astype(int)
+        a, b, c, d = np.rint(track.xyxy * pixel_scale).astype(int)
         cv2.rectangle(image, (a, b), (c, d), color(track.track_id), 2)
         cv2.putText(image, f'ID {track.track_id}', (max(0, a), max(16, b-5)),
                     cv2.FONT_HERSHEY_SIMPLEX, .55, color(track.track_id), 2)
@@ -41,7 +43,7 @@ def overlay(frame, tracks, tracker, transform, camera_correction="on"):
     if rw < 80 or rh < 60:
         return image
     radar = np.full((rh, rw, 3), 24, np.uint8)
-    corners = np.array([[0, 0], [w, 0], [w, h], [0, h]]) @ transform[:, :2].T + transform[:, 2]
+    corners = np.array([[0, 0], [source_w, 0], [source_w, source_h], [0, source_h]]) @ transform[:, :2].T + transform[:, 2]
     states = [t for t in tracker.tracks if t.status in ('active', 'lost')]
     positions = np.array([t.x[:2] for t in states]).reshape(-1, 2)
     points = np.concatenate((corners, positions))
@@ -53,8 +55,8 @@ def overlay(frame, tracks, tracker, transform, camera_correction="on"):
     for track in states:
         point = tuple(project(track.x[:2]))
         cv2.circle(radar, point, 4, color(track.id), -1 if track.status == 'active' else 1)
-        cv2.putText(radar, str(track.id), (point[0]+5, point[1]), cv2.FONT_HERSHEY_SIMPLEX, .35, color(track.id), 1)
-    cv2.putText(radar, ('SKY' if camera_correction == 'on' else 'IMAGE') + ' RADAR | dots: seen / rings: lost', (5, 15), cv2.FONT_HERSHEY_SIMPLEX, .32, (230,230,230), 1)
+        cv2.putText(radar, str(track.id), (point[0]+5, point[1]), cv2.FONT_HERSHEY_SIMPLEX, .4, color(track.id), 1)
+    cv2.putText(radar, ('SKY' if camera_correction == 'on' else 'IMAGE') + ' RADAR | seen / predicted', (7, 21), cv2.FONT_HERSHEY_SIMPLEX, .42, (230,230,230), 1)
     # Rings are tracker predictions, never additional detections or output rows.
     image[h-rh:h, w-rw:w] = radar
     return image
@@ -187,9 +189,8 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
                 stages['write'] = (time.perf_counter() - stage_start) * 1000
                 if writer:
                     stage_start = time.perf_counter()
-                    annotated = overlay(image, tracks, tracker, transform, camera_correction)
-                    if (render_width,render_height) != (width,height):
-                        annotated = cv2.resize(annotated,(render_width,render_height),interpolation=cv2.INTER_AREA)
+                    annotated = overlay(image, tracks, tracker, transform, camera_correction,
+                                        target_size=(render_width,render_height))
                     writer.write(annotated)
                     stages['render'] = (time.perf_counter() - stage_start) * 1000
                 for key, value in stages.items():

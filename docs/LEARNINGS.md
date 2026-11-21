@@ -61,3 +61,5 @@ Dated one-liners. Append, never rewrite. Format: `- YYYY-MM-DD (who): lesson`
 - 2026-11-21 (Taha): Controlled 576×1024 medium runs give float ONNX IDF1 0.818478 versus 64-entry HEF 0.830409; the old 832 cache scored 0.961812 but differs geometry/NMS/cached transforms and has no checkpoint hash. Local best.pt matches Drive MD5 and all 127 shared ONNX parameter tensors exactly. Do not attribute the old-cache gap to quantization. Also, preparing N calibration images does not set DFC calibset_size: forward actual array length explicitly in ALLS.
 
 - 2026-11-21 (Taha): Real DFC 3.34 execution accepts explicit model_optimization_config(calibration, batch_size=1, calibset_size=500) and reports all 500 calibration entries; this validates the calibration-count flag fix independently of whether model accuracy improves.
+
+- 2026-11-21 (Taha): A fixed-pixel HUD drawn on1080p then resized to720p shrinks its legend and radar; resize only the rendering copy first, scale box projections, and build radar view corners from original dimensions. Actual150-frame Pi MOT stays byte-identical while the720p radar remains300×210px and readable.

@@ -1,3 +1,10 @@
+## 2026-11-21 15:42 · Readable radar at recording size · Taha (AI: Codex GPT-6)
+- **What:** Draw the HUD at encoded resolution while projecting original tracking coordinates into the rendering copy.
+- **Why it matters:** IDs and the radar legend stay readable in the720p presentation backup.
+- **Proof:** Actual Pi150-frame720p clip decoded fully; MOT bytes match the previous reference exactly;297 host tests passed.
+- **Slide idea:** Show the readable300×210px radar beside the source-coordinate tracking evidence.
+- **Honest limits:** Short visual validation; sustained figures remain the earlier measured runs.
+
 ## 2026-11-21 15:31 · Kept compiler fixes with the real-time pipeline · Taha (AI: Codex GPT-6)
 - **What:** Reconciled the latest calibration-count fix with the ordered Pi pipeline and preserved both result records.
 - **Why it matters:** New calibration experiments can use the validated pipeline without losing the deployed model baseline.

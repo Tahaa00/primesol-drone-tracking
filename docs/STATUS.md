@@ -57,3 +57,7 @@ Pi async follow-up scope also includes explicit camera mode and docs/CLOUD_EVALU
 Async/camera/recording follow-up ready for review on task/pi-pipeline-async, based on current main43568e7. Actual original64-calibration HEF default-off pooled IDF1 0.738428/MOTA0.753547/9switches;73.9–83.6FPS across all3full clips; hard720backup34.02FPS. Default-off recording sustained4991frames/126.409s=39.483FPS with soft-temperature-limit flag; correction-on headless sustained47.340FPS. Fullsuite295passed7skipped. Pi benchmark lock released to compiler worker; no shutdown, all other users preserved. Finished CNN and distinct500-calibration HEF remain separate future validations.
 
 Async follow-up integrated main5b23a4c (merged calibration-count fix), preserving compiler files and both appended evidence sets. Combined suite297passed7skipped. Actual additionalEASY/HARD plus pooled3 scoring complete; all benchmark slots released.
+
+Radar readability QA follow-up (Taha): scope scripts/run_pipeline.py overlay-only, existing pipeline regression, README/PRESENTATION_LOG/RESULTS/LEARNINGS/status. Render HUD at final video size while keeping source coordinate transforms, CNN input and MOT unchanged. Pi validation waits for compiler-worker clearance; no sustained reruns.
+
+HUD QA complete: original64HEF hard150frames,1280x720 output decoded fully; MOTbyte-identical pre-change reference prefix; frame80 visually verified readable300x210 radar.297hosttests passed7skipped. Sourceframe/CNN/tracker untouched; Pi benchmark lock released again.

@@ -211,8 +211,11 @@ identity assignments, so its throughput must not be promoted without its separat
 accuracy score. Short previews close their owned pipe before waiting for FFmpeg,
 avoiding a blocked decoder flush; malformed partial frames raise an error.
 
-Radar recording defaults to maximum720px height after all detection, CNN,
-stabilization, tracking and source-coordinate overlays. `--demo-height 0` keeps
+Radar recording defaults to maximum720px height. Detection, CNN, stabilization
+and tracking keep the original frame; only the rendering copy is resized before
+drawing the HUD. Track boxes are projected to the render size, while radar view
+corners retain the original source-coordinate transform. The radar stays roughly
+300×210px at720p with readable legend and IDs. `--demo-height 0` keeps
 full resolution. Changing recording dimensions never rescales MOT coordinates.
 A recorded backup needs no graphical desktop; this command does not open a window.
 
