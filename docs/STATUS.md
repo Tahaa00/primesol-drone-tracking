@@ -1,5 +1,7 @@
 # STATUS
 
+- Combo paired live Pi measurement — Taha: complete; six foreground flock-protected runs, 76 staged source/config/script hashes matched; Raspberry Pi5/Hailo8 COMBO vs BRIDGE pooled IDF1 .891092/.872192, MOTA .825313/.805285, switches3/5, returns6/11 each; FPS77.606/77.186. All six requested MOT byte comparisons pass; report .agent/report2.md, external pi_combo evidence. Pi on, no pipeline process, lock free. No Git metadata writes, commit, push or PR.
+
 - Combo merge/evaluation — Taha: complete, files ready for Claude to stage. Both features/docs retained; CLI/config/tests wired. Apple M3 Pro calibrated replay pooled IDF1 .872192→.891092, switches5→3, returns6/11; LOVO .880974;644 tests passed/7 skipped;28 parent byte checks. Scope source/CLI/config/tests, merged docs/records and .agent/report.md. No Git metadata writes, training, Pi, push or PR.
 
 - Easy calibrated-cache identity diagnosis — Tahaa00, `agent/p90-easy`: ready for review. Complete offline: scope tasks/p90-easy.md, plus docs/EASY_IDENTITY.md. Default-OFF active_velocity_evidence raises easy .890714→.933165, pooled .872192→.882213; switches5→3, returns6/11 unchanged. Medium/hard and4 extras byte-identical;625 passed/7 skipped. LOVO pooled unchanged; keep opt-in. No Pi/training/push/PR; original shared Git metadata blocks staging/pull; local commit preserved in isolated clone/bundle.

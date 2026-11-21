@@ -1,3 +1,10 @@
+## 2026-11-21 20:48 · Combo measured on the real Pi · Tahaa00 (AI: Codex GPT-6)
+- **What:** paired Pi runs of bridge-only vs combo (bridge + velocity evidence + 0.75 s output support).
+- **Why it matters:** the accuracy gain holds on the actual edge hardware at full speed.
+- **Proof:** Pi 5 + Hailo-8 pooled IDF1 0.872→0.891, MOTA 0.805→0.825, switches 5→3, 77.6 FPS; Pi MOTs byte-identical to Mac replay.
+- **Slide idea:** 0.810 → 0.872 → 0.891 staircase with FPS held at ~77.
+- **Honest limits:** reused practice clips; LOVO 0.881; one timing pair.
+
 ## 2026-11-21 20:38 · Combined identity improvements · Taha (AI: Codex GPT-6)
 - **What:** preserved both tracking options through the merge and exposed them in the pipeline with defaults off.
 - **Why it matters:** track and monitor fast drones with fewer identity changes and short false alarms.
