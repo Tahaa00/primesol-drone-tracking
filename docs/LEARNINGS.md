@@ -21,3 +21,4 @@ Dated one-liners. Append, never rewrite. Format: `- YYYY-MM-DD (who): lesson`
 - 2026-11-21: Opus did 80 % of main steps; only 2.4 delegations per 100 steps (Sonnet 1.36, Haiku 0.18); 9 of 97 subagents had no `model` and inherited Opus.
 - 2026-11-21: 19 tool calls were blocked for Bash commands over ~7,950 chars (13 inside subagents); put long briefs in a file.
 - 2026-11-21: demo_v6, demo_scene_v1 and fara_like cut drone crops from the HARD real test clip (practice:hard), so their hard-clip scores are invalid; use the hard-free asset folder synth_assets_foldB (1360 crops, no hard) and mark leaked cells with * in eval/train_value.
+- 2026-11-21 (Marc-Antoine): EEVEE can merge consecutive object IDs above 2048 before writing a 32-bit EXR. Split mask IDs across two half-float-safe color channels to preserve named occluders.

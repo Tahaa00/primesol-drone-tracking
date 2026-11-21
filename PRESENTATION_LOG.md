@@ -2,6 +2,11 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 19:45 · Learning noted: mask IDs above 2048 collide · Marc-Antoine (AI: Claude Sonnet 5.5)
+- **What:** small fixes (1 file): LEARNINGS line for the object-ID overflow fixed in 272cb48.
+- **Why it matters:** the next big scene does not lose drone labels silently (track and monitor).
+- **Proof:** not measured (docs only).
+- **Slide idea:** none.
 ## 2026-11-21 19:30 · 3D shots now test rain, fog, lens dirt and rolling shutter · Marc-Antoine (AI: Codex gpt-6.2-sol, Claude Sonnet 5.5 review)
 - **What:** shot fields env.rain/fog/wind/clouds now drive the shared weather backend, lens dirt and raindrops and rolling shutter are applied to the frames (boxes re-derived from the warped visible masks), and the object-ID mask no longer collides above 2048 occluders.
 - **Why it matters:** the tracker can be tested under weather and camera hazards with labels that stay correct (track and monitor in bad conditions).
