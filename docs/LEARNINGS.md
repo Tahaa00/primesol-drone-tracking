@@ -14,3 +14,4 @@ Dated one-liners. Append, never rewrite. Format: `- YYYY-MM-DD (who): lesson`
 - 2026-11-19 (Taha): Write docs/HANDOFF.md by midday Saturday so anyone can take over as lead.
 
 ## This hackathon
+- 2026-11-21 (Taha): Annotated reading list (what each paper does, how it helps us, checked vs exists-only, claims found wrong) is in docs/research/PAPERS.md.
