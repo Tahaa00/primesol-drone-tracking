@@ -286,3 +286,17 @@ Same script with `--noise-seed N`: each gt box is jittered (5 % of box size), mi
 - The Pi reached 82.9 °C during these runs and reported `throttled=0xe0008` (soft temperature limit active).
 
 - Calibration follow-up execution verified on the same dedicated Colab CPU: the SDK accepts explicit batch_size=1/calibset_size=500 and reports **Using dataset with 500 entries for calibration**. This confirms the flag-semantics fix, not completion or improved accuracy. New cal500 run remains in progress; the validated 64-entry artifact is retained. After rebasing the fix onto current main (including Pi pipeline and camera-correction work), the combined suite passes **289 tests, 6 skipped**.
+
+## Camera-mode parity on saved practice detections
+
+2026-11-21, Mac arm64 CPU, three existing 832px detection caches, 2,599 frames. The one-command pipeline in the Pi pipeline worktree and the ID evaluator wrote byte-identical MOT outputs on each clip with default correction off and explicit correction on. CNN and possibility cloud were off in every run. Pooled off/on IDF1 was 0.780364/0.720636, MOTA 0.772462/0.781085 and ID switches 7/4. These are cached replay results.
+
+## 2026-11-21 Kalman and assignment audit
+
+Hardware: AMD EPYC 9V74 80-Core Processor, Linux x86_64 CPU, Python 3.12.14; NumPy 2.5.5, SciPy 1.18.1. Synthetic, default-config tracker; no detector.
+64 new mathematical/assignment tests and 102 existing tracker/stabilizer tests passed; 100 exhaustive assignment comparisons matched.
+270 sequences / 31,230 frames: clean mean IDF1 0.991 (0 switches), noisy crossing 0.757 (16 switches across 30 runs), dense crossing 0.326 (612 across 30).
+Constant-velocity raw / predicted / filtered position RMSE: 4.158 / 7.190 / 3.703 px, with known associations.
+Full suite on main 5b23a4c plus audit: 353 passed, 3 failed (two absent-Ultralytics checks, one 4.050 ms CPU cloud timing against 2 ms), 3 skipped.
+End-to-end FPS and mAP@50: not measured. No real-video, Pi, or Hailo claim.
+Protocol, MOTA, all seeds and sensitivity: [audit](KALMAN_HUNGARIAN_AUDIT.md), [JSON](kalman_hungarian_results.json).

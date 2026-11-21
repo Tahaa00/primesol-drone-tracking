@@ -1,9 +1,29 @@
-## 2026-11-21 15:45 · Interim YOLO26n detector shared for the recovery work · Murk229 (AI: Claude Opus 5.5 + Claude Sonnet subagents)
+## 2026-11-21 15:48 · Interim YOLO26n detector shared for the recovery work · Murk229 (AI: Claude Opus 5.5 + Claude Sonnet subagents)
 - **What:** added a small fine-tuned drone detector (`weights/yolo26n_drone_b960.pt`, 5.5 MB) with a one-page setup guide, so the ID-recovery work can test with better boxes while the YOLOv8s fine-tune continues.
 - **Why it matters:** case 2 (drones leaving and re-entering) can now be tuned on real detector output, so we track and monitor with fewer lost IDs.
 - **Proof:** held-out hard clip: detector F1 0.810 (precision 0.947, 16 false alarms); with the team ID layer IDF1 0.603, MOTA 0.667, 6 ID switches; overall 3 clips IDF1 0.764. `run_pipeline.py` 11.0 fps end to end on a laptop RTX 3050 Ti. Tests: 280 passed, 13 failed (temp-dir permissions, a speed threshold and an Ultralytics API change on this PC; none touch the detector), 2 skipped.
 - **Slide idea:** "same tracker, better boxes": hard-clip IDF1 before vs after the detector swap.
 - **Honest limits:** easy/medium clips were partly in the training data; the hard clip still gets 3 IDs for 2 drones; not exported to Hailo yet; Ultralytics is AGPL-3.0.
+
+## 2026-11-21 15:46 · Cloud-off replay ignores stale map paths · Taha
+- **What:** The offline baseline skips probability maps whenever the cloud is disabled and reports that setting in its metadata.
+- **Why it matters:** A saved experiment command can run the baseline even after its map directory moves.
+- **Proof:** The CLI and direct replay produced identical files with a missing map directory. The combined Mac arm64 suite passed 366 tests.
+- **Slide idea:** Show the baseline run beside its recorded settings.
+
+## 2026-11-21 15:29 · Matched the tracker’s practice replay outputs · Taha (AI: Codex GPT-6)
+- **What:** The offline evaluation and demo commands keep the experimental cloud off by default.
+- **Why it matters:** The team can reproduce the IDs and boxes shown in a replay.
+- **Proof:** Both entry points produced identical tracking files across three practice clips in each camera mode on Mac arm64. The cloud-defaults branch passed 301 tests.
+- **Slide idea:** Show the same clip and its matching evaluation output side by side.
+- **Honest limits:** All six comparisons used cached detections.
+
+## 2026-11-21 15:28 · Kalman and matching stress tests · Almoez (AI: Codex GPT-6)
+- **What:** added independent filter/matching tests and reproducible synthetic tracking checks.
+- **Why it matters:** measures when we retain drone IDs and where close passes cause confusion.
+- **Proof:** Linux AMD EPYC CPU: 64 new tests passed; 100 exhaustive matching comparisons; 270 sequences, 31,230 frames.
+- **Slide idea:** show steady motion beside crowded crossings with IDF1 0.991 versus 0.326.
+- **Honest limits:** synthetic inputs only; full suite has 3 failures and 3 skips; no real-video or Pi accuracy claim.
 
 ## 2026-11-21 15:17 · Confirmed the SDK uses all requested calibration images · Taha (AI: Codex GPT-6)
 - **What:** validated the calibration-count fix on the real CPU compiler while preserving the deployed 64-entry model.
