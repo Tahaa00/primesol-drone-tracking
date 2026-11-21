@@ -63,3 +63,5 @@ Dated one-liners. Append, never rewrite. Format: `- YYYY-MM-DD (who): lesson`
 - 2026-11-21 (Taha): identical cached inputs and camera settings yielded identical pipeline and evaluator MOT files on all three clips. The offline cloud experiments historically replayed cached camera transforms even for their no-cloud control.
 
 - 2026-11-21 (Almoez): On Linux AMD EPYC CPU, Kalman posterior checks and 100 exhaustive assignment comparisons pass, while noisy synthetic crossings still swap identities; optimal matching cost is not physical-ID certainty. Exported boxes retain detector coordinates, so filtered-state RMSE improvements do not automatically improve MOT box overlap. See docs/KALMAN_HUNGARIAN_AUDIT.md.
+
+- 2026-11-21 (Taha): Correctly consuming all 500 train calibration entries changes the measured tradeoff: same fixed camera-OFF async pipeline gives pooled IDF1 0.800330 versus 64-entry 0.738428, but medium worsens and MOTA drops 0.753547→0.749374; retain both HEFs and report all three clips. Actual500 full-medium radar throughput is 39.84 FPS on existing HailoRT 4.23; no runtime upgrade or practice-tuned tracker change.

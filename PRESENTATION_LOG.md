@@ -1,3 +1,22 @@
+## 2026-11-21 15:51 · Clarified validation and timing boundaries · Taha (AI: Codex GPT-6)
+- **What:** stated exactly what the compiler timers include and identified the HUD validation as a 150-frame prefix check.
+- **Why it matters:** keeps the measured track and monitor evidence precise.
+- **Proof:** existing timed output-stage logs and byte-identical prefix evidence; source behavior unchanged; current host suite 360 passed, 6 skipped.
+- **Slide idea:** keep timing labels and validation scope next to the results.
+
+## 2026-11-21 15:50 · Reconciled model validation with current tracking records · Taha (AI: Codex GPT-6)
+- **What:** retained the paired calibration results alongside the latest tracking-default review records.
+- **Why it matters:** keeps the measured model tradeoff and current track and monitor pipeline review consistent.
+- **Proof:** merged current-main host suite: 360 passed, 6 skipped; all original device evidence retained.
+- **Slide idea:** show the two detector variants with their full paired practice scores.
+- **Honest limits:** async hardware timings refer to the frozen staged source documented in the handoff.
+
+## 2026-11-21 15:46 · Completed 500-image calibration and measured all three clips · Taha (AI: Codex GPT-6)
+- **What:** compiled the corrected 500-entry model, retained the original 64-entry model, and evaluated both on all three complete practice videos with identical pipeline controls.
+- **Why it matters:** gives track and monitor a measured hardware model choice with its tradeoffs visible.
+- **Proof:** Pi 5 + Hailo-8: 500/64 pooled IDF1 0.800330/0.738428, MOTA 0.749374/0.753547, nine switches each; new model 39.84 FPS including medium 720p radar encode. All 2,599 frames processed; host suite 353 passed, 6 skipped.
+- **Slide idea:** show all three paired identity scores and keep the medium-video/MOTA regression visible.
+- **Honest limits:** reused practice clips, CNN/cloud off, mAP unmeasured; 500 improves hard/pooled identity but is not uniformly better.
 ## 2026-11-21 15:46 · Cloud-off replay ignores stale map paths · Taha
 - **What:** The offline baseline skips probability maps whenever the cloud is disabled and reports that setting in its metadata.
 - **Why it matters:** A saved experiment command can run the baseline even after its map directory moves.
