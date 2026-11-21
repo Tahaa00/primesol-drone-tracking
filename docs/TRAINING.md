@@ -39,6 +39,7 @@ YOLO training is supervised: every image has drone boxes, or an empty label file
 
 - **Validation:** drone_v1 val (2,137 images, recording-disjoint from train).
 - **Not used for training:** the 3 practice videos (easy, medium, hard) with ground truth. They are our benchmark, so training on them would make our scores meaningless.
+- **Synthetic on or off:** `USE_SYNTH = False` in the settings cell trains on real images only (Fara's data plus the external sets) and saves to its own run folder (`..._nosynth`), so a run with and a run without synthetic images can be compared on the practice videos.
 - **No unlabelled data in this run.** Possible later: pseudo-labelling (run the trained model on new unlabelled Pixel footage, keep confident detections as labels, retrain). Only worth it if we record new footage; risk: drones the first model misses get learned as "no drone".
 
 ## What the notebook does after training
