@@ -108,3 +108,96 @@ def test_cloud_option_runs_without_changing_output_format(tmp_path):
 def test_cli_rejects_options_without_required_inputs():
     with pytest.raises(SystemExit):
         main(['--source','video.mp4','--out','tracks.txt','--cache','cache.npz','--max-frames','-1'])
+
+
+def test_hailo_inference_failure_preserves_output_and_removes_partial(tmp_path):
+    class Detector:
+        calls = 0
+        def detect(self, image, threshold):
+            self.calls += 1
+            if self.calls == 5:
+                raise RuntimeError('hardware inference failed')
+            return np.array([[40,40,55,55,.9,3.]])
+    output=tmp_path/'tracks.txt'
+    output.write_text('existing result\n')
+    with pytest.raises(RuntimeError,match='inference failed'):
+        run_pipeline(fixture_video(tmp_path),output,detector=Detector(),demo=tmp_path/'demo.mp4')
+    assert output.read_text()=='existing result\n'
+    assert not list(tmp_path.glob('*.partial*'))
+
+
+def test_hailo_detector_runs_through_stabilization_and_six_column_writer(tmp_path):
+    class Detector:
+        def detect(self,image,threshold):
+            return np.array([[40,40,55,55,.9,3.]])
+        def metadata(self):
+            return {'backend':'hailo','hef_classes':4}
+    output=tmp_path/'tracks.txt'
+    summary=run_pipeline(fixture_video(tmp_path),output,detector=Detector())
+    assert summary['device']=='hailo'
+    assert summary['detector']['hef_classes']==4
+    assert summary['rows']>0
+    assert all(len(row.split(','))==6 for row in output.read_text().splitlines())
+
+
+def test_early_decode_error_does_not_replace_previous_output(tmp_path,monkeypatch):
+    import run_pipeline as module
+    original=cv2.VideoCapture
+    class Truncated:
+        def __init__(self,path):
+            self.cap=original(path); self.reads=0
+        def isOpened(self): return self.cap.isOpened()
+        def get(self,key): return self.cap.get(key)
+        def read(self):
+            self.reads+=1
+            return (False,None) if self.reads>=5 else self.cap.read()
+        def release(self): self.cap.release()
+    class Model:
+        def predict(self,image,**kwargs): return [SimpleNamespace(boxes=None)]
+    source=fixture_video(tmp_path)
+    output=tmp_path/'tracks.txt'; output.write_text('existing result\n')
+    monkeypatch.setattr(module.cv2,'VideoCapture',Truncated)
+    with pytest.raises(ValueError,match='ended early'):
+        run_pipeline(source,output,model=Model())
+    assert output.read_text()=='existing result\n'
+
+
+def test_small_video_frame_count_hint_drift_is_tolerated(tmp_path,monkeypatch):
+    import run_pipeline as module
+    original=cv2.VideoCapture
+    class Approximate:
+        def __init__(self,path): self.cap=original(path)
+        def isOpened(self): return self.cap.isOpened()
+        def get(self,key): return 13 if key==cv2.CAP_PROP_FRAME_COUNT else self.cap.get(key)
+        def read(self): return self.cap.read()
+        def release(self): self.cap.release()
+    class Model:
+        def predict(self,image,**kwargs): return [SimpleNamespace(boxes=None)]
+    source=fixture_video(tmp_path)
+    monkeypatch.setattr(module.cv2,'VideoCapture',Approximate)
+    summary=run_pipeline(source,tmp_path/'tracks.txt',model=Model())
+    assert summary['frames']==12 and summary['source_frame_count_hint']==13
+
+
+def test_cli_hef_context_released_when_pipeline_fails(monkeypatch):
+    import run_pipeline as module
+    import primesol.hailo_detect as adapter
+    events=[]
+    class Detector:
+        def __init__(self,path,classes):
+            assert path=='example.hef' and classes==[2]
+        def __enter__(self): events.append('opened'); return self
+        def __exit__(self,*args): events.append('closed')
+    def failing(*args,**kwargs):
+        assert kwargs['detector'] is not None
+        raise RuntimeError('device failed')
+    monkeypatch.setattr(adapter,'HailoDetector',Detector)
+    monkeypatch.setattr(module,'run_pipeline',failing)
+    with pytest.raises(SystemExit):
+        main(['--source','video.mp4','--out','tracks.txt','--hef','example.hef','--hailo-class','2'])
+    assert events==['opened','closed']
+
+
+def test_cli_rejects_mixed_hef_and_cache():
+    with pytest.raises(SystemExit):
+        main(['--source','video.mp4','--out','tracks.txt','--hef','example.hef','--cache','cache.npz'])

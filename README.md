@@ -104,7 +104,7 @@ confidence remains the tracker's measurement score. No threshold is tuned on pra
 Cloud is experimental: `--cloud` enables the existing lost-ID adapter, whose current
 practice evaluation worsens IDF1. It is disabled by default. No detector/CNN model
 or drone count is assumed. This command currently uses Ultralytics inference;
-Pi Hailo inference is a separate integration.
+Pi Hailo inference is available through the optional `--hef` adapter below; hardware validation is reported separately.
 
 For an offline presentation backup, reuse the matching detection/camera-transform
 NPZ cache with its original video:
@@ -128,3 +128,50 @@ Tests: [test_pipeline.py](tests/test_pipeline.py). Scope and limits:
 [cloud.py](src/primesol/cloud.py), [cloud_term.py](src/primesol/cloud_term.py),
 [PD cache utility](scripts/cache_pd_maps.py), [cloud tests](tests/test_cloud.py),
 [adapter tests](tests/test_cloud_term.py).
+
+### Raspberry Pi Hailo detector
+
+The same command accepts a compiled detector HEF with `--hef`:
+
+```bash
+python scripts/run_pipeline.py --source "$VIDEO" --hef "$DRONE_HEF" --out runs/pi/tracks.txt --demo runs/pi/radar.mp4
+```
+
+`--weights`, `--hef` and `--cache` are mutually exclusive. Hailo mode imports the
+Pi's existing compatible `hailo_platform` only when requested; it does not need
+Torch or Ultralytics. No runtime is installed or upgraded by this command.
+HEF metadata sets image dimensions and class count; `--imgsz`/`--device` apply to
+YOLO mode. The HEF must have one RGB three-channel NHWC image input and one native
+`HAILO_NMS_BY_CLASS` output. Host input is uint8; NMS scores are float32. Image
+letterboxing uses 114 padding, RGB conversion and the actual rounded resize shape.
+Native normalized yxyx boxes are converted back to clipped source xyxy while
+retaining confidence and zero-based class index. SkyTracker consumes boxes and
+confidence; the sidecar records HEF dimensions, class count and selected classes.
+
+All HEF classes are eligible by default. To select a semantic class, use
+`--hailo-class INDEX` (repeatable, checked against the actual HEF); this controls
+class filtering, never a drone count. A drone-trained HEF is intended. A stock
+COCO HEF with every class enabled mixes object categories in the class-agnostic
+sky tracker and does not demonstrate drone accuracy. Native HEF NMS can already
+suppress scores below its compiled threshold; host filtering cannot recover them.
+
+The adapter uses synchronous HailoRT inference with finite 10-second stream
+timeouts. Throughput is reported for the complete decode/detection/stabilization/
+tracking/output loop, plus CNN/cloud/MP4 encoding when enabled; HEF configuration
+and model load are excluded. CNN/cloud stay disabled unless explicitly requested.
+Use the shared Pi benchmark lock and coordinate hardware access before measuring.
+A successful stock or cached replay result is not custom detector/CNN evidence.
+
+Substantial premature video EOF now raises before replacing a prior result when
+OpenCV supplies a positive frame-count hint. A tolerance of two frames or 1% of
+the expected run, whichever is larger, accommodates approximate headers; it is
+not proof against every truncated/variable-rate file. Cached replay still checks
+its exact frame count. Inference errors release Hailo handles and remove partial
+outputs.
+
+Implementation: [hailo_detect.py](src/primesol/hailo_detect.py).
+Tests: [test_hailo_detect.py](tests/test_hailo_detect.py) and
+[test_pipeline.py](tests/test_pipeline.py). Scope: [Pi pipeline task](tasks/pi-pipeline.md).
+The existing HailoRT Python library is MIT licensed; no GStreamer code is used.
+Checked sources: [HailoRT 4.23 API](https://github.com/hailo-ai/hailort/blob/v4.23.0/hailort/libhailort/bindings/python/platform/hailo_platform/pyhailort/pyhailort.py)
+and [license](https://github.com/hailo-ai/hailort/blob/v4.23.0/hailort/LICENSE).

@@ -15,7 +15,7 @@ Acceptance:
 - Verify cache output matches the existing tracker and score it with baseline_eval.py.
 - Never train locally, modify held-out data or hardcode the number of drones.
 
-Limits: Ultralytics inference backend; this command does not yet implement Hailo
-inference. Cached replay speed is not detector FPS. CNN remains opt-in until a
+Backends: Ultralytics inference and the optional Hailo adapter described in
+`tasks/pi-pipeline.md`. Cached replay speed is not detector FPS. CNN remains opt-in until a
 completed Colab export is evaluated. Experimental cloud currently worsens practice
 IDF1 and remains disabled by default. No existing tracker/stabilizer source changed.

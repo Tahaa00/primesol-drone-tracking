@@ -39,3 +39,7 @@ End-to-end pipeline (Taha, `task/end-to-end`): ready for lead review. Scope: new
 End-to-end validation: Darwin arm64 CPU, 241 passed / 2 skipped; all-three-video cached pooled IDF1 0.720636, MOTA 0.781085, 4 switches; full hard radar backup decoded 1,375 frames; actual YOLO 150-frame CPU inference smoke wrote 194 rows. CNN/cloud default off; Hailo backend pending.
 
 Cloud/pipeline branch reconciliation: retained both sets of documentation and newer aligned PD utility. Combined suite: 249 passed, 2 skipped on Darwin arm64 CPU. Cloud source/adapter and PD utility byte-identical to the cloud review branch.
+
+Pi pipeline adapter (Taha, `task/pi-pipeline`): hardware-validated synchronous baseline; optimization in progress. Scope: new src/primesol/hailo_detect.py, tests/test_hailo_detect.py; scripts/run_pipeline.py and tests/test_pipeline.py integration; tasks/pi-pipeline.md, README and required presentation/results/learnings records. Synchronous HailoRT adapter, dynamic HEF shape/classes, same SkyTracker six-column output. Hardware access waits for Pi compiler worker clearance.
+
+Pi adapter validation: actual custom HEF4.23-compatible, full medium713frames17.776FPS, IDF1 0.830409/MOTA0.903101/6switches; radar150frames12.150FPS. Full Mac suite266passed2skipped. New stage measurements identify decode+syncinference+stabilization costs; bounded async/decode overlap next. Scope includes tasks/end-to-end.md backend-limit update.
