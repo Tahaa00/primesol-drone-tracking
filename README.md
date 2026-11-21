@@ -7,7 +7,7 @@ Deployment target: static ONNX (opset 11, height 576 × width 1024) → Hailo-8 
 Compile ONNX with the Hailo Dataflow Compiler on x86 Linux (Colab); compilation runs there, not on the Pi or Mac.
 Tracking: BoT-SORT/ByteTrack → re-ID gallery for re-entry → MOT eval. The current Python demo uses Ultralytics weights; Hailo runtime integration and device FPS are not measured yet.
 
-Fara output defaults to `frame,id,left,top,width,height` (six columns); organisers confirmed only these first six columns are read. Use `--cols 7` to append confidence (two decimals), or `--cols 9` to append literal `1,1,1` matching `gt.txt`. Output uses 1-based frames and two decimal places for boxes. Boxes are clipped to each frame; empty boxes are omitted. Track count is unrestricted.
+Fara output is exactly `frame,id,left,top,width,height` (six columns, nothing else: no confidence, no extra fields, no option to add them); organisers confirmed only these six are read. Output uses 1-based frames and two decimal places for boxes. Boxes are clipped to each frame; empty boxes are omitted. Track count is unrestricted.
 
 Export: `python scripts/export.py --weights weights/best.pt --imgsz 576,1024`.
 Tests: `python -m pytest -q tests` (install pytest separately).

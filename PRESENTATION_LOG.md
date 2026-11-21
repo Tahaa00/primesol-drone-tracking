@@ -3,9 +3,9 @@
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
 ## 2026-11-21 10:45 · MOT output trimmed to the 6 columns organisers read · Taha (AI: Claude Opus 5.5 review, Codex gpt-6.1-sol)
-- **What:** tracker output now defaults to `frame,id,left,top,width,height` (6 columns), as the organisers confirmed only these are read; `--cols 7` (adds confidence) and `--cols 9` (gt.txt style `1,1,1`) stay optional.
-- **Why it matters:** our submission file matches exactly what the scorer reads, and our own evaluator now scores 6- or 7-column predictions against Fara's 9-column gt (motmetrics' loader silently dropped every row of a 6-column file before).
-- **Proof:** `python -m pytest -q tests`: 40 passed (Mac arm64, Python 3.13). Eval self-check, identical boxes, 6/7/9-column predictions vs 9-column gt for 1, 3 and 7 drones: IDF1 1.000, MOTA 1.000, 0 ID switches. Format check, not a pipeline metric.
+- **What:** tracker output is exactly `frame,id,left,top,width,height` (6 columns), as the organisers confirmed only these are read. No confidence, no extra fields, no option to add them.
+- **Why it matters:** our submission file matches exactly what the scorer reads, and our own evaluator now scores 6-column predictions against Fara's 9-column gt (motmetrics' loader silently dropped every row of a 6-column file before).
+- **Proof:** `python -m pytest -q tests`: 24 passed (Mac arm64, Python 3.13). Eval self-check, identical boxes, 6-column predictions vs 9-column gt for 1, 3 and 7 drones: IDF1 1.000, MOTA 1.000, 0 ID switches. Format check, not a pipeline metric.
 - **Slide idea:** none (format fix); fold into the "output matches Fara's scorer" line.
 - **Honest limits:** no real tracking metrics yet; Hailo on-device FPS still not measured.
 ## 2026-11-21 10:24 · MOT output matches Fara format; detector options documented for Hailo-8 · Taha (AI: Claude Opus 5.5 review, Codex gpt-6.1-sol)
