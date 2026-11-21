@@ -1,9 +1,70 @@
+## 2026-11-21 19:26 · Measured run-1 detector on hardware · Tahaa00 (AI: Codex GPT-6)
+- **What:** compared run-1 with cal500 on the Pi using frozen deployed tracking defaults and exact detection replay.
+- **Why it matters:** track and monitor needs reliable observations; cal500 remains the stronger demonstrated detector.
+- **Proof:** Raspberry Pi 5 + Hailo-8/4.23: run1 IDF1 .407619,0/11 returns versus cal500 .800330,4/11; Darwin arm64 CPU562 tests passed,7 skipped.
+- **Slide idea:** show the paired practice score rows and the eleven failed-return causes in docs/RESULTS.md.
+- **Honest limits:** practice clips were tuned on; scores are not blind; hard timing includes a thermal soft limit; mAP not measured.
+
 ## 2026-11-21 18:35 · Prepared run1 hardware benchmark · Tahaa00 (AI: Codex GPT-6)
 - **What:** prepared a CPU Colab compiler notebook and scored Waleed's saved BoT-SORT outputs.
 - **Why it matters:** track and monitor needs stable returning IDs as well as good boxes.
 - **Proof:** Darwin arm64 CPU: 0/11 returns, pooled IDF1 .509437, MOTA .806954; 487 tests passed, 7 skipped; notebooks/compile_hailo_334_run1.ipynb.
 - **Slide idea:** show saved BoT-SORT return counts beside the planned Pi hardware check.
 - **Honest limits:** reused practice clips are not blind; new HEF/Pi speed and accuracy not measured.
+## 2026-11-21 18:50 · Built the side-by-side demo view · Taha (AI: Antigravity Gemini 4)
+- **What:** offline split-screen render of plain YOLO + BoT-SORT vs our ID-recovery pipeline on the same cached detections, with on-screen re-entry/veto reasons and a sky radar where lost drones keep a fading predicted dot and uncertainty circle.
+- **Why it matters:** judges see ID stability and the reason behind each re-entry decision instead of a number on a slide.
+- **Proof:** Apple M3 Pro CPU, cal500 cache: hard clip baseline IDF1 .485 / 12 ID switches / 39 IDs vs ours .761 / 5 / 5; pooled .482 vs .800; our replay byte-identical to run_pipeline --cache; render 1375 frames in 14 s; 499 tests passed, 7 skipped.
+- **Slide idea:** play 10 s of the hard clip split-screen and pause on a re-entry banner.
+- **Honest limits:** reused practice clips, not blind; offline render, not live on the Pi; mp4v encoding (no ffmpeg on this Mac).
+
+## 2026-11-21 18:50 · Edge-aware returns validated on the real Pi: same results, same speed · Almoez (AI: Claude Opus 5.5)
+- **What:** ran the full pipeline with the new edge-aware tracker on the Raspberry Pi 5 + Hailo-8: three headless repeats per practice clip plus the 720p radar recording.
+- **Why it matters:** the live demo now keeps 7 of 11 returning drones on their old ID (was 4), while we track and monitor at unchanged speed.
+- **Proof:** Pi 5 + Hailo-8: IDF1 0.817932, MOTA 0.750209, 6 switches (was 0.800330 / 0.749374 / 9); same-ID returns 7/11; 83.17 / 82.50 / 74.15 FPS headless, 36.44 FPS recording; all runs byte-identical to each other and to the Mac replay.
+- **Slide idea:** before/after table, "returning drone keeps its ID: 4/11 → 7/11", with the radar clip.
+- **Honest limits:** 11 real returns only; the remaining 4 failures are detector misses; the Pi peaked at 78.5 °C.
+
+## 2026-11-21 18:35 · Returning drones keep their ID more often: the tracker remembers the exit edge · Almoez (AI: Claude Opus 5.5)
+- **What:** the tracker remembers which image edge a drone left by; a drone coming back through that edge is preferred for the old ID, and boxes cut by that edge get a wider size check.
+- **Why it matters:** keeping the same ID after a drone leaves and re-enters is Fara's main ask; we track and monitor each drone as one identity.
+- **Proof:** exact Pi cal500 detections replayed on Mac arm64: same-ID returns 4/11 → 7/11, IDF1 0.800330 → 0.817932, switches 9 → 6, IDs unchanged (12); simulations (perfect + 8 noisy seeds) 48/99 → 59/99 same-ID, switches 123 → 111; leave-one-video-out never worse; tracker 0.143 ms/frame. Tests 484 passed (5 fail only without Ultralytics/torch).
+- **Slide idea:** "left right, came back right": the hard-video return that now keeps ID 1 instead of picking a ghost ID.
+- **Honest limits:** the 4 remaining failed returns are detector misses (drone not detected before leaving or when coming back); only 11 real returns; Pi pipeline validation in the next entry.
+## 2026-11-21 18:26 · Combined tracker controls tested · Taha (AI: Codex gpt-6.1-sol)
+- **What:** combined three optional identity controls and preserved deployed defaults.
+- **Why it matters:** oracle gains alone do not justify changing how we track and monitor real detections.
+- **Proof:** Apple M3 Pro CPU, reused practice data, not blind: 545 tests passed, 7 skipped; 36 OFF MOTs match original bytes; combined cal500 IDF1 .699318 vs .800330 OFF.
+- **Slide idea:** show perfect-box gains beside real-detector and held-out regressions, with all controls kept OFF.
+- **Honest limits:** reused correlated clips, unverified extra-cache checkpoint, no Pi or end-to-end throughput measurement.
+
+## 2026-11-21 18:18 · Optional birth guard scored · Taha (AI: Codex gpt-6.1-sol)
+- **What:** Added an opt-in movement guard for new IDs and retroactive reuse of lost IDs during short appearances.
+- **Why it matters:** Shows when extra same-ID returns help us track and monitor, and when identity continuity gets worse.
+- **Proof:** Apple M3 Pro CPU, reused practice data, not blind: cal500 IDF1 0.800330→0.598214, returns 4/11→6/11; 509 tests passed, 7 skipped; .agent/summary.md.
+- **Slide idea:** Show the improved oracle return beside the real-detector regression and the KEEP OFF verdict.
+- **Honest limits:** Hovering new drones wait for movement; two held-out folds regress; 1341 still fails the unchanged size gate.
+
+## 2026-11-21 18:14 · Tested optional return size gate · Taha (AI: Codex gpt-6.1-sol)
+- **What:** added an optional capped size gate for returning tracks, preserving deployed defaults.
+- **Why it matters:** measured whether wider return gates help track and monitor stable identities without changing deployment.
+- **Proof:** Apple M3 Pro CPU, reused practice data, not blind: 506 tests passed, seven skipped; 36 OFF MOT files match original bytes; docs/RESULTS.md.
+- **Slide idea:** show unchanged cal500 results beside the L0 regression and keep-OFF verdict.
+- **Honest limits:** wider gates alone do not repair competing identity history or clipped-box costs; no Pi or blind validation.
+
+## 2026-11-21 18:14 · Continuity tested, default preserved · PrimeSol (AI: Codex gpt-6.1-sol)
+- **What:** added one opt-in continuity flag and scored three settings on reused practice data, not blind.
+- **Why it matters:** track and monitor with stable IDs; keep the measured deployed choice when oracle gains do not transfer.
+- **Proof:** Apple M3 Pro CPU: 513 tests passed; 36 OFF outputs byte-identical; cal500 IDF1 0.800330 OFF vs 0.656391 reference ON.
+- **Slide idea:** show perfect-box gains beside real-cache and held-out regressions.
+- **Honest limits:** reused practice data, not blind; no Pi or end-to-end timing; feature stays OFF.
+
+## 2026-11-21 18:00 · Measured the perfect-box tracking ceiling · Tahaa00 (AI: Codex gpt-6.1-sol)
+- **What:** compared deployed detections with perfect and degraded GT-box detectors without changing tracking behavior.
+- **Why it matters:** separates detection gaps from identity-layer limits when we track and monitor returning drones.
+- **Proof:** Apple M3 Pro CPU, reused practice data, not blind: L0 IDF1 .867744, 6/11 returns; 493 tests passed, seven skipped; docs/ORACLE_TEST.md.
+- **Slide idea:** show the detector-quality ladder and persistent size-gate/short-appearance failures.
+- **Honest limits:** synthetic errors on reused practice data, not blind; no end-to-end throughput or mAP measured.
 
 ## 2026-11-21 17:33 · Tested targeted return recovery · Taha (AI: Codex GPT-6)
 - **What:** tested three optional recovery rules and smaller appearance crops on cached detections.
