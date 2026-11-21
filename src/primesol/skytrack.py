@@ -41,6 +41,10 @@ class TrackerConfig:
     initial_velocity_boxes_s: float = 8.0
     process_noise_boxes_s: float = 24.0
     blind_noise_multiplier: float = 4.0
+    # Opt-in continuity: bounded widening per missed frame; stale active reuse.
+    continuity: str = "off"
+    continuity_reuse_frames: int = 2
+    continuity_gate_growth: float = 0.5
     match_gate: float = 3.5
     size_ratio_gate: float = 3.0
     match_size_weight: float = 0.6
@@ -76,6 +80,14 @@ class TrackerConfig:
         return bool(self.appearance_weight or self.appearance_tiebreak is not None)
 
     def __post_init__(self):
+        if self.continuity not in {"off", "on"}:
+            raise ValueError("continuity must be off or on")
+        if (not isinstance(self.continuity_reuse_frames, int)
+                or isinstance(self.continuity_reuse_frames, bool)
+                or self.continuity_reuse_frames < 0
+                or not np.isfinite(self.continuity_gate_growth)
+                or self.continuity_gate_growth < 0):
+            raise ValueError("Invalid continuity reuse frames or gate growth")
         if not 0 <= self.lo <= self.hi <= 1 or not self.lo <= self.birth <= 1:
             raise ValueError("Require 0 <= lo <= hi <= 1 and lo <= birth <= 1")
         if (not np.isfinite(self.low_revive_score) or
@@ -346,7 +358,19 @@ class SkyTracker:
         distance = np.sqrt(np.sum(delta**2 / (variances[:, None, :] + noise[None, :, None]), axis=2))
         ratio = np.abs(np.log(sizes[indices][None, :, :] / np.array([t.size for t in tracks])[:, None, :]))
         costs = distance + self.cfg.match_size_weight * ratio.sum(axis=2)
-        valid = (distance <= self.cfg.match_gate) & (ratio.max(axis=2) <= np.log(self.cfg.size_ratio_gate))
+        gates = self.cfg.match_gate
+        if self.cfg.continuity == "on":
+            missed = np.array([max(0, round(self.frame - t.last_seen * self.fps) - 1)
+                               if t.status == "active" else 0 for t in tracks])
+            gates = self.cfg.match_gate * (1 + np.minimum(1., self.cfg.continuity_gate_growth * missed))
+            gates = gates[:, None]
+        valid = (distance <= gates) & (ratio.max(axis=2) <= np.log(self.cfg.size_ratio_gate))
+        if self.cfg.continuity == "on":
+            # Reuse the gated matrix: no extra pairwise pass or assignment.
+            protected = np.any(valid & np.array([t.status == "active" and m > 0
+                                                for t, m in zip(tracks, missed)])[:, None], axis=0)
+            tentative = np.array([t.status == "tentative" for t in tracks])
+            valid &= ~(tentative[:, None] & protected[None, :])
         motion_penalty = np.zeros(len(tracks))
         if self.cfg.match_motion_weight:
             # Use history only when measurements compete. A unique, gated match
@@ -364,6 +388,8 @@ class SkyTracker:
         augmented = np.full((len(tracks), len(indices) + len(tracks)), np.inf)
         augmented[:, :len(indices)] = np.where(valid, costs, np.inf)
         penalty = self.cfg.match_gate + 2 * self.cfg.match_size_weight * np.log(self.cfg.size_ratio_gate) + 1
+        if self.cfg.continuity == "on":
+            penalty = float(gates.max()) + 2 * self.cfg.match_size_weight * np.log(self.cfg.size_ratio_gate) + 1
         augmented[np.arange(len(tracks)), len(indices) + np.arange(len(tracks))] = penalty + motion_penalty
         rows, cols = linear_sum_assignment(augmented)
         pairs = [(int(r), int(c)) for r, c in zip(rows, cols) if c < len(indices)]
@@ -484,7 +510,9 @@ class SkyTracker:
     def _confirm(self, candidates, ctx, allow_birth=True):
         if not candidates:
             return
-        lost = [t for t in self.tracks if t.status == "lost"]
+        lost = [t for t in self.tracks if t.status == "lost" or (
+            self.cfg.continuity == "on" and t.status == "active"
+            and round(ctx.frame - t.last_seen * self.fps) - 1 > self.cfg.continuity_reuse_frames)]
         cfg = self.cfg
         excess = max(0, self.ids_created - self.max_simultaneous - cfg.cardinality_slack)
         birth_cost = cfg.birth_cost + cfg.cardinality_penalty * excess

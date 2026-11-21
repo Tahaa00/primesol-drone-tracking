@@ -1,6 +1,7 @@
 # STATUS
 
 - Size-gate fix — Taha, `task/fix-sizegate`: complete, keep OFF; scope tasks/fix-sizegate.md. Apple M3 Pro CPU: 506 passed, seven skipped; all 36 OFF MOTs byte-identical. Three growing variants leave cal500 unchanged and regress L0/hard LOVO. Full evidence .agent/out/report.md; concise handoff .agent/summary.md. Offline only; no commit.
+- Continuity fix — task/fix-continuity: complete, uncommitted, KEEP OFF; 513 tests passed / seven skipped; all 36 OFF outputs byte-identical, all ON variants lose cal500, LOVO medium/hard regress; scope src/primesol/skytrack.py, tests/test_continuity.py, scripts/eval_continuity.py, tasks/fix-continuity.md, README.md, required STATUS/RESULTS/LEARNINGS/PRESENTATION_LOG records, .agent/summary.md and .agent/out evidence. Offline, foreground only; no commit.
 
 - Oracle detector ceiling — Tahaa00, `task/oracle-detector-test`: analysis complete; baseline reproduced, 27 study rows, 493 tests passed/seven skipped; no src/default changes. Scope: scripts/oracle_detections.py, scripts/eval_oracle.py, tests/test_oracle_detections.py, docs/ORACLE_TEST.md, tasks/oracle-detector-test.md, .agent/codex-report.md, README.md and required STATUS/RESULTS/LEARNINGS/PRESENTATION_LOG records. External caches, predictions and full report under oracle output directory. Baseline gate passed; full report complete; git pull, staging and commit blocked by shared metadata sandbox; no push/merge.
 
