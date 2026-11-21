@@ -1,3 +1,10 @@
+## 2026-11-21 15:13 · Integrated the camera-correction benchmark · Taha (AI: Codex GPT-6)
+- **What:** Added the evaluator comparison to the shared Pi and pipeline results.
+- **Why it matters:** The team can reproduce the ground-truth-box comparison and identify which runs used camera correction.
+- **Proof:** All 293 combined tests passed on Mac with FFmpeg 7.1.
+- **Slide idea:** Compare evaluator results with camera correction on and off.
+- **Honest limits:** FFmpeg 9.0 rejected the Pi benchmark decoder’s legacy -vsync option in four tests.
+
 ## 2026-11-21 15:10 · Camera correction switched off by default after Pi A/B tests · Almoez (AI: Claude Opus 5.5)
 - **What:** the ID-layer evaluator and Pi benchmark now track without camera correction unless `--camera-correction on`; tested first on perfect boxes and on simulated imperfect detections.
 - **Why it matters:** steadier drone IDs while we track and monitor, about 9 ms per frame saved on the Pi, and the same result on every machine.
@@ -11,6 +18,82 @@
 - **Proof:** Pi 5 CPU: CameraMotion 8.0–9.2 ms/frame, tracker 0.70–0.91 ms; pooled IDF1 0.872 (correction off) vs 0.768 (on), medium 0.999 vs 0.725 (docs/RESULTS.md). Tests: 180 passed, 2 failed only because Ultralytics was not installed (Mac arm64, Python 3.12).
 - **Slide idea:** "IDF1 with perfect detections: camera correction on vs off" beside "ms per frame on the Pi".
 - **Honest limits:** perfect boxes only, not real detections; no end-to-end FPS with the Hailo; the Pi hit its soft temperature limit (77.9 °C) during the runs.
+
+## 2026-11-21 15:11 · Combined the Pi benchmark and pipeline results · Taha (AI: Codex GPT-6)
+- **What:** Reconciled the compiler and tracking pipeline records.
+- **Why it matters:** The presentation can show how throughput changes when the complete tracker runs.
+- **Proof:** The combined Mac test suite passed 288 tests and skipped four.
+- **Slide idea:** Show the detector benchmark beside the full tracking measurement.
+
+## 2026-11-21 15:20 · Hailo detector reaches the complete tracking pipeline · Taha (AI: Codex GPT-6)
+- **What:** Added an optional compiled Hailo detector to the existing video, stabilization, identity and radar command.
+- **Why it matters:** Measures the complete custom detector path rather than borrowing an accelerator-only benchmark.
+- **Proof:** Pi 5 + Hailo-8, full medium 713 frames: 17.776 FPS, IDF1 0.830409, MOTA 0.903101, 6 switches; Mac suite 266 passed, 2 skipped.
+- **Slide idea:** Show the real custom-HEF radar recording and separate throughput from identity accuracy.
+- **Honest limits:** Synchronous path is below 30 FPS; CNN/cloud off; async/decode optimization remains next.
+
+## 2026-11-21 14:25 · Reconciled cloud and pipeline review branches · Taha (AI: Codex GPT-6)
+- **What:** Kept the measured cloud tools alongside the one-command pipeline and retained their aligned PD cache validation.
+- **Why it matters:** Both review branches can land without dropping evaluation evidence or the baseline demo path.
+- **Proof:** Darwin arm64 CPU: combined suite 249 passed, 2 skipped; cloud source/adapter/PD utility exactly match the reviewed cloud branch.
+- **Slide idea:** Show the default no-cloud command and measured cloud comparison side by side.
+- **Honest limits:** Cloud remains experimental and disabled by default.
+
+## 2026-11-21 14:23 · One-command tracking and radar backup · Taha (AI: Codex GPT-6)
+- **What:** Added a video-to-six-column tracking command with optional CNN/cloud and a recorded radar view.
+- **Why it matters:** Reproduce stable-ID tracking and keep an offline presentation backup ready.
+- **Proof:** Darwin arm64 CPU: 241 tests passed; cached practice IDF1 0.721, MOTA 0.781, 4 switches; full hard backup decoded 1,375 frames.
+- **Slide idea:** Show the drone ID box beside the sky radar, then the same six-column evidence file.
+- **Honest limits:** CNN/cloud are opt-in; cached replay is not detector FPS; Hailo backend is not integrated here.
+
+## 2026-11-21 14:30 · Verified cloud against merged CNN code · Taha (AI: Codex GPT-6)
+- **What:** preserved the merged CNN work and independently repeated the cloud comparison.
+- **Why it matters:** keeps the stronger tracker as the demo choice while making experiments reproducible.
+- **Proof:** cached practice replay reproduces IDF1 0.720636 / 0.633149 / 0.633149 for A/B/C; baseline_eval.py independently scores A; merged suite: 243 passed, 2 skipped.
+- **Slide idea:** show baseline radar backup with the measured cloud limitation.
+- **Honest limits:** no completed Colab CNN checkpoint or custom Pi HEF is available.
+
+## 2026-11-21 14:06 · Measured cloud recovery before trusting it · Taha (AI: Codex gpt-6)
+- **What:** compared cloud-assisted identity recovery against the same tracker without cloud and made an offline radar-overlay demo.
+- **Why it matters:** measured evidence prevents false confidence when we track and monitor returning drones.
+- **Proof:** Darwin arm64 CPU: pooled IDF1 0.721 without cloud versus 0.633 with cloud; 4 versus 10 identity switches; 202 tests passed; docs/RESULTS.md and .agent/cloud_results.md.
+- **Slide idea:** show the hard-video radar overlay beside the honest ablation and a correct return rejected by the cloud.
+- **Honest limits:** cloud currently worsens recovery; only three practice videos, no live or Pi speed measurement, and identity probabilities are not calibrated.
+
+## 2026-11-21 15:02 · Reconciled deployment status with measured device results · Taha (AI: Codex GPT-6)
+- **What:** updated the earlier pending-status notes to the completed custom HEF benchmark and retained artifact-specific compatibility limits.
+- **Why it matters:** keeps the team's deployment handoff consistent with the measured track and monitor demo.
+- **Proof:** Mac arm64 host suite: 203 passed, 6 skipped; Pi deployment evidence is recorded in docs/RESULTS.md.
+- **Slide idea:** use the completed custom detector deployment status beside its measured throughput.
+- **Honest limits:** compatibility is verified for this artifact; quantized accuracy and full pipeline validation remain separate.
+
+## 2026-11-21 15:00 · Ran our custom drone detector on the Pi · Taha (AI: Codex GPT-6)
+- **What:** compiled the existing drone ONNX with DFC 3.34, recovered from a runtime setup failure using its saved checkpoint, and verified real Pi execution on existing HailoRT 4.23.
+- **Why it matters:** replaces the stock model speed estimate with a measured custom detector deployment for track and monitor.
+- **Proof:** Pi 5 + Hailo-8 custom detector + placeholder tracker: 115.76 FPS, 36.68/45.17 ms p50/p95, 683 measured frames, 1,152 valid six-column MOT rows; infer-only 128.95 FPS. Host tests: 203 passed, 6 skipped.
+- **Slide idea:** show the custom detector running beside measured Pi throughput and the six-column output.
+- **Honest limits:** CPU NMS; reduced-optimization quantized accuracy pending; these timings exclude CNN and the final ID-recovery tracker.
+
+## 2026-11-21 14:51 · Preserved quantization and fixed compiler runtime setup · Taha (AI: Codex GPT-6)
+- **What:** saved the custom detector's quantized checkpoint and added a compile-only retry after fixing a missing Colab environment variable.
+- **Why it matters:** avoids repeating completed preparation and keeps deployment failures recoverable.
+- **Proof:** x86 Colab CPU: quantization completed in 218.11 s; saved HAR 211,087,360 bytes. Mac suite: 203 passed, 6 skipped; two persistence checks passed.
+- **Slide idea:** show completed detector preparation and the remaining hardware compilation stage.
+- **Honest limits:** no custom HEF or Pi benchmark yet; reduced CPU optimization still needs accuracy validation.
+
+## 2026-11-21 14:47 · Started the custom detector compile on a separate CPU runtime · Taha (AI: Codex GPT-6)
+- **What:** used the authorized DFC 3.34 wheel in an isolated x86 Colab environment, verified uploaded inputs, and added Drive API recovery with checkpoint persistence.
+- **Why it matters:** advances custom detector deployment while keeping the CNN GPU run separate and retaining recovery evidence.
+- **Proof:** Colab CPU: ONNX translation 8.09 s, parsed HAR 44,974,080 bytes; 500 train JPEGs prepared, 64 consumed at CPU optimization level 0. Mac suite: 203 passed, 6 skipped; two persistence-path checks passed.
+- **Slide idea:** show the verified ONNX-to-HAR milestone before the remaining HEF and Pi benchmark stages.
+- **Honest limits:** compilation and custom Pi performance pending; default YOLOv8 NMS confirmed on CPU; reduced optimization needs accuracy evaluation.
+
+## 2026-11-21 14:24 · Reconciled Pi deployment records with the current pipeline · Taha (AI: Codex GPT-6)
+- **What:** resolved shared documentation conflicts while preserving both the current detector/tracker work and Pi benchmark records.
+- **Why it matters:** the measured hardware fallback and remaining custom compilation step stay reviewable alongside the team's latest work.
+- **Proof:** Mac arm64, Python 3.13: 203 tests passed, 6 skipped; compiler, benchmark and tracker syntax checks passed.
+- **Slide idea:** show the pipeline with a measured stock Pi fallback and clearly marked custom compile checkpoint.
+- **Honest limits:** custom HEF unavailable; DFC 3.33 and an x86 compiler session are still needed.
 
 ## 2026-11-21 14:30 · Drone IDs survive close passes; reviewed and checked for overfitting · Taha (AI: Codex gpt-6.1-sol + Antigravity, reviewed by Claude)
 - **What:** sky-coordinate tracker with joint re-entry matching; cross-model review fixed 8 bugs (incl. two crossing drones being merged into one box); leave-one-video-out tuning check.
@@ -61,6 +144,12 @@
 - **Slide idea:** show a drone leave and return with its ID, beside the tracker latency and later practice-video scores.
 - **Honest limits:** practice-video accuracy, real stabilization latency, end-to-end FPS and Pi performance are not measured; appearance and belief-grid hooks are empty.
 
+## 2026-11-21 13:07 · Lost-drone possibility clouds · Taha (AI: Codex GPT-6)
+- **What:** lost drones keep weighted ghosts in stabilised sky coordinates; empty sky weakens them and returning detections receive probabilities for each lost ID, a new ID, or uncertainty.
+- **Why it matters:** track and monitor through camera motion and temporary disappearances, using established negative-information tracking theory.
+- **Proof:** Apple M3 Pro CPU, Python 3.13: 78 tests passed; 200-call means with 10 clouds × 256 ghosts and 10 candidates: step 1.347 ms, posterior 0.196 ms, texture map 0.108 ms.
+- **Slide idea:** show ghosts spreading outside the view, fading where the camera sees empty sky, and a returning box scored against lost IDs and a new ID.
+- **Honest limits:** synthetic validation only; live SkyTracker integration, probability calibration, tracking accuracy and Raspberry Pi timing are not measured.
 
 ## 2026-11-21 12:20 · One-command tracking baseline (ByteTrack + BoT-SORT) · Taha (AI: Codex gpt-6.1-sol wrote it, Claude Opus reviewed)
 - **What:** one command scores any YOLO weights with ByteTrack or BoT-SORT on the practice videos, or re-scores saved MOT files (`--score-dir`) so every teammate's numbers are comparable.
@@ -72,6 +161,41 @@
 # Presentation log
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
+
+## 2026-11-21 14:23 · Located and checked the existing detector exports · Taha (AI: Codex GPT-6)
+- **What:** found existing ONNX exports missed by the first search and corrected the deployment handoff.
+- **Why it matters:** the detector export is ready for compiler translation once the matching compiler environment is available.
+- **Proof:** two ONNX graphs pass structural checks; 576×1024 export matches all six expected detection heads; host tests 44 passed, 4 skipped.
+- **Slide idea:** show the verified export before the remaining HEF compilation step.
+- **Honest limits:** graph validation does not establish DFC translation, detector accuracy or device compatibility; DFC 3.33 is still missing.
+
+## 2026-11-21 14:22 · Revalidated the Pi fallback and compile handoff · Taha (AI: Codex GPT-6)
+- **What:** checked the Pi before restarting work, repeated the stock benchmark and documented the missing custom compile artifacts.
+- **Why it matters:** preserves a measured track and monitor fallback and makes the remaining deployment step reproducible.
+- **Proof:** Pi 5 + Hailo-8 stock model: 124.61 FPS, 21.71 ms median latency, 683 measured frames; Mac host suite: 44 passed, 4 skipped.
+- **Slide idea:** show measured Pi throughput beside the custom detector compile checkpoint still needed.
+- **Honest limits:** custom HEF unavailable; DFC 3.33 missing (existing ONNX exports subsequently located); stock placeholder tracker does not measure the full pipeline.
+
+## 2026-11-21 13:03 · Queued Hailo inference with ordered tracking · Taha (AI: Codex GPT-6)
+- **What:** added reusable async inference slots, ordered frame delivery, and an optional decoder process; repaired the results table.
+- **Why it matters:** removes single-frame submission as a throughput limit while preserving stable tracking order for the track and monitor demo.
+- **Proof:** Pi 5 + Hailo-8, stock yolov8s_h8.hef, 1080p practice clip: inference 94 → 303 FPS (chip max 310); full pipeline 73 → 135.9 FPS at inflight 4 (p50 31 / p95 40 ms), 124.5 FPS at inflight 2 (p50 21.7 / p95 26.8 ms). 44 tests passed, 4 skipped.
+- **Slide idea:** bar chart sync vs async: 73 → 136 FPS end-to-end on the Pi, chip saturated.
+- **Honest limits:** stock COCO model, not our drone HEF; above ~125 FPS the CPU (software H.264 decode + Python, ~300% of 400%) is the limit; --decode-proc gave no gain.
+
+## 2026-11-21 12:08 · Pi benchmark and placeholder stable IDs · Taha (AI: Codex GPT-6)
+- **What:** added decode, inference and pipelined tracking benchmarks with stage timings, JSON results and six-column MOT output.
+- **Why it matters:** measures where the Pi spends time while we track and monitor, and preserves frame coordinates for scoring.
+- **Proof:** Mac arm64/Python 3.13: 27 pytest checks passed; compilation and synthetic-video/fake-device pipeline smoke passed.
+- **Slide idea:** show the Pi's measured decode/resize/inference/tracking times beside its MOT output after a device run.
+- **Honest limits:** Pi FPS and real HailoRT execution are not measured; tracker is a placeholder and ffmpeg execution was not tested locally.
+
+## 2026-11-21 12:08 · Prepared the Hailo compiler handoff · Taha (AI: Codex GPT-6)
+- **What:** added an ONNX-to-HEF script with image calibration, automatic head matching and saved compilation checkpoints.
+- **Why it matters:** gives the team a repeatable path to prepare the drone detector for the track and monitor demo.
+- **Proof:** 35 tests passed on Mac arm64 with Python 3.10 (repository tests plus temporary compiler checks); Python syntax checks passed.
+- **Slide idea:** show the export, calibration and compile checkpoints beside the Pi demo.
+- **Honest limits:** DFC and device performance not measured; default-engine NMS is not verified as on-chip.
 
 ## 2026-11-21 13:45 · Quick test found 6,438 missing training images; fixed · Waleed (AI: Claude)
 - **What:** the first real quick test of the training notebook showed that only one of the three external drone sets was unpacked; each set now gets its own "unpacked" marker, and training stops if more than 2% of the listed images are missing.

@@ -21,6 +21,24 @@ After cloning, turn the commit hook on once: `git config core.hooksPath .githook
 
 Contract tests: [tests/test_mot_format.py](tests/test_mot_format.py). Stack decisions: [docs/DECISIONS.md](docs/DECISIONS.md).
 
+Hailo compilation: [scripts/hailo/compile_hef.py](scripts/hailo/compile_hef.py),
+with setup, commands and NMS limitations in [scripts/hailo/README.md](scripts/hailo/README.md),
+and verified continuation state in [scripts/hailo/HANDOFF.md](scripts/hailo/HANDOFF.md). Dedicated CPU Colab setup: [driver](scripts/hailo/run_compile_colab.py), [Drive API recovery](scripts/hailo/run_compile_api.py), [compile-only resume](scripts/hailo/resume_compile_colab.py), [notebook](notebooks/compile_hailo_334_cpu.ipynb).
+
+Pi runtime benchmark (NumPy/OpenCV/HailoRT only): [scripts/pi/bench_pi.py](scripts/pi/bench_pi.py).
+Run `python3 scripts/pi/bench_pi.py --mode full --hef drone.hef --video clip.mp4 --decoder ffmpeg --decode-scale --frames 300 --out mot.txt --json results.json`.
+Use `--mode decode --video clip.mp4` to compare OpenCV and ffmpeg, or `--mode infer --hef drone.hef` for inference only.
+Warmup defaults to 30 additional frames; measurements exclude warmup, while MOT output includes it.
+Full mode defaults to ffmpeg with HEF-sized letterboxing and async InferModel with `--inflight 4`; latency includes queue waits and MOT writes.
+Use `--decode-proc` for decoding in a child process with shared frame slots, `--inflight 1/2/4/8` to sweep concurrency, and `--sync` for the blocking InferVStreams baseline.
+Use `--decoder opencv` or `--decoder ffmpeg --no-decode-scale` for native-resolution decode.
+Async infer time is submission to callback; NMS conversion is measured under postprocessing.
+Measured on Pi 5 + Hailo-8 (stock yolov8s_h8.hef): `--inflight 2` 124.5 FPS (p50 21.7 ms), `--inflight 4` 135.9 FPS (p50 31 ms); `--decode-proc` gave no gain.
+The HEF must expose one NHWC image input and one HAILO_NMS_BY_CLASS output; RGB bytes are submitted to inference.
+Stock multi-class HEFs track all classes together; use the one-class drone HEF for the drone demo.
+Placeholder tracker: [src/primesol/simple_track.py](src/primesol/simple_track.py); synthetic ID tests: [tests/test_simple_track.py](tests/test_simple_track.py).
+Custom 576×1024 drone HEF compiled with DFC 3.34 and ran on existing HailoRT 4.23: **115.76 FPS**, p50/p95 **36.68/45.17 ms** at inflight 4 (683 measured frames; placeholder tracker, CNN/ID layer excluded; quantized accuracy pending).
+Task scope: [tasks/hailo-pi.md](tasks/hailo-pi.md). Stock-model Pi throughput is measured in docs/RESULTS.md; custom detector benchmark and limits are in scripts/hailo/HANDOFF.md.
 ## Baseline evaluation
 
 ```bash
@@ -39,6 +57,13 @@ Options: `--tracker configs/bytetrack_drone.yaml --out runs/baseline/example --i
 
 Implementation: [scripts/baseline_eval.py](scripts/baseline_eval.py), [src/primesol/evaluation.py](src/primesol/evaluation.py). Regression tests: [tests/test_baseline_eval.py](tests/test_baseline_eval.py). Task: [tasks/baseline-eval.md](tasks/baseline-eval.md).
 
+## Possibility-cloud measurement and offline demo
+
+[scripts/eval_cloud.py](scripts/eval_cloud.py) reuses detection/camera caches and the existing scorer. It accepts the ID-layer evaluator's inputs plus `--cloud-weight` (default 1), `--pd-maps DIR` and `--no-cloud`; outputs are six-column MOT, per-sequence decision CSVs and `results.json`. The cloud adds a lost-ID cost to the existing tracker; its new-ID posterior is diagnostic. Use `--no-gt` for unlabelled caches.
+
+[scripts/cache_pd_maps.py](scripts/cache_pd_maps.py) skips preview videos and accepts `--cache-dir DIR` to validate source FPS, dimensions and frame counts against detection caches. Maps include frame alignment metadata and stay outside the repository. [scripts/render_cloud_demo.py](scripts/render_cloud_demo.py) takes `--video`, `--cache`, `--pd-maps` and `--out` for an offline 720p overlay with ID/confidence boxes, weighted lost-ID ghosts, one-second re-entry labels and a sky-coordinate radar. Drawing is outside tracker timing.
+
+[tests/test_eval_cloud.py](tests/test_eval_cloud.py) covers weighting, per-frame normalized PD delivery, alignment rejection, decision truth and baseline equivalence. Measured ablations are recorded in [docs/RESULTS.md](docs/RESULTS.md); the detailed [evaluation report](docs/CLOUD_EVALUATION.md) records CSV evidence and calibration. Large raw artifacts remain local and are not bundled with the PR. Current measurements show worse identity recovery with cloud enabled; keep the no-cloud default.
 ## CNN branch filter
 
 A small post-YOLO checker gives each box a drone probability using three aligned grayscale frames. Runtime: [branchfilter.py](src/primesol/branchfilter.py); training-only network: [cnn_model.py](src/primesol/cnn_model.py). The [task](tasks/cnn-filter.md) lists the scope and acceptance checks. Synthetic regressions: [test_branchfilter.py](tests/test_branchfilter.py).
@@ -76,3 +101,95 @@ scores = bf.score(buf.stack(), boxes)  # xyxy pixels, float32 probabilities
 [bench_branchfilter.py](scripts/bench_branchfilter.py) measures one- and three-frame patch preparation and complete scoring for 1, 2, 4, 8 and 16 boxes on seeded 1920x1080 texture. It uses one OpenCV thread, 10 warmup calls and the mean of 100 timed calls per case (`--iterations` / `--warmup` override these). Interior crops use slices; alignment correlates a 64x64 current window inside a 96x96 search canvas, then scales motion back to sample full-resolution pixels. Existing checkpoints still load, but this alignment change requires renewed Fara validation before reusing a trained operating threshold.
 
 [eval_branchfilter.py](scripts/eval_branchfilter.py) accepts a collection, one sequence folder or a video path. It caches YOLO conf>=0.05 detections with source/weights metadata, compares baseline conf>=0.1 against CNN filtering with each model's frozen Fara val threshold, matches GT per frame with Hungarian IoU>=0.5, and writes `results.md`, `results.json` and `scored_<video>.npz`. Scored boxes have columns `frame,x1,y1,x2,y2,yolo,cnn` (1-based frame, zero-based xyxy). FP removal and TP loss count the exact baseline boxes removed, while recall/precision/F1 rematch each rule. G keeps YOLO≥0.5 directly and runs CNN only below that fixed design gate; GG repeats G with zero-shift global alignment. B, G and GG share the same frozen model-card threshold; B1 uses its own card. Every CNN rule scores at most 20 eligible boxes by YOLO confidence. Per-rule cap-hit percentages count frames where boxes were omitted. G/GG scores are saved in `scored_G_<video>.npz` and `scored_GG_<video>.npz`; existing B/B1 filenames are preserved. Unscored values are NaN. CPU CNN mean/p95 ms per decoded frame include empty frames; ms/patch is total time divided by actually scored boxes. No-GT removal/loss values are null. Use `--max-frames 150` for a smoke or `--no-gt` for counts/timings only. No practice thresholds, fused rules or per-video settings are selected.
+
+## One-command pipeline and radar backup
+
+[run_pipeline.py](scripts/run_pipeline.py) runs video decoding, YOLO detection,
+camera stabilization, sky ID recovery and six-column MOT writing in one command.
+Use an existing detector checkpoint; this command performs inference only.
+
+```bash
+python scripts/run_pipeline.py --source "$VIDEO" --weights "$DETECTOR_PT" --out runs/demo/tracks.txt --demo runs/demo/radar.mp4 --device cpu
+```
+
+CNN filtering is opt-in: add `--cnn-model "$CNN_ONNX" --cnn-card "$CNN_CARD"`.
+The card must identify a three-frame model and a threshold frozen on Fara val;
+its ONNX hash is checked when present. YOLO confidence >=0.5 bypasses CNN;
+lower-confidence boxes are scored at most 20 per frame, highest confidence first,
+and retained at the card threshold. Unscored capped boxes are rejected. Detector
+confidence remains the tracker's measurement score. No threshold is tuned on practice data.
+
+Cloud is experimental: `--cloud` enables the existing lost-ID adapter, whose current
+practice evaluation worsens IDF1. It is disabled by default. No detector/CNN model
+or drone count is assumed. This command currently uses Ultralytics inference;
+Pi Hailo inference is available through the optional `--hef` adapter below; hardware validation is reported separately.
+
+For an offline presentation backup, reuse the matching detection/camera-transform
+NPZ cache with its original video:
+
+```bash
+python scripts/run_pipeline.py --source "$VIDEO" --cache "$DETECTION_CACHE" --out runs/backup/tracks.txt --demo runs/backup/radar.mp4
+```
+
+The radar shows current camera bounds in sky coordinates, observed active IDs as
+dots and lost tracker predictions as hollow rings. Lost predictions never create
+output boxes. The MP4 is an offline backup, without audio. `--max-frames 150` makes
+an explicitly partial preview. A JSON sidecar records processed frames, enabled
+stages, hardware and timing; cached replay FPS excludes detection/stabilization and
+must not be presented as detector or Pi throughput. Existing output is retained if
+a run fails before completion. Video/cache FPS, dimensions and complete frame counts
+must match. Cache provenance must be checked by the caller because the legacy NPZ
+format does not store a source video hash.
+
+Tests: [test_pipeline.py](tests/test_pipeline.py). Scope and limits:
+[end-to-end task](tasks/end-to-end.md). Optional cloud source and tests:
+[cloud.py](src/primesol/cloud.py), [cloud_term.py](src/primesol/cloud_term.py),
+[PD cache utility](scripts/cache_pd_maps.py), [cloud tests](tests/test_cloud.py),
+[adapter tests](tests/test_cloud_term.py).
+
+### Raspberry Pi Hailo detector
+
+The same command accepts a compiled detector HEF with `--hef`:
+
+```bash
+python scripts/run_pipeline.py --source "$VIDEO" --hef "$DRONE_HEF" --out runs/pi/tracks.txt --demo runs/pi/radar.mp4
+```
+
+`--weights`, `--hef` and `--cache` are mutually exclusive. Hailo mode imports the
+Pi's existing compatible `hailo_platform` only when requested; it does not need
+Torch or Ultralytics. No runtime is installed or upgraded by this command.
+HEF metadata sets image dimensions and class count; `--imgsz`/`--device` apply to
+YOLO mode. The HEF must have one RGB three-channel NHWC image input and one native
+`HAILO_NMS_BY_CLASS` output. Host input is uint8; NMS scores are float32. Image
+letterboxing uses 114 padding, RGB conversion and the actual rounded resize shape.
+Native normalized yxyx boxes are converted back to clipped source xyxy while
+retaining confidence and zero-based class index. SkyTracker consumes boxes and
+confidence; the sidecar records HEF dimensions, class count and selected classes.
+
+All HEF classes are eligible by default. To select a semantic class, use
+`--hailo-class INDEX` (repeatable, checked against the actual HEF); this controls
+class filtering, never a drone count. A drone-trained HEF is intended. A stock
+COCO HEF with every class enabled mixes object categories in the class-agnostic
+sky tracker and does not demonstrate drone accuracy. Native HEF NMS can already
+suppress scores below its compiled threshold; host filtering cannot recover them.
+
+The adapter uses synchronous HailoRT inference with finite 10-second stream
+timeouts. Throughput is reported for the complete decode/detection/stabilization/
+tracking/output loop, plus CNN/cloud/MP4 encoding when enabled; HEF configuration
+and model load are excluded. CNN/cloud stay disabled unless explicitly requested.
+Use the shared Pi benchmark lock and coordinate hardware access before measuring.
+A successful stock or cached replay result is not custom detector/CNN evidence.
+
+Substantial premature video EOF now raises before replacing a prior result when
+OpenCV supplies a positive frame-count hint. A tolerance of two frames or 1% of
+the expected run, whichever is larger, accommodates approximate headers; it is
+not proof against every truncated/variable-rate file. Cached replay still checks
+its exact frame count. Inference errors release Hailo handles and remove partial
+outputs.
+
+Implementation: [hailo_detect.py](src/primesol/hailo_detect.py).
+Tests: [test_hailo_detect.py](tests/test_hailo_detect.py) and
+[test_pipeline.py](tests/test_pipeline.py). Scope: [Pi pipeline task](tasks/pi-pipeline.md).
+The existing HailoRT Python library is MIT licensed; no GStreamer code is used.
+Checked sources: [HailoRT 4.23 API](https://github.com/hailo-ai/hailort/blob/v4.23.0/hailort/libhailort/bindings/python/platform/hailo_platform/pyhailort/pyhailort.py)
+and [license](https://github.com/hailo-ai/hailort/blob/v4.23.0/hailort/LICENSE).
