@@ -15,6 +15,8 @@ Ultralytics uses [AGPL-3.0](https://github.com/ultralytics/ultralytics/blob/main
 
 Start with [AGENTS.md](AGENTS.md). Results: [docs/RESULTS.md](docs/RESULTS.md).
 
+Interim fine-tuned detector for tracking tests: [weights/README.md](weights/README.md)
+
 Current detector training run (YOLOv8s, Colab A100): [notebooks/train_yolo_colab_v4.ipynb](notebooks/train_yolo_colab_v4.ipynb), explained for the team in [docs/TRAINING.md](docs/TRAINING.md).
 
 After cloning, turn the commit hook on once: `git config core.hooksPath .githooks` (every commit then needs an entry in `PRESENTATION_LOG.md`, see `AGENTS.md` §1).
@@ -57,9 +59,16 @@ Options: `--tracker configs/bytetrack_drone.yaml --out runs/baseline/example --i
 
 Implementation: [scripts/baseline_eval.py](scripts/baseline_eval.py), [src/primesol/evaluation.py](src/primesol/evaluation.py). Regression tests: [tests/test_baseline_eval.py](tests/test_baseline_eval.py). Task: [tasks/baseline-eval.md](tasks/baseline-eval.md).
 
+## Case 2 re-entry benchmark
+
+Run BoT-SORT and SkyTracker on the same saved YOLO detections, then compare how many
+returning drones kept their original ID. Follow the [setup guide](scripts/case2/README.md)
+and use the [AI handoff prompt](scripts/case2/AI_PROMPT.md) to repeat the benchmark
+with a teammate's checkpoint.
+
 ## Possibility-cloud measurement and offline demo
 
-[scripts/eval_cloud.py](scripts/eval_cloud.py) reuses detection/camera caches and the existing scorer. It accepts the ID-layer evaluator's inputs plus `--cloud-weight` (default 1), `--pd-maps DIR` and `--no-cloud`; outputs are six-column MOT, per-sequence decision CSVs and `results.json`. The cloud adds a lost-ID cost to the existing tracker; its new-ID posterior is diagnostic. Use `--no-gt` for unlabelled caches.
+[scripts/eval_cloud.py](scripts/eval_cloud.py) reuses detection/camera caches and the existing scorer. It accepts the ID-layer evaluator's inputs and defaults to cloud off, as does the offline demo renderer. Use `--cloud` for an experiment. An explicit `--cloud-weight` or `--pd-maps DIR` also selects the cloud for compatibility with saved experiments. `--no-cloud` overrides either setting. The evaluator writes six-column MOT, per-sequence decision CSVs and `results.json`. Both offline cloud tools replay the cached camera transforms for comparability with the original cloud experiments. The cloud adds a lost-ID cost to the existing tracker; its new-ID posterior is diagnostic. Use `--no-gt` for unlabelled caches.
 
 [scripts/cache_pd_maps.py](scripts/cache_pd_maps.py) skips preview videos and accepts `--cache-dir DIR` to validate source FPS, dimensions and frame counts against detection caches. Maps include frame alignment metadata and stay outside the repository. [scripts/render_cloud_demo.py](scripts/render_cloud_demo.py) takes `--video`, `--cache`, `--pd-maps` and `--out` for an offline 720p overlay with ID/confidence boxes, weighted lost-ID ghosts, one-second re-entry labels and a sky-coordinate radar. Drawing is outside tracker timing.
 
@@ -224,7 +233,7 @@ the shared ID-layer decision; `on` enables CameraMotion for fresh inference or
 uses cached transforms for replay. Off bypasses CameraMotion and sends identity
 transforms with `blind=False`. The actual custom-HEF medium A/B supports this
 existing default: off IDF1 0.956802 versus on 0.830409, with the same frozen HEF,
-thresholds and tracker configuration. This is evaluation, not a per-video setting.
+thresholds and tracker configuration. These Pi measurements used the tracker revision preceding PR #27. The newer tracker needs a separate Pi measurement.
 The sidecar records the selected mode; recorded radar labels IMAGE or SKY accordingly.
 
 Historical cloud A/B/C scores (pooled0.721/0.633/0.633) used cached CameraMotion
@@ -234,3 +243,23 @@ that evaluator with the frozen cloud report. Do not mix current off-default scor
 with that earlier on-mode ablation.
 
 Hailo calibration count fix and separate 500-entry run: [scripts/hailo/run_cal500_colab.py](scripts/hailo/run_cal500_colab.py); CLI-to-SDK regression checks: [tests/test_hailo_compile.py](tests/test_hailo_compile.py). Controlled float-ONNX/HEF accuracy comparison is recorded in docs/RESULTS.md.
+
+## Kalman and assignment audit
+
+[Measured synthetic audit](docs/KALMAN_HUNGARIAN_AUDIT.md), [per-run results](docs/kalman_hungarian_results.json), [reproducer](scripts/bench_kalman_hungarian.py), [independent tests](tests/test_kalman_hungarian.py), and [task scope](tasks/kalman-hungarian-audit.md). The audit itself leaves tracker defaults unchanged; real-video accuracy remains a separate validation.
+
+The [crossing follow-up](docs/CROSSING_MOTION.md) adds a soft preference for reliable
+recent speed and direction when active tracks compete for measurements. See the
+[paired results](docs/crossing_motion_results.json), [comparison runner](scripts/bench_crossing_motion.py),
+[regression tests](tests/test_motion_history.py), and [task](tasks/crossing-motion.md).
+Set `TrackerConfig(match_motion_weight=0)` to disable the preference. This change
+has synthetic validation; real detections and Pi timing still need evaluation.
+
+The completed 500-entry Hailo variant runs on existing Pi runtime 4.23. With the
+[async pipeline](https://github.com/Tahaa00/primesol-drone-tracking/pull/23), fixed
+camera correction OFF and CNN/cloud OFF, its three-video pooled IDF1 is 0.800330
+(64-entry model: 0.738428), with a MOTA/medium-video tradeoff. Medium throughput is
+39.84 FPS including 720p radar encoding. Both models are retained; checksums and
+full paired results are in [scripts/hailo/HANDOFF.md](scripts/hailo/HANDOFF.md).
+
+Actual paired F3 filter results: [docs/CNN_PI_AB.md](docs/CNN_PI_AB.md). Six fixed-threshold Pi runs compare both retained HEFs with their own CNN-off baselines; among those fixed Pi configurations, the selected global choice is the500-entry HEF with CNN off. Measurements use the report's pinned staged tracker, not the later main-branch motion-history implementation. Scope: [tasks/cnn-pi-ab.md](tasks/cnn-pi-ab.md).

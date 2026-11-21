@@ -122,3 +122,17 @@ reports 500 entries before claiming a completed 500-entry run. This corrects
 Regression coverage: [../../tests/test_hailo_compile.py](../../tests/test_hailo_compile.py)
 checks requested 500/available 3 forwards 3, and requested 2/available 3 forwards
 2, through the CLI, real JPEG loading and generated SDK configuration.
+
+## Completed 500-entry variant and paired evaluation
+
+The explicit 500-entry run completed and produced
+`yolov8s_drone_576x1024_cal500.hef` (SHA256
+`91c091216b53c1a2ec0e67002b5db37e4f8e9ffc7039513c1decc70b192d426c`).
+It runs on installed Pi HailoRT 4.23; the original 64-entry HEF is retained.
+On all three complete practice clips with fixed camera-OFF async controls,
+pooled IDF1 is **0.800330** versus **0.738428** for 64 entries; MOTA is
+**0.749374** versus **0.753547**, with nine switches in both. Hard IDF1 improves,
+medium worsens. This is a measured tradeoff, not a universal accuracy claim.
+The new full pipeline measured **39.84 FPS including 720p radar encoding** on
+medium; easy/hard headless runs measured **83.28/73.99 FPS**. See
+[HANDOFF.md](HANDOFF.md) for exact controls, checksums, evidence and limits.

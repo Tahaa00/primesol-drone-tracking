@@ -44,6 +44,8 @@ class TrackerConfig:
     match_gate: float = 3.5
     size_ratio_gate: float = 3.0
     match_size_weight: float = 0.6
+    match_motion_weight: float = 2.0
+    match_motion_window_s: float = 0.4
     lost_growth_boxes_s: float = 3.0
     reentry_uncertainty_boxes: float = 0.75
     max_speed_boxes_s: float = 12.0
@@ -67,10 +69,10 @@ class TrackerConfig:
                     "measurement_noise_boxes", "min_noise_px", "initial_velocity_boxes_s",
                     "process_noise_boxes_s", "blind_noise_multiplier", "match_gate",
                     "lost_growth_boxes_s", "reentry_uncertainty_boxes", "max_speed_boxes_s",
-                    "birth_cost")
+                    "birth_cost", "match_motion_window_s")
         nonnegative = ("confirm_s", "match_size_weight", "speed_margin_boxes",
                        "position_weight", "size_weight", "motion_weight", "reuse_margin",
-                       "cardinality_slack", "cardinality_penalty")
+                       "cardinality_slack", "cardinality_penalty", "match_motion_weight")
         if any(not np.isfinite(getattr(self, k)) or getattr(self, k) <= 0 for k in positive):
             raise ValueError("Time scales, noise, gates and birth_cost must be finite and positive")
         if any(not np.isfinite(getattr(self, k)) or getattr(self, k) < 0 for k in nonnegative):
@@ -181,6 +183,7 @@ class SkyTracker:
         self.max_simultaneous = 0
         self.reentries = 0
         self._dt = 1 / self.fps
+        self._motion_blind = False
 
     def _notify_terms(self, method, *args):
         for term in self.cfg.reentry_terms:
@@ -221,7 +224,7 @@ class SkyTracker:
             Q[1, 1] += growth * (gap**2 - max(0, gap - dt)**2)
         track.P = F @ track.P @ F.T + Q
 
-    def _observe(self, track, centre, size, box, score, now):
+    def _observe(self, track, centre, size, box, score, now, motion_reliable=True):
         # Birth already initialises the position and covariance from this sample.
         if now > track.created:
             R = np.eye(2) * self._noise(size)
@@ -246,11 +249,45 @@ class SkyTracker:
             track.hits.popleft()
         while track.history and track.history[0]["time_s"] < now - self.cfg.history_s:
             track.history.popleft()
-        track.history.append({"time_s": now, "centre": centre.copy(), "crop": None, "feature": None})
+        track.history.append({"time_s": now, "centre": centre.copy(), "crop": None, "feature": None,
+                              "motion_reliable": bool(motion_reliable)})
         observation = Track(track.track_id or 0, self.frame, box.copy(), float(score))
         if track.status == "tentative" and self.cfg.backfill:
             track.pending.append(observation)
         return observation
+
+    def _history_prediction(self, track):
+        """Fit recent observed sky positions; uncertain/turning fits get less weight."""
+        if self._motion_blind:
+            return None
+        window = self.cfg.match_motion_window_s
+        reliable = [h for h in track.history if h.get("motion_reliable", True)]
+        if not reliable:
+            return None
+        observations = [h for h in reliable
+                        if h["time_s"] >= reliable[-1]["time_s"] - window - 1e-9]
+        if len(observations) < 3:
+            return None
+        times = np.array([h["time_s"] for h in observations])
+        span = times[-1] - times[0]
+        if span + 1e-9 < window / 2:
+            return None
+        points = np.array([h["centre"] for h in observations])
+        centred_time = times - times.mean()
+        time_variance = centred_time @ centred_time
+        if time_variance <= 0:
+            return None
+        centre = points.mean(axis=0)
+        velocity = self._bounded_velocity(centred_time @ (points - centre) / time_variance, track.size)
+        fitted = centre + centred_time[:, None] * velocity
+        sigma = np.sqrt(self._noise(track.size))
+        residual = np.sqrt(np.mean((points - fitted) ** 2))
+        signal = min(1., np.linalg.norm(velocity) * span / (3 * sigma))
+        strength = signal / (1 + (residual / sigma) ** 2)
+        now = self.frame * self._dt
+        prediction = centre + velocity * (now - times.mean())
+        scale = sigma * np.sqrt(1 + 1 / len(times) + (now - times.mean()) ** 2 / time_variance)
+        return prediction, scale, strength
 
     def _match(self, tracks, indices, centres, sizes):
         if not tracks or not len(indices):
@@ -265,11 +302,24 @@ class SkyTracker:
         ratio = np.abs(np.log(sizes[indices][None, :, :] / np.array([t.size for t in tracks])[:, None, :]))
         costs = distance + self.cfg.match_size_weight * ratio.sum(axis=2)
         valid = (distance <= self.cfg.match_gate) & (ratio.max(axis=2) <= np.log(self.cfg.size_ratio_gate))
+        motion_penalty = np.zeros(len(tracks))
+        if self.cfg.match_motion_weight:
+            # Use history only when measurements compete. A unique, gated match
+            # remains available during genuine turns; history never adds a gate.
+            ambiguous = (valid.sum(axis=1) > 1) | np.any(valid & (valid.sum(axis=0) > 1), axis=1)
+            for row in np.flatnonzero(ambiguous):
+                estimate = self._history_prediction(tracks[row])
+                if estimate is None:
+                    continue
+                prediction, scale, strength = estimate
+                error = np.linalg.norm(centres[indices] - prediction, axis=1) / scale
+                motion_penalty[row] = self.cfg.match_motion_weight * strength
+                costs[row] += motion_penalty[row] * np.minimum(error, 4.) / 4.
         # A dummy per track allows unmatched rows without infeasible assignments.
         augmented = np.full((len(tracks), len(indices) + len(tracks)), np.inf)
         augmented[:, :len(indices)] = np.where(valid, costs, np.inf)
         penalty = self.cfg.match_gate + 2 * self.cfg.match_size_weight * np.log(self.cfg.size_ratio_gate) + 1
-        augmented[np.arange(len(tracks)), len(indices) + np.arange(len(tracks))] = penalty
+        augmented[np.arange(len(tracks)), len(indices) + np.arange(len(tracks))] = penalty + motion_penalty
         rows, cols = linear_sum_assignment(augmented)
         pairs = [(int(r), int(c)) for r, c in zip(rows, cols) if c < len(indices)]
         used_rows, used_cols = {r for r, _ in pairs}, {c for _, c in pairs}
@@ -359,6 +409,7 @@ class SkyTracker:
         if T.shape != (2, 3) or not np.isfinite(T).all() or abs(np.linalg.det(T[:, :2])) < 1e-12:
             raise ValueError("T_img2sky must be a finite nonsingular (2,3) affine transform")
         self.frame += 1
+        self._motion_blind = bool(blind)
         now, cfg = self.frame * self._dt, self.cfg
         self._notify_terms("on_frame", now, T.copy(), bool(blind), dets.copy(), self.img_w, self.img_h)
         dets = dets[(dets[:, 4] >= cfg.lo) & (dets[:, 2] > dets[:, 0]) & (dets[:, 3] > dets[:, 1])]
@@ -428,8 +479,25 @@ class SkyTracker:
             self.tracks.append(track)
             matches.append((track, index))
         observations, candidates = [], []
+        # Keep a separate reliable motion history while observations overlap.
+        # Ordinary Kalman updates and emitted measurements are unaffected.
+        motion_clear = np.full(len(dets), not blind, dtype=bool)
+        if cfg.match_motion_weight and len(dets) > 1:
+            overlap = np.all(np.minimum(dets[:, None, 2:4], dets[None, :, 2:4])
+                             > np.maximum(dets[:, None, :2], dets[None, :, :2]), axis=2)
+            np.fill_diagonal(overlap, False)
+            motion_clear &= ~overlap.any(axis=1)
+        predicted_centres = np.array([t.x[:2].copy() for t in visible_tracks]).reshape(-1, 2)
+        predicted_sizes = np.array([t.size for t in visible_tracks]).reshape(-1, 2)
+        visible_objects = np.array([id(t) for t in visible_tracks])
         for track, index in matches:
-            observation = self._observe(track, centres[index], sizes[index], dets[index, :4], dets[index, 4], now)
+            reliable = bool(motion_clear[index])
+            if reliable and cfg.match_motion_weight and len(visible_tracks) > 1:
+                nearby = np.all(np.abs(predicted_centres - centres[index])
+                                < (predicted_sizes + sizes[index]) / 2, axis=1)
+                reliable = not np.any(nearby & (visible_objects != id(track)))
+            observation = self._observe(track, centres[index], sizes[index], dets[index, :4],
+                                        dets[index, 4], now, motion_reliable=reliable)
             observations.append((track, observation))
             if (track.status == "tentative" and track.hits
                     and now - track.hits[0] + 1e-9 >= cfg.confirm_s

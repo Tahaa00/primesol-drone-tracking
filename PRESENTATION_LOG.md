@@ -1,3 +1,86 @@
+## 2026-11-21 16:22 · Connected Pi results to the tested tracker revision · Taha
+- **What:** Reconciled the original Pi pipeline records with the calibration, CNN and motion-history reports on main.
+- **Why it matters:** The original Pi measurements predate the tracker update in PR #27.
+- **Proof:** On Mac arm64 with FFmpeg 7.1, the combined suite passed 418 tests and reproduced the known decoder pixel comparison failure.
+- **Slide idea:** Identify the tracker revision beside the measured throughput.
+
+## 2026-11-21 16:16 · Kept paired CNN results separate from new tracker code · Taha (AI: Codex GPT-6)
+- **What:** Reconciled current-main documents while retaining the original model and runtime hashes for the Pi comparison.
+- **Why it matters:** New tracker changes cannot silently inherit an earlier hardware accuracy claim.
+- **Proof:** Combined host suite404 passed,6 skipped; only documentation differs from main22711dd.
+- **Slide idea:** Show the frozen paired configuration alongside the separately pending current-main validation.
+- **Honest limits:** Current-main motion history and interim practice-trained detector are not measured by this F3 result.
+
+## 2026-11-21 16:11 · Measured CNN effect on actual Pi identities · Taha (AI: Codex GPT-6)
+- **What:** Compared the same frozen F3 filter on both deployed HEFs across all three complete practice videos.
+- **Why it matters:** A classifier that rejects clutter must also preserve the evidence needed for stable drone IDs.
+- **Proof:** Actual Pi500HEF pooled IDF1 0.800330 off versus0.730255 on; six full runs, no caps;367 host tests passed,6 skipped; docs/CNN_PI_AB.md.
+- **Slide idea:** Show the paired identity result beside the selected500HEF/CNN-off demo.
+- **Honest limits:** Three reused practice clips; no threshold tuning, independent generalization or mAP claim.
+## 2026-11-21 16:11 · Interim YOLO26n detector shared for the recovery work · Murk229 (AI: Claude Opus 5.5 + Claude Sonnet subagents)
+- **What:** added a small fine-tuned drone detector (`weights/yolo26n_drone_b960.pt`, 5.5 MB) with a one-page setup guide, so the ID-recovery work can test with better boxes while the YOLOv8s fine-tune continues.
+- **Why it matters:** case 2 (drones leaving and re-entering) can now be tuned on real detector output, so we track and monitor with fewer lost IDs.
+- **Proof:** held-out hard clip: detector F1 0.810 (precision 0.947, 16 false alarms); with the team ID layer IDF1 0.603, MOTA 0.667, 6 ID switches; overall 3 clips IDF1 0.764. `run_pipeline.py` 11.0 fps end to end on a laptop RTX 3050 Ti. Tests: 280 passed, 13 failed (temp-dir permissions, a speed threshold and an Ultralytics API change on this PC; none touch the detector), 2 skipped.
+- **Slide idea:** "same tracker, better boxes": hard-clip IDF1 before vs after the detector swap.
+- **Honest limits:** easy/medium clips were partly in the training data; the hard clip still gets 3 IDs for 2 drones; not exported to Hailo yet; Ultralytics is AGPL-3.0. Measured before merging PRs #21–#27 (tracking defaults, Kalman audit, Case 2 benchmark, crossing motion); not re-run after.
+
+## 2026-11-21 16:02 · Reduced noisy crossing ID swaps · Almoez (AI: Codex GPT-6)
+- **What:** used reliable recent speed and direction to help assign competing drone detections.
+- **Why it matters:** keeps track and monitor identities more consistent during close passes.
+- **Proof:** AMD EPYC 9V74 Linux CPU: 203 targeted passes; full suite 404 passed/3 failed/3 skipped; fresh crossing switches 8→0 across 30 synthetic runs.
+- **Slide idea:** show before/after crossing IDs beside the paired results in docs/CROSSING_MOTION.md.
+- **Honest limits:** dense/overtaking regressions remain; synthetic only, no real-video or Pi validation; full-suite failures documented.
+
+## 2026-11-21 16:01 · Kept training footage out of the pooled Case 2 comparison · Taha
+- **What:** The benchmark guide and teammate handoff identify which checkpoints qualify for a three-clip held-out comparison.
+- **Why it matters:** The interim B960 detector saw easy and medium during training. Including those clips would mix training performance with held-out results.
+- **Proof:** The model card records the overlap. On Mac arm64, 373 tests passed and two saved prediction sets scored against the same 11 labeled returns.
+- **Slide idea:** Show the three clip names alongside the checkpoint's training split.
+
+## 2026-11-21 15:56 · Preserved calibration and Case 2 evidence together · Waleed (AI: Codex GPT-6)
+- **What:** integrated the new calibration records from main and kept the measured Case 2 comparison.
+- **Why it matters:** the team can trace detector calibration and returning-drone IDs to their respective runs.
+- **Proof:** Windows Intel Core i5-1145G7 CPU, 358 tests passed, 13 failed, and 2 skipped. The test outcomes match the previous verified branch run.
+- **Slide idea:** cite the appropriate measurement for each detector and tracker configuration.
+
+## 2026-11-21 15:54 · Rechecked the Case 2 benchmark on current main · Waleed (AI: Codex GPT-6)
+- **What:** brought the team's latest tracking defaults into the benchmark branch and kept both presentation records.
+- **Why it matters:** teammates can review the benchmark alongside the latest tracker changes.
+- **Proof:** Windows Intel Core i5-1145G7 CPU, updated branch 358 tests passed, updated main 351 passed, and both had the same 13 failures and 2 skips.
+- **Slide idea:** use the shared quick-test detections to show which tracker retained the original ID.
+
+## 2026-11-21 15:50 · Measured how often returning drones keep their ID · Waleed (AI: Codex GPT-6)
+- **What:** compared BoT-SORT and SkyTracker using the same YOLO detections and all labeled returns, with a reusable benchmark and teammate handoff.
+- **Why it matters:** shows whether the same drone can be tracked after leaving the picture.
+- **Proof:** Windows Intel Core i5-1145G7 CPU, quick-test practice videos: 1/11 IDs retained by BoT-SORT versus 5/11 and 6/11 by SkyTracker with camera correction off and on. Seven new tests passed. Full suite: 351 passed, 13 failed, 2 skipped, with the same failed tests on base main.
+- **Slide idea:** show the matched return counts beside one frame where SkyTracker kept the original ID.
+- **Honest limits:** practice footage and quick-test weights. Marc's and Waleed's final checkpoints and live Pi speed still need their own measurements.
+
+## 2026-11-21 15:51 · Clarified validation and timing boundaries · Taha (AI: Codex GPT-6)
+- **What:** stated exactly what the compiler timers include and identified the HUD validation as a 150-frame prefix check.
+- **Why it matters:** keeps the measured track and monitor evidence precise.
+- **Proof:** existing timed output-stage logs and byte-identical prefix evidence; source behavior unchanged; current host suite 360 passed, 6 skipped.
+- **Slide idea:** keep timing labels and validation scope next to the results.
+
+## 2026-11-21 15:50 · Reconciled model validation with current tracking records · Taha (AI: Codex GPT-6)
+- **What:** retained the paired calibration results alongside the latest tracking-default review records.
+- **Why it matters:** keeps the measured model tradeoff and current track and monitor pipeline review consistent.
+- **Proof:** merged current-main host suite: 360 passed, 6 skipped; all original device evidence retained.
+- **Slide idea:** show the two detector variants with their full paired practice scores.
+- **Honest limits:** async hardware timings refer to the frozen staged source documented in the handoff.
+
+## 2026-11-21 15:46 · Completed 500-image calibration and measured all three clips · Taha (AI: Codex GPT-6)
+- **What:** compiled the corrected 500-entry model, retained the original 64-entry model, and evaluated both on all three complete practice videos with identical pipeline controls.
+- **Why it matters:** gives track and monitor a measured hardware model choice with its tradeoffs visible.
+- **Proof:** Pi 5 + Hailo-8: 500/64 pooled IDF1 0.800330/0.738428, MOTA 0.749374/0.753547, nine switches each; new model 39.84 FPS including medium 720p radar encode. All 2,599 frames processed; host suite 353 passed, 6 skipped.
+- **Slide idea:** show all three paired identity scores and keep the medium-video/MOTA regression visible.
+- **Honest limits:** reused practice clips, CNN/cloud off, mAP unmeasured; 500 improves hard/pooled identity but is not uniformly better.
+## 2026-11-21 15:46 · Cloud-off replay ignores stale map paths · Taha
+- **What:** The offline baseline skips probability maps whenever the cloud is disabled and reports that setting in its metadata.
+- **Why it matters:** A saved experiment command can run the baseline even after its map directory moves.
+- **Proof:** The CLI and direct replay produced identical files with a missing map directory. The combined Mac arm64 suite passed 366 tests.
+- **Slide idea:** Show the baseline run beside its recorded settings.
+
 ## 2026-11-21 15:42 · Readable radar at recording size · Taha (AI: Codex GPT-6)
 - **What:** Draw the HUD at encoded resolution while projecting original tracking coordinates into the rendering copy.
 - **Why it matters:** IDs and the radar legend stay readable in the720p presentation backup.
@@ -11,6 +94,20 @@
 - **Proof:** Combined host suite:297 passed,7 skipped; compiler files exactly match current main.
 - **Slide idea:** Keep the original model baseline beside the separately labeled500-entry experiment.
 - **Honest limits:** All published pipeline measurements here still use the original64-entry HEF.
+
+## 2026-11-21 15:29 · Matched the tracker’s practice replay outputs · Taha (AI: Codex GPT-6)
+- **What:** The offline evaluation and demo commands keep the experimental cloud off by default.
+- **Why it matters:** The team can reproduce the IDs and boxes shown in a replay.
+- **Proof:** Both entry points produced identical tracking files across three practice clips in each camera mode on Mac arm64. The cloud-defaults branch passed 301 tests.
+- **Slide idea:** Show the same clip and its matching evaluation output side by side.
+- **Honest limits:** All six comparisons used cached detections.
+
+## 2026-11-21 15:28 · Kalman and matching stress tests · Almoez (AI: Codex GPT-6)
+- **What:** added independent filter/matching tests and reproducible synthetic tracking checks.
+- **Why it matters:** measures when we retain drone IDs and where close passes cause confusion.
+- **Proof:** Linux AMD EPYC CPU: 64 new tests passed; 100 exhaustive matching comparisons; 270 sequences, 31,230 frames.
+- **Slide idea:** show steady motion beside crowded crossings with IDF1 0.991 versus 0.326.
+- **Honest limits:** synthetic inputs only; full suite has 3 failures and 3 skips; no real-video or Pi accuracy claim.
 
 ## 2026-11-21 15:28 · Complete Pi pipeline runs above video rate · Taha (AI: Codex GPT-6)
 - **What:** Added ordered async Hailo inference, explicit camera mode and a 720p radar backup without changing submitted coordinates.

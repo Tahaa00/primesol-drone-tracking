@@ -4,6 +4,11 @@ Every number names its hardware. FPS is **end-to-end** for full runs (decode →
 
 | Date | Run / config | Hardware | FPS e2e | mAP@50 | IDF1 | MOTA | ID switches | Notes |
 |---|---|---|---|---|---|---|---|---|
+| 2026-11-21 | Case 2 BoT-SORT, quick-test YOLOv8s `5777c531e532`, 832, conf 0.10, three practice clips | Windows, Intel Core i5-1145G7 CPU | not measured | not measured | 0.477 | 0.573 | 50 | Same ID on 1/11 labeled returns, detection F1 0.791. |
+| 2026-11-21 | Case 2 SkyTracker camera correction off, quick-test YOLOv8s `5777c531e532`, 832, conf 0.10, three practice clips | Windows, Intel Core i5-1145G7 CPU | not measured | not measured | 0.684 | 0.734 | 11 | Same ID on 5/11 labeled returns, detection F1 0.861. |
+| 2026-11-21 | Case 2 SkyTracker camera correction on, quick-test YOLOv8s `5777c531e532`, 832, conf 0.10, three practice clips | Windows, Intel Core i5-1145G7 CPU | not measured | not measured | 0.728 | 0.731 | 10 | Same ID on 6/11 labeled returns, detection F1 0.859. |
+| 2026-11-21 | Case 2 BoT-SORT, eight identical-drone synthetic clips with labeled boxes as detections | Windows, Intel Core i5-1145G7 CPU | not measured | not measured | 0.721 | 0.936 | 40 | Same ID on 0/21 labeled returns, detection F1 0.969. |
+| 2026-11-21 | Case 2 SkyTracker camera correction off, same synthetic boxes | Windows, Intel Core i5-1145G7 CPU | not measured | not measured | 0.899 | 0.969 | 14 | Same ID on 10/21 labeled returns, detection F1 0.985. |
 | 2026-11-21 | Cloud integration A: SkyTracker defaults, no cloud, 3 practice caches / 2,599 frames | Darwin 25.6.0 arm64 CPU, Python 3.13.15 | not measured | not measured | 0.720636 | 0.781085 | 4 | 9 IDs; reuses correct/total 7/19 (7 GT unknown); tracker mean/p95 0.164/0.238 ms/frame. |
 | 2026-11-21 | Cloud integration B: same + global lambda 1, no PD maps | Darwin 25.6.0 arm64 CPU, Python 3.13.15 | not measured | not measured | 0.633149 | 0.779416 | 10 | 20 IDs; reuses 4/8 (4 unknown); tracker+cloud mean/p95 0.433/0.895 ms/frame. Worse than A. |
 | 2026-11-21 | Cloud integration C: same + global lambda 1, aligned texture PD maps | Darwin 25.6.0 arm64 CPU, Python 3.13.15 | not measured | not measured | 0.633149 | 0.779416 | 10 | 18 IDs; reuses 4/10 (6 unknown); tracker+cloud mean/p95 0.429/0.788 ms/frame. Worse than A; conditional lambda search not run. |
@@ -310,3 +315,140 @@ After integrating main5b23a4c calibration-count fixes into the async pipeline fo
 The radar was drawn at300×210px on the1080p source and then shrunk to200×140px by720p encoding, making its legend hard to read. The rendering copy now resizes first; observed boxes use an explicit pixel scale while radar view corners and tracker states retain original source coordinates. The resulting720p HUD is300×210px, legend font0.42 and IDs0.4. Original CNN inputs, detections, tracking transforms and six-column output are retained.
 
 Actual Pi5/Hailo8 with retained64-entry HEF, same camera-off/OpenCV/async4 settings: a150-frame hard-video720p recording decoded all150frames at1280×720. Its MOT is byte-identical to the first150-frame prefix of the pre-change full hard reference (SHA256 `c3a10dd2ba21c49b695a5580463ecb52e7d23d0e258a4eb50b12662f1b833f04`). Native-size frame80 visually inspected: legend and IDs readable. Existing pipeline regressions15passed; full Darwin arm64 suite297passed7skipped, one existing pandas warning. Short rendering QA only; no sustained throughput rerun. External evidence: hud_results/validation.json, hard150.mp4 and frame80.png in the Pi-pipeline output directory. Pi lock released afterwards.
+
+## Camera-mode parity on saved practice detections
+
+2026-11-21, Mac arm64 CPU, three existing 832px detection caches, 2,599 frames. The one-command pipeline in the Pi pipeline worktree and the ID evaluator wrote byte-identical MOT outputs on each clip with default correction off and explicit correction on. CNN and possibility cloud were off in every run. Pooled off/on IDF1 was 0.780364/0.720636, MOTA 0.772462/0.781085 and ID switches 7/4. These are cached replay results.
+
+## 2026-11-21 Kalman and assignment audit
+
+Hardware: AMD EPYC 9V74 80-Core Processor, Linux x86_64 CPU, Python 3.12.14; NumPy 2.5.5, SciPy 1.18.1. Synthetic, default-config tracker; no detector.
+64 new mathematical/assignment tests and 102 existing tracker/stabilizer tests passed; 100 exhaustive assignment comparisons matched.
+270 sequences / 31,230 frames: clean mean IDF1 0.991 (0 switches), noisy crossing 0.757 (16 switches across 30 runs), dense crossing 0.326 (612 across 30).
+Constant-velocity raw / predicted / filtered position RMSE: 4.158 / 7.190 / 3.703 px, with known associations.
+Full suite on main 5b23a4c plus audit: 353 passed, 3 failed (two absent-Ultralytics checks, one 4.050 ms CPU cloud timing against 2 ms), 3 skipped.
+End-to-end FPS and mAP@50: not measured. No real-video, Pi, or Hailo claim.
+Protocol, MOTA, all seeds and sensitivity: [audit](KALMAN_HUNGARIAN_AUDIT.md), [JSON](kalman_hungarian_results.json).
+
+## Completed all-500 calibration and matched Pi evaluation — 2026-11-21
+
+Dedicated x86 Colab CPU, DFC 3.34, Python 3.10.22, optimization level 0:
+Statistics Collector actually consumed **500/500 train images**, finishing in
+15m30.47s; optimization 1000.38s, mapping 2m26s, kernel compile 55s, timed compile/output stage
+273.78s. New HEF is 9,766,143 bytes, header 2, SHA256
+91c091216b53c1a2ec0e67002b5db37e4f8e9ffc7039513c1decc70b192d426c.
+It parses and executes on existing Pi HailoRT/firmware 4.23. The known 64-entry
+HEF SHA256 916108405558d7438a8e6015f11cd2f3f18bfc9f598703a6a94f96dd9005cd5f
+was checked unchanged before/after; models and original outputs are retained.
+
+Pi 5 + Hailo-8, Python 3.13.5, identical frozen staged async pipeline/source/video
+checksums, OpenCV decoder, inflight 4, cv2 threads 4, OPENBLAS_NUM_THREADS=1,
+OMP_NUM_THREADS=4, camera correction OFF, CNN/cloud OFF, detector 576×1024,
+confidence 0.05/NMS IoU 0.6/max_det 50, unchanged SkyTracker defaults. Three
+complete videos: **2,599 decoded frames**. baseline_eval.py independently scores
+both variants against identical GT at IoU 0.5 (GT spans total 2,595 frames):
+
+- 64 entries: pooled **IDF1 0.738428, MOTA 0.753547, 9 switches, 12 IDs**, detection F1 0.878817; 462 false positives, 415 misses.
+- 500 entries: pooled **IDF1 0.800330, MOTA 0.749374, 9 switches, 12 IDs**, detection F1 0.877338; 487 false positives, 405 misses.
+- Easy (64→500): IDF1 **0.903990→0.903306**, MOTA **0.957055→0.955828**, switches 3→3.
+- Medium: IDF1 **0.956802→0.797732**, MOTA **0.921189→0.886305**, switches 2→1.
+- Hard: IDF1 **0.590397→0.760902**, MOTA **0.606181→0.612662**, switches 4→5.
+
+New-500 throughput: medium complete 713-frame run including 1280×720 radar encode
+**39.84 FPS**, queue-inclusive latency p50/p95 **100.33/105.16 ms**; easy 511-frame
+headless **83.28 FPS**, hard 1,375-frame headless **73.99 FPS**. Do not pool speeds
+across render modes. All 3,677 new MOT rows have exactly six columns; all 713
+medium MP4 frames decoded. The retained 64-entry medium headless and 720p MOTs
+are byte-identical. New-run current thermal-limit bits stayed clear: medium
+50.5→66.4°C, easy 51.6→60.9°C, hard 62.0→71.9°C; flags 0xe0000 are historical.
+
+Interpretation: 500 entries improve hard/pooled identity on these practice clips
+but worsen medium and pooled MOTA, adding 25 false positives while removing 10
+misses. This is not a uniform accuracy improvement. The 500 count corrects the
+pre-existing requested calibration size; no thresholds, camera modes or tracker
+knobs were fitted using this comparison. mAP and independent generalization are
+not measured. Renderer-only HUD changes made afterward preserve MOT behavior;
+these timings refer to frozen source SHA256
+f1d6b8bed15e166d2c5d570d0e2ce2060bd46a304d6a2904390ef67556a4d9ec.
+
+External evidence: _hailo_out/cal500_validation/{comparison.json,scored64/,
+scored500/,pred64/,pred500/,hardware_validation.json,
+additional_hardware_validation.json,cal500.log,medium_cal500.mp4}. Model and raw
+outputs remain outside git. Host checks on current main: **353 passed, 6 skipped**.
+
+- Final cal500 evidence reconciliation with current tracking-default/cloud-map review: combined host suite **360 passed, 6 skipped**. Both sides of shared records retained; no new device measurements or source behavior changes in this documentation follow-up.
+
+## 2026-11-21 — six paired F3 CNN runs on actual Pi
+
+Hardware: Raspberry Pi5 + Hailo8, existing HailoRT4.23, Python3.13.5, OpenCV4.10.0 CPU CNN backend (ORT absent), NumPy2.2.4/SciPy1.18.1, OpenCV4threads/OpenBLAS1. Full report/provenance: [CNN_PI_AB.md](CNN_PI_AB.md). Actual inference, no caches/rendering/training; both64/500 HEFs × easy511/medium713/hard1375 decoded frames. Same frozen F3 epoch2 ONNX/card, Fara-val threshold0.17765314877033234, Ggate0.5/max20, detector admission0.05 on BOTH sides, cameraOFF/OpenCV/async4/cloudOFF. Only classifier gating changes; no threshold or per-video tuning.
+
+Independent baseline_eval.py rescoring gives pooled IDF1/MOTA/switches/IDs:64OFF **0.738428/0.753547/9/12**,64ON **0.740576/0.754103/10/12**;500OFF **0.800330/0.749374/9/12**,500ON **0.730255/0.748818/10/13**. Hard500 IDF1 **0.760902→0.635514**. With500, false positives487→479 but misses405→414; rejected candidate counts are not automatically false-positive removals. The tiny64 gain adds a switch and remains below500OFF. Retain one global500HEF/CNNoff default, including the existing selected full hard backup. Fara-val patch rejection and prior832-cache metrics are not substituted for this paired actual-video result.
+
+CNN-on actual complete-loop FPS easy/medium/hard:64HEF **70.86/64.89/56.56**,500HEF **73.32/66.42/55.87**. CPU CNN mean ms/frame:64 **2.28/3.96/5.65**,500 **2.25/3.61/5.80**. Zero capped boxes, all six complete, every output six-column/finite/in-bounds/unique-frame-ID, hashes and exact metadata retained externally. Board48.8→78.5C, sampledflags0xe0000(currentbitsclear); finite sequential tests, no paired-cold-start or sustained claim. mAP@50 not measured; three reused practice clips cannot establish independent generalization.
+
+## 2026-11-21 — Close-crossing motion history A/B
+
+Hardware: AMD EPYC 9V74 80-Core Processor, hosted Linux x86_64 CPU,
+Python 3.12.14. Synthetic tracker-only evaluation: 780 paired cases,
+1,560 tracker runs / 180,440 processed frames. End-to-end FPS and mAP@50:
+not measured. IDF1/MOTA are equal-run means; ID switches are totals.
+Baseline is audit commit `de15ef79`; report and source hashes:
+[docs/CROSSING_MOTION.md](CROSSING_MOTION.md), raw
+[crossing_motion_results.json](crossing_motion_results.json).
+
+Equal-run mean IDF1 across all thirteen scenarios: development 0.756102 →
+0.772080; fresh seeds 0.759921 → 0.772216. The scenario mix is synthetic.
+
+Development seeds 0–9:
+
+| Scenario (30 runs each) | IDF1 before → after | MOTA before → after | ID switches before → after | IDF1 better / worse runs |
+|---|---:|---:|---:|---:|
+| clean_linear | 0.991191 → 0.991191 | 0.982536 → 0.982536 | 0 → 0 | 0 / 0 |
+| noisy_linear | 0.824190 → 0.824190 | 0.651450 → 0.651450 | 0 → 0 | 0 / 0 |
+| crossing | 0.756591 → 0.810033 | 0.648871 → 0.651299 | 16 → 4 | 5 / 0 |
+| random_misses | 0.735652 → 0.735777 | 0.528431 → 0.528616 | 0 → 0 | 1 / 0 |
+| one_second_gap | 0.783406 → 0.783406 | 0.590751 → 0.590751 | 0 → 0 | 0 / 0 |
+| abrupt_turn | 0.824190 → 0.824190 | 0.651450 → 0.651450 | 0 → 0 | 0 / 0 |
+| exact_camera_pan | 0.824190 → 0.824190 | 0.651450 → 0.651450 | 0 → 0 | 0 / 0 |
+| clutter | 0.817125 → 0.826059 | 0.654942 → 0.659083 | 42 → 3 | 2 / 0 |
+| dense_crossing | 0.326214 → 0.386340 | 0.166072 → 0.177260 | 612 → 449 | 17 / 8 |
+| right_angle_turn | 0.824190 → 0.824190 | 0.651450 → 0.651450 | 0 → 0 | 0 / 0 |
+| same_direction_overtake | 0.684832 → 0.729166 | 0.646649 → 0.648231 | 32 → 20 | 7 / 3 |
+| stop_restart | 0.824190 → 0.824190 | 0.651450 → 0.651450 | 0 → 0 | 0 / 0 |
+| crossing_turn | 0.613357 → 0.654121 | 0.645648 → 0.647003 | 32 → 26 | 4 / 3 |
+
+Fresh seeds 100–109, source frozen before evaluation:
+
+| Scenario (30 runs each) | IDF1 before → after | MOTA before → after | ID switches before → after | IDF1 better / worse runs |
+|---|---:|---:|---:|---:|
+| clean_linear | 0.991191 → 0.991191 | 0.982536 → 0.982536 | 0 → 0 | 0 / 0 |
+| noisy_linear | 0.816514 → 0.816514 | 0.636233 → 0.636233 | 0 → 0 | 0 / 0 |
+| crossing | 0.790441 → 0.816514 | 0.634576 → 0.636233 | 8 → 0 | 3 / 0 |
+| random_misses | 0.732162 → 0.732162 | 0.520485 → 0.520485 | 0 → 0 | 0 / 0 |
+| one_second_gap | 0.774192 → 0.774192 | 0.573342 → 0.573342 | 0 → 0 | 0 / 0 |
+| abrupt_turn | 0.816514 → 0.816514 | 0.636233 → 0.636233 | 0 → 0 | 0 / 0 |
+| exact_camera_pan | 0.816514 → 0.816514 | 0.636233 → 0.636233 | 0 → 0 | 0 / 0 |
+| clutter | 0.814533 → 0.816400 | 0.633919 → 0.635956 | 22 → 0 | 1 / 0 |
+| dense_crossing | 0.326584 → 0.374619 | 0.162263 → 0.168267 | 533 → 432 | 21 / 8 |
+| right_angle_turn | 0.816514 → 0.816514 | 0.636233 → 0.636233 | 0 → 0 | 0 / 0 |
+| same_direction_overtake | 0.706104 → 0.751203 | 0.631155 → 0.632249 | 28 → 20 | 6 / 2 |
+| stop_restart | 0.816514 → 0.816514 | 0.636233 → 0.636233 | 0 → 0 | 0 / 0 |
+| crossing_turn | 0.661202 → 0.699960 | 0.630461 → 0.631534 | 24 → 18 | 3 / 0 |
+
+Tracker-only timings on the same hardware (first ten frames excluded):
+
+| Fresh-seed scenario | Mean step ms, before → after | Mean of per-run p95 ms, before → after |
+|---|---:|---:|
+| crossing | 0.472 → 0.603 | 0.608 → 0.853 |
+| dense_crossing | 0.660 → 1.064 | 0.863 → 1.446 |
+| same_direction_overtake | 0.473 → 0.666 | 0.619 → 0.933 |
+
+Validation: 203 targeted tests passed (37 new); full suite 404 passed,
+3 failed, 3 skipped. Failures: absent Ultralytics in two config tests;
+existing cloud timing guard at 3.965 ms versus <2 ms. Three Torch tests skipped.
+The same failure classes occurred in the baseline audit.
+
+Limits: no real detections, Pi or end-to-end validation. All fresh dense runs
+still switch IDs; 8 dense and 2 overtaking fresh runs worsen in IDF1. The
+largest fresh regression is overtaking, 18.25 FPS, seed 104:
+0.784404 → 0.458716. The change remains proposed for lead review.
