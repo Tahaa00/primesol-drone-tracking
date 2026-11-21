@@ -1,3 +1,17 @@
+## 2026-11-21 14:30 · Verified cloud against merged CNN code · Taha (AI: Codex GPT-6)
+- **What:** preserved the merged CNN work and independently repeated the cloud comparison.
+- **Why it matters:** keeps the stronger tracker as the demo choice while making experiments reproducible.
+- **Proof:** cached practice replay reproduces IDF1 0.720636 / 0.633149 / 0.633149 for A/B/C; baseline_eval.py independently scores A; merged suite: 243 passed, 2 skipped.
+- **Slide idea:** show baseline radar backup with the measured cloud limitation.
+- **Honest limits:** no completed Colab CNN checkpoint or custom Pi HEF is available.
+
+## 2026-11-21 14:06 · Measured cloud recovery before trusting it · Taha (AI: Codex gpt-6)
+- **What:** compared cloud-assisted identity recovery against the same tracker without cloud and made an offline radar-overlay demo.
+- **Why it matters:** measured evidence prevents false confidence when we track and monitor returning drones.
+- **Proof:** Darwin arm64 CPU: pooled IDF1 0.721 without cloud versus 0.633 with cloud; 4 versus 10 identity switches; 202 tests passed; docs/RESULTS.md and .agent/cloud_results.md.
+- **Slide idea:** show the hard-video radar overlay beside the honest ablation and a correct return rejected by the cloud.
+- **Honest limits:** cloud currently worsens recovery; only three practice videos, no live or Pi speed measurement, and identity probabilities are not calibrated.
+
 ## 2026-11-21 14:30 · Drone IDs survive close passes; reviewed and checked for overfitting · Taha (AI: Codex gpt-6.1-sol + Antigravity, reviewed by Claude)
 - **What:** sky-coordinate tracker with joint re-entry matching; cross-model review fixed 8 bugs (incl. two crossing drones being merged into one box); leave-one-video-out tuning check.
 - **Why it matters:** a drone that leaves and comes back keeps its ID, and two drones crossing both stay visible. That is what the CTOs will test with 5-10 drones.
@@ -47,6 +61,12 @@
 - **Slide idea:** show a drone leave and return with its ID, beside the tracker latency and later practice-video scores.
 - **Honest limits:** practice-video accuracy, real stabilization latency, end-to-end FPS and Pi performance are not measured; appearance and belief-grid hooks are empty.
 
+## 2026-11-21 13:07 · Lost-drone possibility clouds · Taha (AI: Codex GPT-6)
+- **What:** lost drones keep weighted ghosts in stabilised sky coordinates; empty sky weakens them and returning detections receive probabilities for each lost ID, a new ID, or uncertainty.
+- **Why it matters:** track and monitor through camera motion and temporary disappearances, using established negative-information tracking theory.
+- **Proof:** Apple M3 Pro CPU, Python 3.13: 78 tests passed; 200-call means with 10 clouds × 256 ghosts and 10 candidates: step 1.347 ms, posterior 0.196 ms, texture map 0.108 ms.
+- **Slide idea:** show ghosts spreading outside the view, fading where the camera sees empty sky, and a returning box scored against lost IDs and a new ID.
+- **Honest limits:** synthetic validation only; live SkyTracker integration, probability calibration, tracking accuracy and Raspberry Pi timing are not measured.
 
 ## 2026-11-21 12:20 · One-command tracking baseline (ByteTrack + BoT-SORT) · Taha (AI: Codex gpt-6.1-sol wrote it, Claude Opus reviewed)
 - **What:** one command scores any YOLO weights with ByteTrack or BoT-SORT on the practice videos, or re-scores saved MOT files (`--score-dir`) so every teammate's numbers are comparable.
