@@ -188,6 +188,7 @@ def run_pipeline(source, output=None, *, model=None, cache=None, detector=None, 
     frame_num, capped, rejected = 0, 0, 0
     stage_times = {key: [] for key in ('decode','detector','stabilize','cnn','track','write')}
     start = time.perf_counter()
+    early_eof = None
     with ExitStack() as outputs, ExitStack() as resources:
         resources.callback(cap.release)
         temporary = outputs.enter_context(staged_path(output))
@@ -264,7 +265,14 @@ def run_pipeline(source, output=None, *, model=None, cache=None, detector=None, 
             expected = min(max_frames, expected_frames) if max_frames else expected_frames
             tolerance = max(2, int(np.ceil(expected * .01)))
             if frame_num + tolerance < expected:
-                raise ValueError(f'Video ended early: decoded {frame_num}, expected approximately {expected} frames')
+                message = f'Video ended early: decoded {frame_num}, expected approximately {expected} frames'
+                if Path(output).exists():
+                    # Never replace an earlier, complete result with a shorter one.
+                    raise ValueError(message)
+                # First run on this video (the live test): a short or variable-rate file
+                # must still leave detection.txt for every decoded frame.
+                early_eof = message
+                print(f'WARNING: {message}; writing detection.txt for the decoded frames', file=sys.stderr)
         if data is not None and not max_frames and frame_num != len(data['frames']):
             raise ValueError('Video ended before detection cache')
         if dump is not None:
@@ -277,7 +285,8 @@ def run_pipeline(source, output=None, *, model=None, cache=None, detector=None, 
                'detection_txt': {'path': str(output), 'frames': frame_num,
                                  'empty_frames': results.rows - results.detections,
                                  'delayed_frames': results.delayed_frames,
-                                 'answer_latency_ms': latency_summary(results.answer_times_ms)},
+                                 'answer_latency_ms': latency_summary(results.answer_times_ms),
+                                 'warning': early_eof},
                'stage_ms': {key: {'mean': float(np.mean(values)), 'p95': float(np.percentile(values,95))}
                             for key,values in stage_times.items()},
                'decoder': decoder, 'camera_correction': camera_correction,
