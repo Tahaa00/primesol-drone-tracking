@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 19:40 · Fixed the last clip that had a drone planned but never in view · Marc-Antoine (AI: Codex gpt-6.2-sol, Claude Sonnet 5.5 review)
+- **What:** each planned drone is now checked with the camera projection (at least 60 frames in view at 30 px or wider); a path that fails is replaced by a straight foreground crossing, with a final per-clip guard.
+- **Why it matters:** a clip with no visible drone gives no labels for tracking and monitoring; v3 had 1 of 8 clips like that.
+- **Proof:** 163 tests pass (1 new, failed before the fix on the real forest_09 scene); the broken clip re-rendered: 720 gt rows, drones labelled in all 360 frames, width p10/p50/p90 76/76/77 px.
+- **Slide idea:** none.
+- **Honest limits:** the fallback drone is a uniform ~76 px, so such clips add little size variety; the full 8-clip re-render and grade come in the next entry.
 ## 2026-11-21 19:00 · Every clip now has drones; half the drones make close, slow passes · Marc-Antoine (AI: Codex gpt-6.2-sol, Claude Sonnet 5.5 review)
 - **What:** `compose_scene.py` never plans 0 drones any more (retries other modes and depths, then a safe free path), and a `close_share` knob makes about half the drones short, slow, close passes (2-4 s, 1.5-4 m/s) that end at the frame edge or behind an obstacle.
 - **Why it matters:** a clip without a labelled drone is useless for tracking and monitoring, and close passes give realistic drone sizes (real clips: box width p50 79 px).

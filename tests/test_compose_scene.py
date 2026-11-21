@@ -1,3 +1,7 @@
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
@@ -73,3 +77,41 @@ def test_close_pass_can_end_behind_nearby_obstacle(scene):
     assert mask[round(y[-1]), round(x[-1])] == 255
     assert zc[-1] > scene["obstacles"][0]["dist_m"]
     assert 1.5 <= drone.speed_mps <= 4
+
+
+def test_demo_seed_400007_fallback_stays_in_frame(scene, monkeypatch):
+    # The demo run selected forest_09 for clip index 7. Use its cached scene
+    # and the job's planning inset when the optional photo assets are present.
+    margin = (288, 112)
+    scene_dir = next(
+        (p / "datasets/synth_assets_foldB_scene/bg_photo_scene"
+         for p in Path(__file__).resolve().parents
+         if (p / "datasets/synth_assets_foldB_scene/bg_photo_scene/forest_09_scene.json").is_file()),
+        None,
+    )
+    if scene_dir is not None:
+        source = json.loads((scene_dir / "forest_09_scene.json").read_text(encoding="utf-8"))
+        source["scene_dir"] = str(scene_dir)
+        bg = SimpleNamespace(cover=(3840, 2880, 2209, 1656, 0, 207), cb=(1104, 621))
+        scene = compose.SceneComposer(source, bg).output_camera_scene(with_masks=True, margin=margin)
+    else:
+        scene["size"] = [1344, 856]
+        scene["camera"].update(f_px=1913, cx=672, cy=428, horizon_y=117, pitch_deg=9.22)
+        scene["sky_mask"] = np.zeros((856, 1344), dtype=np.uint8)
+        scene["obstacles"] = [dict(type="tree", dist_m=6.0, bbox=[0, 0, 1344, 856])]
+
+    def no_layout(*args):
+        raise ValueError("No valid regular path")
+
+    monkeypatch.setattr(compose, "plan_path", no_layout)
+    c = dict(size_px_range=[74, 86], size_px=76.43, speed_mps=11.61,
+             exit_rate_per_min=1.16, seconds=12, close_share=0.5)
+    f_out = 2351.2
+    drones = compose.plan_drones(scene, np.random.default_rng(400007), c, 360, 30,
+                                 [{"w": 120}] * 2, [True, False], f_out, margin)
+    assert len(drones) == 2
+    width, height = scene["size"]
+    for drone in drones:
+        x, y, zc = Camera.from_scene(scene).project(drone.path)
+        in_frame = (x >= 0) & (x < width) & (y >= 0) & (y < height)
+        assert np.count_nonzero(in_frame & (zc > 0) & (f_out * drone.size_m / zc >= 30)) >= 60
