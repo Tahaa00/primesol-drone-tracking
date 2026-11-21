@@ -131,14 +131,26 @@ scores = bf.score(buf.stack(), boxes)  # xyxy pixels, float32 probabilities
 
 [eval_branchfilter.py](scripts/eval_branchfilter.py) accepts a collection, one sequence folder or a video path. It caches YOLO conf>=0.05 detections with source/weights metadata, compares baseline conf>=0.1 against CNN filtering with each model's frozen Fara val threshold, matches GT per frame with Hungarian IoU>=0.5, and writes `results.md`, `results.json` and `scored_<video>.npz`. Scored boxes have columns `frame,x1,y1,x2,y2,yolo,cnn` (1-based frame, zero-based xyxy). FP removal and TP loss count the exact baseline boxes removed, while recall/precision/F1 rematch each rule. G keeps YOLO≥0.5 directly and runs CNN only below that fixed design gate; GG repeats G with zero-shift global alignment. B, G and GG share the same frozen model-card threshold; B1 uses its own card. Every CNN rule scores at most 20 eligible boxes by YOLO confidence. Per-rule cap-hit percentages count frames where boxes were omitted. G/GG scores are saved in `scored_G_<video>.npz` and `scored_GG_<video>.npz`; existing B/B1 filenames are preserved. Unscored values are NaN. CPU CNN mean/p95 ms per decoded frame include empty frames; ms/patch is total time divided by actually scored boxes. No-GT removal/loss values are null. Use `--max-frames 150` for a smoke or `--no-gt` for counts/timings only. No practice thresholds, fused rules or per-video settings are selected.
 
-## One-command pipeline and radar backup
+## One-command pipeline and offline video
 
 [run_pipeline.py](scripts/run_pipeline.py) runs video decoding, YOLO detection,
 optional camera stabilization, sky ID recovery and six-column MOT writing in one command.
-Use an existing detector checkpoint; this command performs inference only.
+Use an existing detector checkpoint; this command performs inference only. It is
+headless and writes no video (the former `--demo`/`--demo-height` radar recording
+was removed; see [DECISIONS](docs/DECISIONS.md)).
 
 ```bash
-python scripts/run_pipeline.py --source "$VIDEO" --weights "$DETECTOR_PT" --out runs/demo/tracks.txt --demo runs/demo/radar.mp4 --device cpu
+python scripts/run_pipeline.py --source "$VIDEO" --weights "$DETECTOR_PT" --out runs/demo/tracks.txt --device cpu
+```
+
+Annotated videos are drawn afterwards from the finished MOT with
+[render_mot_video.py](scripts/render_mot_video.py): each box is drawn on its own
+frame number, so output-support buffering or backfill (which release boxes late)
+cannot shift boxes in time. H.264 when OpenCV provides it, otherwise MPEG-4.
+Tests: [test_render_mot_video.py](tests/test_render_mot_video.py).
+
+```bash
+python scripts/render_mot_video.py --video "$VIDEO" --mot runs/demo/tracks.txt --out runs/demo/tracked.mp4 --title "Pi 5 + Hailo-8"
 ```
 
 CNN filtering is opt-in: add `--cnn-model "$CNN_ONNX" --cnn-card "$CNN_CARD"`.
@@ -155,15 +167,14 @@ or drone count is assumed. This command currently uses Ultralytics inference;
 Pi Hailo inference is available through the optional `--hef` adapter below; hardware validation is reported separately.
 
 For an offline presentation backup, reuse the matching detection/camera-transform
-NPZ cache with its original video:
+NPZ cache with its original video, then draw the MOT with `render_mot_video.py`:
 
 ```bash
-python scripts/run_pipeline.py --source "$VIDEO" --cache "$DETECTION_CACHE" --out runs/backup/tracks.txt --demo runs/backup/radar.mp4
+python scripts/run_pipeline.py --source "$VIDEO" --cache "$DETECTION_CACHE" --out runs/backup/tracks.txt
+python scripts/render_mot_video.py --video "$VIDEO" --mot runs/backup/tracks.txt --out runs/backup/tracked.mp4
 ```
 
-The radar shows the image view (or stabilized sky coordinates with camera correction on), observed active IDs as
-dots and lost tracker predictions as hollow rings. Lost predictions never create
-output boxes. The MP4 is an offline backup, without audio. `--max-frames 150` makes
+`--max-frames 150` makes
 an explicitly partial preview. A JSON sidecar records processed frames, enabled
 stages, hardware and timing; cached replay FPS excludes detection/stabilization and
 must not be presented as detector or Pi throughput. Existing output is retained if
@@ -182,7 +193,7 @@ Tests: [test_pipeline.py](tests/test_pipeline.py). Scope and limits:
 The same command accepts a compiled detector HEF with `--hef`:
 
 ```bash
-python scripts/run_pipeline.py --source "$VIDEO" --hef "$DRONE_HEF" --out runs/pi/tracks.txt --demo runs/pi/radar.mp4
+python scripts/run_pipeline.py --source "$VIDEO" --hef "$DRONE_HEF" --out runs/pi/tracks.txt
 ```
 
 `--weights`, `--hef` and `--cache` are mutually exclusive. Hailo mode imports the
@@ -209,7 +220,7 @@ queue capacity; `--hailo-sync` selects the measured serial diagnostic path.
 Input/output buffers stay owned until their ordered consumer is finished, and
 outstanding jobs are fenced before device release. All stream/completion waits
 have finite 10-second deadlines. Throughput is reported for the complete decode/detection/stabilization/
-tracking/output loop, plus CNN/cloud/MP4 encoding when enabled; HEF configuration
+tracking/output loop, plus CNN/cloud when enabled; HEF configuration
 and model load are excluded. CNN/cloud stay disabled unless explicitly requested.
 Use the shared Pi benchmark lock and coordinate hardware access before measuring.
 A successful stock or cached replay result is not custom detector/CNN evidence.
@@ -229,7 +240,7 @@ Checked sources: [HailoRT 4.23 API](https://github.com/hailo-ai/hailort/blob/v4.
 and [license](https://github.com/hailo-ai/hailort/blob/v4.23.0/hailort/LICENSE).
 
 Hailo stage diagnostics in the JSON sidecar separate frame reads, detector,
-stabilization, optional CNN, tracking, writes and rendering. Asynchronous detector
+stabilization, optional CNN, tracking and writes. Asynchronous detector
 completion latency overlaps other work, so stage times must not be summed as
 frame processing time. End-to-end frame latency includes the ordered queue;
 throughput can exceed30 FPS while four queued frames produce roughly100ms latency.
@@ -241,13 +252,7 @@ identity assignments, so its throughput must not be promoted without its separat
 accuracy score. Short previews close their owned pipe before waiting for FFmpeg,
 avoiding a blocked decoder flush; malformed partial frames raise an error.
 
-Radar recording defaults to maximum720px height. Detection, CNN, stabilization
-and tracking keep the original frame; only the rendering copy is resized before
-drawing the HUD. Track boxes are projected to the render size, while radar view
-corners retain the original source-coordinate transform. The radar stays roughly
-300×210px at720p with readable legend and IDs. `--demo-height 0` keeps
-full resolution. Changing recording dimensions never rescales MOT coordinates.
-A recorded backup needs no graphical desktop; this command does not open a window.
+The pipeline needs no graphical desktop and does not open a window.
 
 Camera correction is explicit: `--camera-correction off` is the default, matching
 the shared ID-layer decision; `on` enables CameraMotion for fresh inference or
@@ -256,7 +261,7 @@ transforms with `blind=False`. The actual custom-HEF medium A/B supports this
 existing default: off IDF1 0.956802 versus on 0.830409, with the same frozen HEF,
 thresholds and tracker configuration. These Pi measurements used the tracker revision preceding PR #27.
 The later Pi comparison changed only the tracker in a copy of that pipeline. Its results are in [the hardware comparison](docs/PI_MAIN_MOTION_AB.md).
-The sidecar records the selected mode; recorded radar labels IMAGE or SKY accordingly.
+The sidecar records the selected mode.
 
 Historical cloud A/B/C scores (pooled0.721/0.633/0.633) used cached CameraMotion
 transforms, i.e. correction **on**. `eval_cloud.py` still uses those transforms;

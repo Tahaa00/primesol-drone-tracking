@@ -1016,3 +1016,28 @@ Same diagnosis-C RGB inputs, 20 evenly sampled frames per clip (60 total), Hunga
 Pooled throughput is total decoded frames / sum of live pipeline seconds; range01 decoded2599 frames, GT scoring covers2595. F1 scores emitted MOT boxes, not raw detector AP. Case2 defaults: gap15, before30, return60, IoU.5; all11 returns retained. Comparator scores/timings are prior measured Pi runs, not new reruns. IDs are observed and summed per clip, never assumed.
 
 Selected old run1 plus train-only SHA-bound calibration by highest pooled IDF1 (.809999 vs .407956); tie-break unnecessary. New flight has no GT and was not tuned on. Raw six-column Pi output and detection dump remain external in newvid; checksum, FPS/frame/ID/row counts are in report_e.md. No HEF, video or new-flight output committed. Host regression on Apple M3 Pro CPU:601 passed,7 skipped. No source/default changes or new dependencies; existing model export remains AGPL-3.0. External evidence: sanity_e_summary.json, pi/range01_e/manifest.json, pi/cache_run1_range01, pi/scored_range01 and pi/case2_range01.
+
+## Headless pipeline and output-support sweep — 2026-11-21 (Almoez, `task/remove-demo`)
+
+Raspberry Pi 5 + Hailo-8, HailoRT 4.23, Python 3.13.5, OpenCV 4.10.0, NumPy 2.2.4; OpenCV 4 threads / OpenBLAS 1; shared flock, SoC ≤60 °C before each run. Run1 576×1024 HEF `eb779871…` + `configs/run1_score_calibration.json`, OpenCV decoder, async inflight 4, camera/CNN/cloud off, `--motion-bridge on --active-velocity-evidence on --output-min-support-s 0.75`, headless. Medium practice clip (`b1d30045…`, 713 frames). Scored on Apple M4 CPU against `gt.txt` (IoU 0.5).
+
+| Pi run | E2E FPS | p50/p95 ms | IDF1 | MOTA | IDsw | IDs | Det F1 | FP | misses | same-ID returns | MOT SHA256 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| main `b7f1b73` | 82.812 | 48.08/49.69 | 0.9437 | 0.8915 | 0 | 2 | 0.9437 | 14 | 70 | 1/1 | `71e8f131…` |
+| `task/remove-demo` (no `--demo`) | 82.500 | 48.34/49.90 | identical | | | | | | | | `71e8f131…` |
+
+The branch MOT is byte-identical to main, and the main MOT is byte-identical to the Mac replay of the calibrated run1 cache with the same flags. Temperatures 49.4→62.6 °C and 51.0→64.2 °C; current-throttle bits stayed clear (0xe0000 = historical flags). `--demo` now exits with an argparse error. `render_mot_video.py` on the Pi drew all 718 rows into a 713-frame 1920×1080 H.264 file (rendering is offline, after the timed run; not part of FPS). One timing observation per build; the 0.38 % FPS difference is not a claimed speed change.
+
+Output-support sweep, Apple M4 CPU replay of the calibrated run1 Pi caches (three practice clips, bridge + velocity evidence on, only `output_min_support_s` varied; 0.75 reproduces the recorded combo pooled IDF1 .891092):
+
+| support s | frames | IDF1 | MOTA | IDsw | IDs out | Det F1 | FP | misses | returns | easy/medium/hard IDF1 |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 0 – 0.3 | 0–9 | 0.8822 | 0.8067 | 3 | 13 | 0.8971 | 113 | 579 | 6/11 | 0.933/0.921/0.843 |
+| 0.4 | 12 | 0.8846 | 0.8117 | 3 | 11 | 0.8995 | 95 | 579 | 6/11 | 0.933/0.926/0.846 |
+| 0.5 | 15 | 0.8863 | 0.8153 | 3 | 10 | 0.9012 | 82 | 579 | 6/11 | 0.933/0.934/0.846 |
+| 0.6 | 18 | 0.8883 | 0.8195 | 3 | 9 | 0.9033 | 67 | 579 | 6/11 | 0.933/0.944/0.846 |
+| **0.75** | 23 | **0.8911** | **0.8253** | 3 | 8 | **0.9061** | 46 | 579 | 6/11 | 0.933/0.944/0.851 |
+| 1.0 | 30 | 0.8950 | 0.8175 | 2 | 7 | 0.9013 | 46 | 608 | 6/11 | 0.951/0.944/0.851 |
+| 1.5 | 45 | 0.9006 | 0.8178 | 0 | 6 | 0.9006 | 26 | 629 | 6/11 | 0.951/0.944/0.860 |
+
+Below 0.75 s only false boxes return (misses constant at 579); above it real drone boxes are dropped (misses +29 / +50) while IDF1 and switches improve. 0.75 s has the best MOTA and detection F1. These clips were used to design the feature, so the 1.0/1.5 gains are not independent evidence; keep 0.75. Output support adds no delay to the scored file: held boxes are written with their own frame numbers.

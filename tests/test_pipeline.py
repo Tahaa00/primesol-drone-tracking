@@ -33,24 +33,28 @@ def fixture_cache(tmp_path, n=12, width=160):
     return path
 
 
-def test_cached_pipeline_matches_existing_tracker_and_records_video(tmp_path):
+def test_cached_pipeline_matches_existing_tracker_and_writes_no_video(tmp_path):
     source, cache = fixture_video(tmp_path), fixture_cache(tmp_path)
-    output, baseline, demo = tmp_path/'tracks.txt', tmp_path/'baseline.txt', tmp_path/'demo.mp4'
-    summary = run_pipeline(source, output, cache=cache, demo=demo, demo_height=60)
+    output, baseline = tmp_path/'tracks.txt', tmp_path/'baseline.txt'
+    before = set(tmp_path.iterdir())
+    summary = run_pipeline(source, output, cache=cache)
     replay_cache(cache, baseline, TrackerConfig())
     assert output.read_bytes() == baseline.read_bytes()
     assert summary['rows'] > 0
+    assert summary['frames'] == 12
     assert summary['cloud_enabled'] is False
     assert summary['cnn_enabled'] is False
     assert summary['mode'] == 'cached replay'
+    assert 'render' not in summary['stage_ms'] and 'demo_size' not in summary
     assert all(len(line.split(',')) == 6 for line in output.read_text().splitlines())
-    cap = cv2.VideoCapture(str(demo))
-    count = 0
-    while cap.read()[0]:
-        count += 1
-    cap.release()
-    assert count == summary['frames'] == 12
-    assert summary['demo_size'] == [80,60]
+    # Headless: only the MOT, its JSON sidecar and the replay baseline are new.
+    assert set(tmp_path.iterdir()) - before == {output, output.with_suffix('.txt.json'), baseline}
+
+
+@pytest.mark.parametrize('flag', [['--demo', 'radar.mp4'], ['--demo-height', '720']])
+def test_cli_rejects_removed_demo_video_options(flag):
+    with pytest.raises(SystemExit):
+        main(['--source', 'video.mp4', '--out', 'tracks.txt', '--cache', 'cache.npz', *flag])
 
 
 def test_bad_cache_cannot_replace_previous_output(tmp_path):
@@ -95,9 +99,8 @@ def test_scratch_cleanup_error_preserves_pipeline_failure_and_closes_decoder(tmp
 def test_decoder_shutdown_failure_preserves_published_outputs(tmp_path, monkeypatch):
     import run_pipeline as module
     source, cache = fixture_video(tmp_path), fixture_cache(tmp_path)
-    output, demo = tmp_path / 'tracks.txt', tmp_path / 'demo.mp4'
+    output = tmp_path / 'tracks.txt'
     output.write_text('previous result\n')
-    demo.write_bytes(b'previous recording')
 
     class Decoder(module.VideoFrames):
         def __exit__(self, *args):
@@ -106,10 +109,9 @@ def test_decoder_shutdown_failure_preserves_published_outputs(tmp_path, monkeypa
 
     monkeypatch.setattr(module, 'VideoFrames', Decoder)
     with pytest.raises(RuntimeError, match='decoder shutdown failed'):
-        run_pipeline(source, output, cache=cache, demo=demo)
+        run_pipeline(source, output, cache=cache)
 
     assert output.read_text() == 'previous result\n'
-    assert demo.read_bytes() == b'previous recording'
     assert not list(tmp_path.glob('*.partial*'))
 
 
@@ -172,7 +174,7 @@ def test_hailo_inference_failure_preserves_output_and_removes_partial(tmp_path):
     output=tmp_path/'tracks.txt'
     output.write_text('existing result\n')
     with pytest.raises(RuntimeError,match='inference failed'):
-        run_pipeline(fixture_video(tmp_path),output,detector=Detector(),demo=tmp_path/'demo.mp4')
+        run_pipeline(fixture_video(tmp_path),output,detector=Detector())
     assert output.read_text()=='existing result\n'
     assert not list(tmp_path.glob('*.partial*'))
 
