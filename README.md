@@ -325,3 +325,8 @@ event protocol; it performs no tuning.
 Task: [tasks/reentry-cal500-cache.md](tasks/reentry-cal500-cache.md).
 Coverage: [tests/test_reentry_diagnosis.py](tests/test_reentry_diagnosis.py) and
 [tests/test_pipeline.py](tests/test_pipeline.py).
+
+Oracle detector ceiling (analysis only; reused practice data, not blind):
+[report summary](docs/ORACLE_TEST.md), [GT cache generator](scripts/oracle_detections.py),
+[study runner](scripts/eval_oracle.py), [tests](tests/test_oracle_detections.py),
+[task](tasks/oracle-detector-test.md), [handoff](.agent/codex-report.md).

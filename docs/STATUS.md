@@ -1,5 +1,7 @@
 # STATUS
 
+- Oracle detector ceiling — Tahaa00, `task/oracle-detector-test`: analysis complete; baseline reproduced, 27 study rows, 493 tests passed/seven skipped; no src/default changes. Scope: scripts/oracle_detections.py, scripts/eval_oracle.py, tests/test_oracle_detections.py, docs/ORACLE_TEST.md, tasks/oracle-detector-test.md, .agent/codex-report.md, README.md and required STATUS/RESULTS/LEARNINGS/PRESENTATION_LOG records. External caches, predictions and full report under oracle output directory. Baseline gate passed; full report complete; git pull, staging and commit blocked by shared metadata sandbox; no push/merge.
+
 - Cal500 detection cache and return diagnosis — Tahaa00, `task/reentry-cal500-cache`: capture/replay/diagnosis complete; 439 host tests passed, eight skipped. Local commit pending Git metadata sandbox access. Scope: scripts/run_pipeline.py, scripts/diagnose_reentries.py, tests/test_pipeline.py, tests/test_reentry_diagnosis.py, tasks/reentry-cal500-cache.md, README.md and required evidence logs. Actual Pi capture under shared lock, external caches/diagnosis; no training or tracker tuning.
 
 Claim a task here **before** you start. One owner per task. Update when done or blocked.
