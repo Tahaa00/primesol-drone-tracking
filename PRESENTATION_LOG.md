@@ -1,3 +1,28 @@
+## 2026-11-21 16:01 · Kept training footage out of the pooled Case 2 comparison · Taha
+- **What:** The benchmark guide and teammate handoff identify which checkpoints qualify for a three-clip held-out comparison.
+- **Why it matters:** The interim B960 detector saw easy and medium during training. Including those clips would mix training performance with held-out results.
+- **Proof:** The model card records the overlap. On Mac arm64, 373 tests passed and two saved prediction sets scored against the same 11 labeled returns.
+- **Slide idea:** Show the three clip names alongside the checkpoint's training split.
+
+## 2026-11-21 15:56 · Preserved calibration and Case 2 evidence together · Waleed (AI: Codex GPT-6)
+- **What:** integrated the new calibration records from main and kept the measured Case 2 comparison.
+- **Why it matters:** the team can trace detector calibration and returning-drone IDs to their respective runs.
+- **Proof:** Windows Intel Core i5-1145G7 CPU, 358 tests passed, 13 failed, and 2 skipped. The test outcomes match the previous verified branch run.
+- **Slide idea:** cite the appropriate measurement for each detector and tracker configuration.
+
+## 2026-11-21 15:54 · Rechecked the Case 2 benchmark on current main · Waleed (AI: Codex GPT-6)
+- **What:** brought the team's latest tracking defaults into the benchmark branch and kept both presentation records.
+- **Why it matters:** teammates can review the benchmark alongside the latest tracker changes.
+- **Proof:** Windows Intel Core i5-1145G7 CPU, updated branch 358 tests passed, updated main 351 passed, and both had the same 13 failures and 2 skips.
+- **Slide idea:** use the shared quick-test detections to show which tracker retained the original ID.
+
+## 2026-11-21 15:50 · Measured how often returning drones keep their ID · Waleed (AI: Codex GPT-6)
+- **What:** compared BoT-SORT and SkyTracker using the same YOLO detections and all labeled returns, with a reusable benchmark and teammate handoff.
+- **Why it matters:** shows whether the same drone can be tracked after leaving the picture.
+- **Proof:** Windows Intel Core i5-1145G7 CPU, quick-test practice videos: 1/11 IDs retained by BoT-SORT versus 5/11 and 6/11 by SkyTracker with camera correction off and on. Seven new tests passed. Full suite: 351 passed, 13 failed, 2 skipped, with the same failed tests on base main.
+- **Slide idea:** show the matched return counts beside one frame where SkyTracker kept the original ID.
+- **Honest limits:** practice footage and quick-test weights. Marc's and Waleed's final checkpoints and live Pi speed still need their own measurements.
+
 ## 2026-11-21 15:51 · Clarified validation and timing boundaries · Taha (AI: Codex GPT-6)
 - **What:** stated exactly what the compiler timers include and identified the HUD validation as a 150-frame prefix check.
 - **Why it matters:** keeps the measured track and monitor evidence precise.
