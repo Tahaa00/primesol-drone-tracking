@@ -1,8 +1,72 @@
+## 2026-11-21 14:24 · Reconciled Pi deployment records with the current pipeline · Taha (AI: Codex GPT-6)
+- **What:** resolved shared documentation conflicts while preserving both the current detector/tracker work and Pi benchmark records.
+- **Why it matters:** the measured hardware fallback and remaining custom compilation step stay reviewable alongside the team's latest work.
+- **Proof:** Mac arm64, Python 3.13: 203 tests passed, 6 skipped; compiler, benchmark and tracker syntax checks passed.
+- **Slide idea:** show the pipeline with a measured stock Pi fallback and clearly marked custom compile checkpoint.
+- **Honest limits:** custom HEF unavailable; DFC 3.33 and an x86 compiler session are still needed.
+
+## 2026-11-21 14:30 · Drone IDs survive close passes; reviewed and checked for overfitting · Taha (AI: Codex gpt-6.1-sol + Antigravity, reviewed by Claude)
+- **What:** sky-coordinate tracker with joint re-entry matching; cross-model review fixed 8 bugs (incl. two crossing drones being merged into one box); leave-one-video-out tuning check.
+- **Why it matters:** a drone that leaves and comes back keeps its ID, and two drones crossing both stay visible. That is what the CTOs will test with 5-10 drones.
+- **Proof:** Mac arm64 CPU, practice videos: IDF1 0.487 → 0.721, ID switches 36 → 4, IDs 63 → 9 (BoT-SORT baseline → ours); held-out LOO IDF1 0.819 vs shared 0.820; tracker 0.16 ms/frame; 142 tests pass; docs/RESULTS.md.
+- **Slide idea:** BoT-SORT vs ours on the medium clip: drone exits the right edge and returns, 1 ID vs new ID; plus a crossing clip with 2 boxes kept.
+- **Honest limits:** only 3 practice videos; hard video still has 4 switches from a near-threshold re-entry cascade; no appearance cue yet; end-to-end and Pi FPS not re-measured.
+
+## 2026-11-21 14:08 · Drone confidence checker trains on Colab GPU · Taha (AI: Codex wrote it, Claude reviewed)
+- **What:** one resumable Colab notebook mines patches (harder false-alarm examples at YOLO conf 0.001), trains the three-frame and one-frame checkers, and scores them on the practice videos.
+- **Why it matters:** full-data training on a GPU instead of a laptop, so the false-alarm numbers we show for track and monitor come from the real model.
+- **Proof:** `notebooks/train_cnn_colab.ipynb`; Mac partial run (3 epochs, stopped): Fara val AUC 0.960, 98.0% recall, 69% negatives rejected.
+- **Slide idea:** before/after false alarms per minute with the same recall, three-frame vs one-frame.
+- **Honest limits:** Colab results pending; Pi/Hailo timing not measured.
+
+## 2026-11-21 13:36 · Faster drone confidence checks with a fixed gate · Taha (AI: Codex GPT-6)
+- **What:** made image crops cheaper, added a fixed confidence gate and workload cap, and preserved patch selections for fast recropping.
+- **Why it matters:** reduces checking time for track and monitor while keeping false-alarm comparisons reproducible.
+- **Proof:** Mac M3 CPU: 84 tests passed; 16-box crop time 34.02→4.71 ms; easy-video 150-frame CNN mean B/G/GG 1.92/0.13/0.09 ms per frame.
+- **Slide idea:** show identical boxes with the crop-time reduction and the fixed-gate timing comparison.
+- **Honest limits:** smoke model did not reduce false alarms; full Fara accuracy and Pi/Hailo timing remain unmeasured.
+
+## 2026-11-21 13:30 · Check tuning across held-out videos · Taha (AI: Codex gpt-6)
+- **What:** replayed a three-knob grid with one practice video held out at a time and measured single-knob resets.
+- **Why it matters:** exposes fragile tuning before we track and monitor unfamiliar drone footage.
+- **Proof:** Darwin arm64 CPU: 288 replays in 76.712 s; LOO mean IDF1 0.688 versus final 0.770; final ranks 28/96; 105 tests passed; docs/RESULTS.md.
+- **Slide idea:** show held-out easy/medium/hard scores alongside shared final settings, including the hard-video regression.
+- **Honest limits:** only three previously used videos; cached replay measures neither live speed nor independent generalization.
+
+## 2026-11-21 13:21 · Fewer broken drone identities on real video · Taha (AI: Codex gpt-6)
+- **What:** added re-entry evidence lifecycle hooks and fixed duplicate detections, weak tentative confirmation and inconsistent motion handling using three shared settings.
+- **Why it matters:** helps track and monitor returning drones with fewer identity switches and measured evidence for the judges.
+- **Proof:** Mac arm64 CPU, practice: IDF1 0.743, MOTA 0.784, 2 switches, 9 IDs, DetF1 0.890; tracker 0.106 ms/frame; 105 tests passed; per-video results in docs/RESULTS.md.
+- **Slide idea:** compare BoT-SORT / untuned / final: 36 / 27 / 2 switches, beside the same leave-and-return clip.
+- **Honest limits:** 9 IDs for 6 GT IDs, persistent clutter and close-overlap ambiguity; extra videos have no GT and lose 8 output frames; live/Pi speed is not measured.
+
+## 2026-11-21 13:10 · Three-frame drone confidence checker ready for full training · Taha (AI: Codex GPT-6)
+- **What:** added an aligned three-frame CNN checker, Fara-only patch mining and threshold selection, static ONNX exports, and an evaluation with a one-frame comparison.
+- **Why it matters:** gives us a measurable way to reduce false alarms while preserving drone boxes for track and monitor.
+- **Proof:** Mac arm64 CPU: 58 tests passed; 200 images per split and one training epoch completed; Fara smoke val retained 98.13% of positives, rejected 6.15% of negatives; easy-video 150-frame CNN mean 4.94 ms/frame.
+- **Slide idea:** compare YOLO and CNN confidence on a branch crop and a moving drone, alongside recall and false-alarm counts.
+- **Honest limits:** smoke only: easy-video baseline FP removal was 0%, and the lower YOLO cutoff added false boxes; full training, Pi timing and Hailo compilation remain unmeasured.
+
+## 2026-11-21 13:10 · Recover drone IDs after a gap · Taha (AI: Codex gpt-6)
+- **What:** added a sky-coordinate tracker with joint ID recovery, a cache-only evaluator, and synthetic tests at different frame rates.
+- **Why it matters:** helps track and monitor the same drones after they leave and return, with comparable evidence for the judges.
+- **Proof:** Mac arm64 CPU: 77 tests passed; 10 synthetic drones averaged 0.245 ms/frame (p95 0.262), measured over 3,000 frames; GT/no-GT smoke recovered 1 ID across a 2-second gap.
+- **Slide idea:** show a drone leave and return with its ID, beside the tracker latency and later practice-video scores.
+- **Honest limits:** practice-video accuracy, real stabilization latency, end-to-end FPS and Pi performance are not measured; appearance and belief-grid hooks are empty.
+
+
+## 2026-11-21 12:20 · One-command tracking baseline (ByteTrack + BoT-SORT) · Taha (AI: Codex gpt-6.1-sol wrote it, Claude Opus reviewed)
+- **What:** one command scores any YOLO weights with ByteTrack or BoT-SORT on the practice videos, or re-scores saved MOT files (`--score-dir`) so every teammate's numbers are comparable.
+- **Why it matters:** we can now prove each change improves stable IDs (IDF1, ID switches) and speed, instead of guessing.
+- **Proof:** v8s weights, imgsz 832, conf 0.1, Apple MPS, 3 practice videos: ByteTrack IDF1 0.373, MOTA 0.658, 51 IDSW, 67.5 FPS; BoT-SORT IDF1 0.487, MOTA 0.724, 36 IDSW, 48.0 FPS. 41 tests passed.
+- **Slide idea:** "baseline" bar chart (IDF1, ID switches) that later bars (re-ID, tuned Kalman) beat.
+- **Honest limits:** 72 predicted IDs for 6 real drones: baseline IDs fragment a lot; MPS numbers, not Pi/Hailo.
+
 # Presentation log
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
-## 2026-11-21 14:28 · Located and checked the existing detector exports · Taha (AI: Codex GPT-6)
+## 2026-11-21 14:23 · Located and checked the existing detector exports · Taha (AI: Codex GPT-6)
 - **What:** found existing ONNX exports missed by the first search and corrected the deployment handoff.
 - **Why it matters:** the detector export is ready for compiler translation once the matching compiler environment is available.
 - **Proof:** two ONNX graphs pass structural checks; 576×1024 export matches all six expected detection heads; host tests 44 passed, 4 skipped.
@@ -37,6 +101,39 @@ For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. E
 - **Slide idea:** show the export, calibration and compile checkpoints beside the Pi demo.
 - **Honest limits:** DFC and device performance not measured; default-engine NMS is not verified as on-chip.
 
+## 2026-11-21 13:45 · Quick test found 6,438 missing training images; fixed · Waleed (AI: Claude)
+- **What:** the first real quick test of the training notebook showed that only one of the three external drone sets was unpacked; each set now gets its own "unpacked" marker, and training stops if more than 2% of the listed images are missing.
+- **Why it matters:** without the fix the full run would have trained on about 6,400 fewer external images than planned (Svanström birds/planes and Anti-UAV), silently.
+- **Proof:** quick test on A100, real-only, 3 epochs on 2,000 images: mAP50 0.707, small-drone recall 0.89 (283/318), practice videos detection F1 0.98 / 0.88 / 0.70 (easy/medium/hard), IDF1 0.52 / 0.43 / 0.50 with stock BoT-SORT, 22-30 FPS end to end on the A100; ONNX 576x1024 export passed. Log line "missing files: 6438" before the fix.
+- **Slide idea:** "test before you burn 6 GPU hours": the quick test that caught the bug.
+- **Honest limits:** 3-epoch numbers only; re-entry same-ID rate is 0 with stock BoT-SORT (our re-entry layer is not in this notebook yet).
+
+## 2026-11-21 13:20 · Train with or without synthetic images · Waleed (AI: Claude)
+- **What:** one switch in the training notebook (`USE_SYNTH`) trains the detector with or without our synthetic drone images, and each version saves to its own run folder.
+- **Why it matters:** we can show the judges whether pasting synthetic drones onto Pixel frames actually improves detection and tracking, instead of assuming it.
+- **Proof:** settings change only; repo tests `python -m pytest -q tests` 39 passed, 2 not run (Ultralytics not installed in this cloud container). Comparison scores: not measured yet.
+- **Slide idea:** two bars per practice video: real only vs real + synthetic (IDF1, detection F1).
+- **Honest limits:** running both costs two training runs (about 40 Colab units each on an A100 for 6 h).
+
+## 2026-11-21 13:05 · Extra public drone datasets checked and ranked · Waleed (AI: Claude)
+- **What:** we reviewed about 30 public drone, bird and multi-drone datasets against their own pages, papers or repos and ranked them against the test footage (ground-filmed Pixel, small drones, open sky) in `docs/research/DATASETS.md`, with a Top 3 to add (MAV-VID, FBD-SV-2024 birds, MCL USC) and a rejected list with one-line reasons.
+- **Why it matters:** more of the right data means fewer missed small drones and fewer false alarms on birds, and every licence is written down, so the judges and Fara can see what the detector learned from.
+- **Proof:** every row links its source and is marked checked or UNVERIFIED; Fara's data stays about 46% of the training list (computed from documented counts). Repo tests: `python -m pytest -q tests` 39 passed, 2 not run because Ultralytics is not installed in this cloud container (docs-only change).
+- **Slide idea:** a "what our detector learned from" table: Fara data first, then external drones, bird negatives and synthetic drones, with licence ticks.
+- **Honest limits:** no free ground-filmed multi-drone set with track IDs arrives today; none of the new sets is trained on yet; MAV-VID's zip size and licence are not stated by its authors.
+
+## 2026-11-21 12:35 · No fixed drone count, export follows the real video, comparable scores · Waleed (AI: Claude)
+- **What:** after a team review, the training notebook (now v4) always writes six columns, sizes the Hailo export from the practice videos instead of assuming 16:9, finds the video whatever its file name, and also scores with `scripts/eval_mot.py`; our re-entry rules now learn how many drones there are instead of assuming 2.
+- **Why it matters:** the system does not break if the final test has more drones or a different video shape, and our numbers line up with the team's baseline score.
+- **Proof:** re-entry simulation on the 3 practice videos (simulated detections, 3 seeds, laptop CPU): IDF1 easy 0.887, medium 0.874, hard 0.857 with the count learned vs 0.887 / 0.874 / 0.842 when told the true count; fake 2/6/10-drone clips within 0.03 IDF1. Notebook CPU smoke test passed (odd video name, repo scorer, export shape). Repo tests: `python -m pytest -q tests` 24 passed (cloud Linux x86, Python 3.13).
+- **Slide idea:** "We never tell the tracker how many drones there are": one row per video, learned vs told.
+- **Honest limits:** simulated detections, not the real detector; the 3 real videos all have 2 drones, so more-drone behaviour is only tested on our fake clips.
+## 2026-11-21 12:05 · One training notebook for the detector, explained for the team · Waleed (AI: Claude)
+- **What:** one Colab notebook now fine-tunes YOLOv8s at 1024 px on Fara's data plus external and synthetic drone images, then tracks and scores the three practice videos and exports a 576x1024 ONNX for the Hailo-8; `docs/TRAINING.md` explains every setting in plain words.
+- **Why it matters:** the whole team, and Fara, can see exactly what the detector learned from and how it was trained, and the export is already in the shape the Pi needs.
+- **Proof:** CPU smoke test on a tiny fake dataset: all cells ran, a simulated disconnect resumed at the right epoch, ONNX export passed the checker. Repo tests: `python -m pytest -q tests` 24 passed (cloud Linux x86, Python 3.13; no code changed). Real training metrics: not measured yet.
+- **Slide idea:** a table "what the detector saw": Fara data, Pixel frames x3, external sets, synthetic drones, negatives (birds, planes).
+- **Honest limits:** no real-data mAP, tracking scores or Pi FPS yet; YOLO11s (option B) not trained.
 ## 2026-11-21 10:45 · MOT output trimmed to the 6 columns organisers read · Taha (AI: Claude Opus 5.5 review, Codex gpt-6.1-sol)
 - **What:** tracker output is exactly `frame,id,left,top,width,height` (6 columns), as the organisers confirmed only these are read. No confidence, no extra fields, no option to add them.
 - **Why it matters:** our submission file matches exactly what the scorer reads, and our own evaluator now scores 6-column predictions against Fara's 9-column gt (motmetrics' loader silently dropped every row of a 6-column file before).

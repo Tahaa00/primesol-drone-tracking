@@ -15,6 +15,8 @@ Ultralytics uses [AGPL-3.0](https://github.com/ultralytics/ultralytics/blob/main
 
 Start with [AGENTS.md](AGENTS.md). Results: [docs/RESULTS.md](docs/RESULTS.md).
 
+Current detector training run (YOLOv8s, Colab A100): [notebooks/train_yolo_colab_v4.ipynb](notebooks/train_yolo_colab_v4.ipynb), explained for the team in [docs/TRAINING.md](docs/TRAINING.md).
+
 After cloning, turn the commit hook on once: `git config core.hooksPath .githooks` (every commit then needs an entry in `PRESENTATION_LOG.md`, see `AGENTS.md` §1).
 
 Contract tests: [tests/test_mot_format.py](tests/test_mot_format.py). Stack decisions: [docs/DECISIONS.md](docs/DECISIONS.md).
@@ -36,3 +38,58 @@ The HEF must expose one NHWC image input and one HAILO_NMS_BY_CLASS output; RGB 
 Stock multi-class HEFs track all classes together; use the one-class drone HEF for the drone demo.
 Placeholder tracker: [src/primesol/simple_track.py](src/primesol/simple_track.py); synthetic ID tests: [tests/test_simple_track.py](tests/test_simple_track.py).
 Task scope: [tasks/hailo-pi.md](tasks/hailo-pi.md). Stock-model Pi throughput is measured in docs/RESULTS.md; custom drone HEF performance remains unmeasured.
+## Baseline evaluation
+
+```bash
+python scripts/baseline_eval.py --weights weights/best.pt --videos data/practice --tracker configs/bytetrack_drone.yaml
+python scripts/baseline_eval.py --weights weights/best.pt --videos data/practice --tracker configs/botsort_drone.yaml
+python scripts/baseline_eval.py --score-dir runs/baseline/best_832 --videos data/practice
+```
+
+Each sequence folder should contain `video.mp4` (preferred), or a single other `.mp4`, `.avi`, or `.mov` video; `preview*` files are ignored. Optional ground truth is `gt/gt.txt` or `gt.txt`. Outputs default to `runs/baseline/<weights stem>_832`: six-column MOT files, `results.md`, and `results.json`. Missing GT produces timing only.
+
+Both tracker configs load in Ultralytics 8.3.253 without changing tuning. Reports record the tracker config path and its YAML `tracker_type`.
+
+Score-only mode requires `--score-dir DIR` instead of `--weights` and skips inference. Supply `<sequence folder>.txt` files with 6, 7, or 9 comma-separated MOT columns (`frame,id,left,top,width,height[,conf[,cls,vis]]`). Empty or missing predictions count as all misses for sequences with GT. The same metric code scores both modes; FPS and latency display `-` in score-only mode. Its default output is `runs/baseline/score_<dirname>`, and the report header records `score_dir` instead of weights.
+
+Options: `--tracker configs/bytetrack_drone.yaml --out runs/baseline/example --imgsz 832 --conf 0.1 --device auto --iou 0.5`. Add `--save-video` for annotated MP4s. Auto device selects MPS, then CUDA, then CPU. FPS includes decode, inference, tracking and MOT writing; the first ten frames per sequence are excluded unless the video has ten frames or fewer. Annotation and encoding are excluded. Overall scores aggregate GT sequences with motmetrics; overall timing includes every sequence. Metrics use fractions, and MOTP is mean matched IoU distance (lower is better).
+
+Implementation: [scripts/baseline_eval.py](scripts/baseline_eval.py), [src/primesol/evaluation.py](src/primesol/evaluation.py). Regression tests: [tests/test_baseline_eval.py](tests/test_baseline_eval.py). Task: [tasks/baseline-eval.md](tasks/baseline-eval.md).
+
+## CNN branch filter
+
+A small post-YOLO checker gives each box a drone probability using three aligned grayscale frames. Runtime: [branchfilter.py](src/primesol/branchfilter.py); training-only network: [cnn_model.py](src/primesol/cnn_model.py). The [task](tasks/cnn-filter.md) lists the scope and acceptance checks. Synthetic regressions: [test_branchfilter.py](tests/test_branchfilter.py).
+
+Set `FARA_YOLO_DATA` to the cleaned split directory and `FARA_YOLO_WEIGHTS` to the existing YOLO weights. Set `CNN_OUT` to a directory **outside this repository**. Dependencies are the existing training environment (Torch, Ultralytics, NumPy, OpenCV, ONNX, SciPy and MOT evaluation dependencies); runtime needs only NumPy/OpenCV, with ONNX Runtime optional. Ultralytics remains AGPL-3.0; no additional dataset or pretrained CNN is introduced.
+
+```bash
+python scripts/cnn_make_patches.py --data "$FARA_YOLO_DATA" --weights "$FARA_YOLO_WEIGHTS" --out "$CNN_OUT/patches"
+python scripts/cnn_make_patches.py --data "$FARA_YOLO_DATA" --recrop-from "$CNN_OUT/patches" --out "$CNN_OUT/recropped"
+python scripts/cnn_train.py --data "$CNN_OUT/patches" --out "$CNN_OUT/three" --epochs 20
+python scripts/cnn_train.py --data "$CNN_OUT/patches" --out "$CNN_OUT/one" --frames 1 --epochs 20
+python scripts/eval_branchfilter.py --videos "$FARA_PRACTICE_VIDEOS" --weights "$FARA_YOLO_WEIGHTS" --model "$CNN_OUT/three" --model-1 "$CNN_OUT/one" --out "$CNN_OUT/eval"
+python scripts/bench_branchfilter.py --model "$CNN_OUT/three/model.onnx"
+python scripts/bench_branchfilter.py --model "$CNN_OUT/three/model.onnx" --box-sides 60 100 180
+```
+
+Patch mining supports `--limit 200` (source images per split, seeded sample), `--device cpu`, and cached YOLO predictions at conf 0.01/imgsz 832. It verifies every source against `split_report.json`, finds earlier frames within three frame numbers in the same recording/prefix, and repeats the oldest at sequence start. Isolated images repeat the current frame. Positives include each eligible GT box plus three window jitters by default; negatives are hard YOLO false boxes, high-Laplacian-variance texture windows and flat windows. The target is three negatives per positive; at least 40% are hard when available. `stats.json` explicitly reports shortages. NPZ metadata includes `is_seq`, recording `group`, source-box longest side in pixels (`size`), `neg_type`, chosen `box` (float32 N×4), and `src` (image path relative to the dataset root). `--recrop-from` reuses these selections and every metadata array, recomputes only X, and copies YOLO caches; it needs the same split manifest and no detector weights. Outputs created before box/src were saved require fresh mining once. Only selected crops are rendered, through the same runtime `make_patches`, using a temporary disk-backed array.
+
+The trainer defaults to seed 0, batch 256 and 20 epochs, and selects the checkpoint by negative rejection at >=98% Fara val positive recall (AUC breaks ties). The final threshold and grouped metrics use the exported CPU ONNX scores on **Fara val only**, with a small recorded numerical margin for CPU backend rounding. A one-epoch smoke checks plumbing; it does not establish useful drone/clutter separation. `model_card.json` records the threshold, metrics by negative type and sequence flag, model hashes, training hardware and export comparison. `calib_500.npy` contains 250 positive and 250 negative TRAIN patches in uint8 NHWC layout (sampling with replacement if a smoke split is too small).
+
+ONNX inputs are **float32 NCHW, values 0..255**, with temporal channels oldest first; normalization is inside the network. Exports are static `1x3x64x64` and `16x3x64x64`, opset 11; output is one logit per patch. Hailo DFC compilation is still to be verified on x86 Linux. Quantization may change the operating point and requires Fara val recall verification. The one-frame ablation expects current-frame repetition in all channels.
+
+```python
+from primesol.branchfilter import BranchFilter, FrameBuffer
+
+bf = BranchFilter(model_path)
+buf = FrameBuffer()
+buf.push(gray)  # uint8 full-resolution grayscale; push every decoded frame
+scores = bf.score(buf.stack(), boxes)  # xyxy pixels, float32 probabilities
+# Keep scores >= the threshold in model_card.json; scores become confidence.
+```
+
+`prev_shift=(dx,dy)` is optional previous-to-current camera translation; a `(2,2)` array supplies oldest-to-current and previous-to-current translations separately. Weak local correlation uses this fallback, otherwise zero. `align="global"` skips correlation and uses the motion directly (zero when absent). Local phase alignment searches a 1.5x crop with a Hanning window and rounds sampling shifts to pixels. Window sides follow `s=2*max(w,h); side=32 if s<48 else min(512,64*round(s/64))`, allowing integer INTER_AREA shrinking and INTER_LINEAR 2× upscaling. Reflect padding handles image edges. `score(...,conf=yolo_conf,max_boxes=20)` scores the highest confidence boxes, leaves others NaN, and sets `last_capped` if any were omitted. `last_ms` and `total_ms` include patches, alignment, selection, inference and sigmoid. ONNX Runtime uses CPU and pads to the exported batch if needed; larger box counts use one OpenCV DNN forward with a reshaped batch. Runtime imports no Torch or Ultralytics.
+
+[bench_branchfilter.py](scripts/bench_branchfilter.py) measures one- and three-frame patch preparation and complete scoring for 1, 2, 4, 8 and 16 boxes on seeded 1920x1080 texture. It uses one OpenCV thread, 10 warmup calls and the mean of 100 timed calls per case (`--iterations` / `--warmup` override these). Interior crops use slices; alignment correlates a 64x64 current window inside a 96x96 search canvas, then scales motion back to sample full-resolution pixels. Existing checkpoints still load, but this alignment change requires renewed Fara validation before reusing a trained operating threshold.
+
+[eval_branchfilter.py](scripts/eval_branchfilter.py) accepts a collection, one sequence folder or a video path. It caches YOLO conf>=0.05 detections with source/weights metadata, compares baseline conf>=0.1 against CNN filtering with each model's frozen Fara val threshold, matches GT per frame with Hungarian IoU>=0.5, and writes `results.md`, `results.json` and `scored_<video>.npz`. Scored boxes have columns `frame,x1,y1,x2,y2,yolo,cnn` (1-based frame, zero-based xyxy). FP removal and TP loss count the exact baseline boxes removed, while recall/precision/F1 rematch each rule. G keeps YOLO≥0.5 directly and runs CNN only below that fixed design gate; GG repeats G with zero-shift global alignment. B, G and GG share the same frozen model-card threshold; B1 uses its own card. Every CNN rule scores at most 20 eligible boxes by YOLO confidence. Per-rule cap-hit percentages count frames where boxes were omitted. G/GG scores are saved in `scored_G_<video>.npz` and `scored_GG_<video>.npz`; existing B/B1 filenames are preserved. Unscored values are NaN. CPU CNN mean/p95 ms per decoded frame include empty frames; ms/patch is total time divided by actually scored boxes. No-GT removal/loss values are null. Use `--max-frames 150` for a smoke or `--no-gt` for counts/timings only. No practice thresholds, fused rules or per-video settings are selected.
