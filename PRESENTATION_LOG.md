@@ -1,3 +1,17 @@
+## 2026-11-21 13:36 · Faster drone confidence checks with a fixed gate · Taha (AI: Codex GPT-6)
+- **What:** made image crops cheaper, added a fixed confidence gate and workload cap, and preserved patch selections for fast recropping.
+- **Why it matters:** reduces checking time for track and monitor while keeping false-alarm comparisons reproducible.
+- **Proof:** Mac M3 CPU: 84 tests passed; 16-box crop time 34.02→4.71 ms; easy-video 150-frame CNN mean B/G/GG 1.92/0.13/0.09 ms per frame.
+- **Slide idea:** show identical boxes with the crop-time reduction and the fixed-gate timing comparison.
+- **Honest limits:** smoke model did not reduce false alarms; full Fara accuracy and Pi/Hailo timing remain unmeasured.
+
+## 2026-11-21 13:10 · Three-frame drone confidence checker ready for full training · Taha (AI: Codex GPT-6)
+- **What:** added an aligned three-frame CNN checker, Fara-only patch mining and threshold selection, static ONNX exports, and an evaluation with a one-frame comparison.
+- **Why it matters:** gives us a measurable way to reduce false alarms while preserving drone boxes for track and monitor.
+- **Proof:** Mac arm64 CPU: 58 tests passed; 200 images per split and one training epoch completed; Fara smoke val retained 98.13% of positives, rejected 6.15% of negatives; easy-video 150-frame CNN mean 4.94 ms/frame.
+- **Slide idea:** compare YOLO and CNN confidence on a branch crop and a moving drone, alongside recall and false-alarm counts.
+- **Honest limits:** smoke only: easy-video baseline FP removal was 0%, and the lower YOLO cutoff added false boxes; full training, Pi timing and Hailo compilation remain unmeasured.
+
 ## 2026-11-21 12:20 · One-command tracking baseline (ByteTrack + BoT-SORT) · Taha (AI: Codex gpt-6.1-sol wrote it, Claude Opus reviewed)
 - **What:** one command scores any YOLO weights with ByteTrack or BoT-SORT on the practice videos, or re-scores saved MOT files (`--score-dir`) so every teammate's numbers are comparable.
 - **Why it matters:** we can now prove each change improves stable IDs (IDF1, ID switches) and speed, instead of guessing.
