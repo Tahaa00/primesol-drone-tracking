@@ -19,6 +19,8 @@ Claim a task here **before** you start. One owner per task. Update when done or 
 
 Lead (only one who merges): **Taha**
 
+CNN Colab notebook `notebooks/train_cnn_colab.ipynb` added; full mining/training/eval pending on Colab GPU; no training on Mac.
+
 CNN follow-up 3 by Taha on `agent/cnn-filter` (ready for lead, uncommitted): quantized crop sides, global alignment, confidence cap, provenance/recrop and G/GG evaluation implemented. User-authorized scope includes `.agent/cnn-report3.md` and benchmark box-side options. Mac arm64 CPU: 84 tests passed; before/after 60/100/180 px benchmark, cached easy-video 150-frame B/G/GG/B1 evaluation and no-GT CLI passed. Protected ID-layer files unchanged; no commits/pushes. Full Fara validation and Pi timings pending.
 
 CNN speed follow-up by Taha on `agent/cnn-filter` (ready for lead, uncommitted): optimized branchfilter crops/alignment; extended synthetic tests; added user-authorized `scripts/bench_branchfilter.py` and `.agent/cnn-report2.md`; updated task/README/RESULTS/LEARNINGS. Full suite: 67 passed. Three-frame patches improved substantially, but the Mac 0.15 ms/box target remains unmet; Pi budget unmeasured. Git pull blocked by sandbox access to parent worktree metadata.

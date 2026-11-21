@@ -102,7 +102,7 @@ def prediction_cache(paths, split, args):
     import torch
     from ultralytics import YOLO
     weight_hash = hashlib.sha256(args.weights.read_bytes()).hexdigest()
-    metadata = {"weights_sha256": weight_hash, "imgsz": 832, "conf": 0.01, "class": 0}
+    metadata = {"weights_sha256": weight_hash, "imgsz": 832, "conf": args.det_conf, "class": 0}
     cache_path = args.out / f"yolo_preds_{split}.json"
     cache = json.loads(cache_path.read_text()) if cache_path.exists() else {}
     if cache.get("metadata") != metadata:
@@ -120,7 +120,7 @@ def prediction_cache(paths, split, args):
         model = YOLO(str(args.weights))
         for start in range(0, len(missing), args.det_batch):
             batch = missing[start:start+args.det_batch]
-            results = model.predict([str(p) for p in batch], conf=0.01, imgsz=832,
+            results = model.predict([str(p) for p in batch], conf=args.det_conf, imgsz=832,
                                     device=device, classes=[0], verbose=False)
             for p, result in zip(batch, results):
                 predictions[p.name] = np.column_stack((result.boxes.xyxy.cpu().numpy(),
@@ -303,6 +303,7 @@ def main():
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--device", default="auto")
     parser.add_argument("--det-batch", type=int, default=8)
+    parser.add_argument("--det-conf", type=float, default=0.01)
     args = parser.parse_args()
     if args.limit < 0 or args.det_batch < 1:
         parser.error("limit must be >=0 and det-batch >=1")

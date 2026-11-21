@@ -1,3 +1,10 @@
+## 2026-11-21 14:08 · Drone confidence checker trains on Colab GPU · Taha (AI: Codex wrote it, Claude reviewed)
+- **What:** one resumable Colab notebook mines patches (harder false-alarm examples at YOLO conf 0.001), trains the three-frame and one-frame checkers, and scores them on the practice videos.
+- **Why it matters:** full-data training on a GPU instead of a laptop, so the false-alarm numbers we show for track and monitor come from the real model.
+- **Proof:** `notebooks/train_cnn_colab.ipynb`; Mac partial run (3 epochs, stopped): Fara val AUC 0.960, 98.0% recall, 69% negatives rejected.
+- **Slide idea:** before/after false alarms per minute with the same recall, three-frame vs one-frame.
+- **Honest limits:** Colab results pending; Pi/Hailo timing not measured.
+
 ## 2026-11-21 13:36 · Faster drone confidence checks with a fixed gate · Taha (AI: Codex GPT-6)
 - **What:** made image crops cheaper, added a fixed confidence gate and workload cap, and preserved patch selections for fast recropping.
 - **Why it matters:** reduces checking time for track and monitor while keeping false-alarm comparisons reproducible.
