@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 16:35 · Review reproductions kept as regression tests for scene, matte and paths · Marc-Antoine (AI: Codex review, Claude Sonnet 5.5)
+- **What:** `tests/test_review_scene.py` keeps the Codex review reproductions (pitch convention, pass-behind crossing, thin-branch speed, matte edge cases) as permanent tests.
+- **Why it matters:** the bugs found by the review cannot come back unnoticed before the demo.
+- **Proof:** 14 of 14 pass; full suite 153 passed.
+- **Slide idea:** none.
+- **Honest limits:** the 2 s matte speed test is load-dependent on a busy PC.
 ## 2026-11-21 16:30 · How we worked with AI today, and what we learned · Marc-Antoine (AI: Claude Opus 5.5 and Sonnet 5.5 session evolve run)
 - **What:** a workflow note on delegating work to Claude, Codex and Gemini, plus four new dated lines in `docs/LEARNINGS.md`.
 - **Why it matters:** shows the judges how the team worked with AI and where it cost time.
