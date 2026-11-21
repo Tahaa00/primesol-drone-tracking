@@ -1,6 +1,6 @@
 # STATUS
 
-- Waleed’s live-test output option and answer-latency reporting were integrated with the per-frame writer. Give `--out tracks.txt --detection-txt auto` to save the legacy box rows alongside the timed submission. The standard Pi invocation continues to write the timed submission directly.
+- Pi submission output — Tahaa00, `task/pi-only-detection-txt`. The video command writes exactly one `detection.txt` beside each input and exits quietly on success. Each frame carries its measured receipt and answer times. Device verification is pending reconnection.
 
 - Fara submission format — Tahaa00, `task/fara-result-format`. Ready for lead review. Timed results covered all 2,599 practice frames and reproduced all 3,062 archived Pi boxes and IDs in cached replay. The video writers, scoring and rendering tools, Colab practice export and instructions follow [RESULT_FORMAT.md](../RESULT_FORMAT.md).
 

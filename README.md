@@ -143,21 +143,10 @@ was removed; see [DECISIONS](docs/DECISIONS.md)).
 python scripts/run_pipeline.py --source "$VIDEO" --weights "$DETECTOR_PT" --device cpu
 ```
 
-The default timed result is `detection.txt` beside the source video. To choose
-another location, use `--out PATH` alone or `--detection-txt PATH` alone.
-To save a six-column copy for older tools in the same run, give both options.
-
-```bash
-python scripts/run_pipeline.py --source "$VIDEO" --hef "$DRONE_HEF" \
-  --out runs/live/tracks.txt --detection-txt auto
-```
-
-This writes the timed file beside the video and the box and ID rows to
-`runs/live/tracks.txt`. The JSON sidecar goes beside `--out` when supplied,
-or beside the timed file otherwise. Its `detection_txt.answer_latency_ms`
-summarizes the time from frame receipt to the final tracking decision, once per
-frame, including empty frames. `delayed_frames` counts frames finalized on a
-later tracking step or at end of video.
+The command writes exactly one file, `detection.txt`, beside the source video.
+A successful run is silent. Each frame has at least one eight-field row, including
+the frame receipt time and the time the tracker finalized its answer. An empty
+frame has ID `-1` and a zero box. See [the result specification](RESULT_FORMAT.md).
 
 Annotated videos are drawn afterwards from the finished MOT with
 [render_mot_video.py](scripts/render_mot_video.py): each box is drawn on its own
@@ -186,14 +175,14 @@ For an offline presentation backup, reuse the matching detection/camera-transfor
 NPZ cache with its original video, then draw the result with `render_mot_video.py`. The timestamps in this file measure the replay. Submit the file from live detector inference.
 
 ```bash
-python scripts/run_pipeline.py --source "$VIDEO" --cache "$DETECTION_CACHE" --out runs/backup/tracks.txt
-python scripts/render_mot_video.py --video "$VIDEO" --mot runs/backup/tracks.txt --out runs/backup/tracked.mp4
+mkdir -p runs/backup
+cp "$VIDEO" runs/backup/video.mp4
+python scripts/run_pipeline.py --source runs/backup/video.mp4 --cache "$DETECTION_CACHE"
+python scripts/render_mot_video.py --video runs/backup/video.mp4 --out runs/backup/tracked.mp4
 ```
 
 `--max-frames 150` makes
-an explicitly partial preview. A JSON sidecar records processed frames, enabled
-stages, hardware and timing; cached replay FPS excludes detection/stabilization and
-must not be presented as detector or Pi throughput. Existing output is retained if
+an explicitly partial preview. Replay timing covers only the stages that use cached inputs. Existing output is retained if
 a run fails before completion. Video/cache FPS, dimensions and complete frame counts
 must match. Cache provenance must be checked by the caller because the legacy NPZ
 format does not store a source video hash.
@@ -220,8 +209,7 @@ YOLO mode. The HEF must have one RGB three-channel NHWC image input and one nati
 `HAILO_NMS_BY_CLASS` output. Host input is uint8; NMS scores are float32. Image
 letterboxing uses 114 padding, RGB conversion and the actual rounded resize shape.
 Native normalized yxyx boxes are converted back to clipped source xyxy while
-retaining confidence and zero-based class index. SkyTracker consumes boxes and
-confidence; the sidecar records HEF dimensions, class count and selected classes.
+retaining confidence and zero-based class index. SkyTracker consumes boxes and confidence.
 
 All HEF classes are eligible by default. To select a semantic class, use
 `--hailo-class INDEX` (repeatable, checked against the actual HEF); this controls
@@ -255,12 +243,6 @@ The existing HailoRT Python library is MIT licensed; no GStreamer code is used.
 Checked sources: [HailoRT 4.23 API](https://github.com/hailo-ai/hailort/blob/v4.23.0/hailort/libhailort/bindings/python/platform/hailo_platform/pyhailort/pyhailort.py)
 and [license](https://github.com/hailo-ai/hailort/blob/v4.23.0/hailort/LICENSE).
 
-Hailo stage diagnostics in the JSON sidecar separate frame reads, detector,
-stabilization, optional CNN, tracking and writes. Asynchronous detector
-completion latency overlaps other work, so stage times must not be summed as
-frame processing time. End-to-end frame latency includes the ordered queue;
-throughput can exceed30 FPS while four queued frames produce roughly100ms latency.
-
 The default `--decoder auto` retains OpenCV for all backends. Explicit
 `--decoder ffmpeg` uses an owned, full-resolution BGR pipe without scaling source
 coordinates. It is a comparison option: the tested FFmpeg output changes downstream
@@ -277,7 +259,6 @@ transforms with `blind=False`. The actual custom-HEF medium A/B supports this
 existing default: off IDF1 0.956802 versus on 0.830409, with the same frozen HEF,
 thresholds and tracker configuration. These Pi measurements used the tracker revision preceding PR #27.
 The later Pi comparison changed only the tracker in a copy of that pipeline. Its results are in [the hardware comparison](docs/PI_MAIN_MOTION_AB.md).
-The sidecar records the selected mode.
 
 Historical cloud A/B/C scores (pooled0.721/0.633/0.633) used cached CameraMotion
 transforms, i.e. correction **on**. `eval_cloud.py` still uses those transforms;
@@ -337,13 +318,8 @@ Final integrated actual-Pi evidence: [PI_INTEGRATED_VALIDATION.md](docs/PI_INTEG
 - [Re-entry appearance experiment](docs/REENTRY_APPEARANCE.md): rejected deployment candidates, grouped validation and opt-in runtime. Round 2 adds 29 cal500 configs, lazy tie-only inference, weak LOST revival and conditional size gating; both LOGO directions retain baseline.
 - Re-entry implementation: [appearance runtime](src/primesol/appearance.py), [export](scripts/export_reentry_appearance.py), [cached experiment](scripts/eval_reentry_appearance.py), [frozen config](configs/reentry_appearance.json), [tests](tests/test_reentry_appearance.py), [task](tasks/reentry-recovery.md).
 
-Exact deployed-detection capture: `run_pipeline.py --dump-detections inputs.npz`
-saves the ordered five tracker input fields (xyxy and confidence), transforms,
-blind flags, empty frames and source geometry/FPS without rounding. It captures
-after optional CNN gating; classes are not consumed by SkyTracker. Replay with
-`scripts/eval_idlayer.py --cache-dir CACHE --no-gt --out REPLAY`.
-Dump publication follows successful video/resource close, like MOT output.
-This opt-in dump buffers the sequence in memory and is intended for finite clips.
+Offline experiments can call the Python function `run_pipeline(..., dump_detections=path)`
+to save finite-clip tracker inputs for replay with `scripts/eval_idlayer.py`.
 
 Return diagnosis: [scripts/diagnose_reentries.py](scripts/diagnose_reentries.py)
 uses `--cache-dir`, `--videos`, `--predictions` and `--out diagnosis.csv`; optional
