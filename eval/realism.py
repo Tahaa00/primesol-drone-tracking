@@ -194,10 +194,13 @@ def eval_scores(scores, y) -> dict:
             "n_test": int(len(y))}
 
 
+SPLIT = {"mode": "auto"}  # auto | clip | time (set from --split)
+
+
 def split_samples(samples_by_clip: dict, rng: random.Random):
-    """Return (train, test, mode). By clip if >=3 clips, else by time (70 %)."""
+    """Return (train, test, mode). By clip if >=3 clips (or --split clip), else by time (70 %)."""
     names = sorted(samples_by_clip)
-    if len(names) >= 3:
+    if SPLIT["mode"] == "clip" or (SPLIT["mode"] == "auto" and len(names) >= 3):
         rng.shuffle(names)
         nt = max(1, round(0.3 * len(names)))
         te = set(names[:nt])
@@ -323,7 +326,10 @@ def main(argv=None):
     ap.add_argument("--synth", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--max-synth-clips", type=int, default=40)
+    ap.add_argument("--split", choices=["auto", "clip", "time"], default="auto",
+                    help="classifier train/test split; 'time' = first 70 %% of each clip trains (use with few real clips)")
     a = ap.parse_args(argv)
+    SPLIT["mode"] = a.split
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     rng = random.Random(0)

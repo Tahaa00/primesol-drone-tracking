@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 06:05 · Realism check + ghost-track tracker variant · Marc-Antoine (AI: Claude Opus 5.5, Claude Sonnet subagents)
+- **What:** a realism benchmark (real vs synthetic histograms + a real-vs-fake crop classifier) and a "ghost track" re-entry tracker that predicts where a drone that left the picture will come back; the generator now removes real drones by filling from neighbour frames and no longer flickers labels at tree edges.
+- **Why it matters:** we only trust synthetic stress tests if they look like fara's footage; ghost tracks target the "recovery after exits" score (20 %).
+- **Proof:** 18 fara-like synthetic clips vs 3 real clips: box width KS 0.06 (median 85 vs 79 px), frames with a drone 94 % vs 97 %, contrast KS 0.13. Fine-tuned yolo26n (real only, 8 epochs, 960 px, RTX 3050 Ti) on the held-out medium clip: F1 0.946; IDF1 0.63 without vs 0.94 with the 2-drone cap. 22 tests pass.
+- **Slide idea:** histogram overlay real vs synthetic box size; "same pipeline, real and synthetic" diagram.
+- **Honest limits:** synthetic drones are still blurrier (median sharpness 165 vs 235) and slower (8.6 vs 12.5 px/frame); the medium clip is cut from the same recording as the easy training clip.
 ## 2026-11-21 05:45 · Synthetic drone video generator + one eval pipeline · Marc-Antoine (AI: Claude Opus 5.5, Claude Sonnet subagents, Gemini via agy)
 - **What:** a 2D copy-paste generator that pastes real drone cut-outs onto real dusk background clips (real drones removed by filling from neighbour frames) with 3D-like motion, exits with same-ID return, crossings, blur, shake, weather, birds; plus one pipeline video → detector → tracker → fara txt → score that runs on real and synthetic clips alike.
 - **Why it matters:** we can stress-test track and monitor (ID recovery after exits, crossings, 1–10 drones) with exact ground truth, and build a failure map per condition instead of guessing.

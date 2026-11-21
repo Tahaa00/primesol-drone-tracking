@@ -111,7 +111,6 @@ class VideoBG:
 
     def __init__(self, info: dict, n: int, rng: np.random.Generator):
         self.cap = cv2.VideoCapture(info["path"])
-        frames = []
         total = info["n_frames"]
         start = int(rng.integers(0, max(total - n, 1)))
         # prefer segments that show sky (drones fly in the sky in fara's videos)
@@ -127,26 +126,20 @@ class VideoBG:
             if fr and min(fr) > 0.3:
                 start = cand
                 break
+        # stream (no preload: a 20 s 1080p clip is ~3.6 GB in RAM per worker); caller caps n to the clip length
         self.cap.set(cv2.CAP_PROP_POS_FRAMES, start)
-        need = min(n, total - start)
-        for _ in range(need):
-            ok, f = self.cap.read()
-            if not ok:
-                break
-            frames.append(f)
-        self.cap.release()
-        idx = list(range(len(frames)))
-        while len(idx) < n:  # ping-pong
-            idx += idx[::-1][1:] + idx[1:]
-        self.idx = idx[:n]
-        self.frames = frames
+        self.n = min(n, total - start)
         mot = info["motion"]
         m0inv = np.linalg.inv(mot[start])
-        self.T = [mot[start + i] @ m0inv for i in self.idx]
+        self.T = [mot[start + i] @ m0inv for i in range(self.n)]
         self.name = info["name"]
+        self.last = None
 
     def get(self, k: int):
-        return self.frames[self.idx[k]], self.T[k]
+        ok, f = self.cap.read()
+        if ok:
+            self.last = f
+        return self.last, self.T[min(k, self.n - 1)]
 
 
 class StillBG:
@@ -219,6 +212,7 @@ class Drone:
         self.mode, self.timer = "in", 0
         self.roll = 0.0
         self.jit = np.zeros(3)
+        self.labelled = False
 
     def _inside_point(self, u=None, v=None):
         u = self.rng.uniform(0.08 * W, 0.92 * W) if u is None else u
@@ -348,7 +342,8 @@ def render_drone(frame, crop, meta, cx, cy, wpx, angle, vel_px, d: Drone, c, z, 
     if R_ - L_ < 3 or B_ - T_ < 2:
         return None
     vis = full[max(T_ - y0, 0):B_ - y0, max(L_ - x0, 0):R_ - x0]
-    if np.count_nonzero(vis > 0.3) < 0.3 * max(full_area, 1):
+    need = 0.15 if d.labelled else 0.3        # hysteresis: no flicker at the edge of an occluder
+    if np.count_nonzero(vis > 0.3) < need * max(full_area, 1):
         return None
     return float(L_), float(T_), float(R_ - L_), float(B_ - T_)
 
@@ -420,7 +415,11 @@ def make_clip(job: dict) -> dict:
     (out / "preview").mkdir(parents=True, exist_ok=True)
 
     if c["background"] == "video" and assets.videos:
-        bg = VideoBG(assets.videos[int(rng.integers(len(assets.videos)))], n, rng)
+        info = assets.videos[int(rng.integers(len(assets.videos)))]
+        n = min(n, info["n_frames"])
+        bg = VideoBG(info, n, rng)
+        n = bg.n
+        c["seconds"] = round(n / fps, 1)
     else:
         bg = StillBG(assets.stills[int(rng.integers(len(assets.stills)))], n, rng)
         c["background"] = "still"
@@ -455,6 +454,7 @@ def make_clip(job: dict) -> dict:
     yolo_dir = Path(job["out"]) / "yolo"
     preview_at = set(np.linspace(0, n - 1, 10).astype(int).tolist())
     occl_z = None
+    mask_prev = None
     prev_px = {}
     lut = np.clip(np.arange(256) * c["brightness"], 0, 255).astype(np.uint8)
     for k in range(n):
@@ -476,7 +476,9 @@ def make_clip(job: dict) -> dict:
         mask = None
         fb = []
         if c["occlusion"]:
-            mask = sky_mask(frame)
+            m_new = sky_mask(frame)
+            mask = m_new if mask_prev is None else 0.7 * mask_prev + 0.3 * m_new   # temporal smoothing
+            mask_prev = mask
             if occl_z is None:
                 occl_z = float(np.median([dd.zmax for dd in drones]) * 0.6)
         for b in birds:
@@ -492,10 +494,12 @@ def make_clip(job: dict) -> dict:
             prev_px[d.id] = (ux, vy)
             wpx *= scale
             if not (-wpx * 2 < ux < W + wpx * 2 and -wpx * 2 < vy < H + wpx * 2):
+                d.labelled = False
                 continue
             occ = mask if (mask is not None and d.pos[2] > occl_z) else None
             box = render_drone(frame, assets.crop(d.meta), d.meta, ux, vy, wpx, d.base_rot + d.roll - rot, vel, d, c,
                                d.pos[2], occ, rng)
+            d.labelled = box is not None
             if box:
                 gt_lines.append((k + 1, d.id, *box))
                 fb.append((k + 1, d.id, *box))
