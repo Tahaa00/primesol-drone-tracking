@@ -1,3 +1,9 @@
+## 2026-11-21 16:01 · Kept training footage out of the pooled Case 2 comparison · Taha
+- **What:** The benchmark guide and teammate handoff identify which checkpoints qualify for a three-clip held-out comparison.
+- **Why it matters:** The interim B960 detector saw easy and medium during training. Including those clips would mix training performance with held-out results.
+- **Proof:** The model card records the overlap. On Mac arm64, 373 tests passed and two saved prediction sets scored against the same 11 labeled returns.
+- **Slide idea:** Show the three clip names alongside the checkpoint's training split.
+
 ## 2026-11-21 15:56 · Preserved calibration and Case 2 evidence together · Waleed (AI: Codex GPT-6)
 - **What:** integrated the new calibration records from main and kept the measured Case 2 comparison.
 - **Why it matters:** the team can trace detector calibration and returning-drone IDs to their respective runs.

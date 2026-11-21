@@ -13,11 +13,11 @@ Verified integration point: PrimeSol GitHub `main` at `5b23a4c`. Use a checkout 
 ## Run it
 
 1. Use Python 3.11 or newer. From the PrimeSol repo root, install the requirements in your Python environment with `python -m pip install -r requirements.txt ultralytics==8.3.253`.
-2. Get the team's labeled practice videos. Each clip folder holds `video.mp4` and `gt/gt.txt`. Get a local copy of Marc's single-class `.pt` checkpoint when it is shared.
+2. Get the team's labeled practice videos. Each clip folder holds `video.mp4` and `gt/gt.txt`. Use a local single-class `.pt` checkpoint whose training data excluded all three practice clips. Marc's interim B960 detector used frames from easy and medium, so exclude that checkpoint from the pooled held-out comparison. [Model card](https://github.com/Tahaa00/primesol-drone-tracking/blob/87f4972e9d4456400008e859564dd341cd36076e/weights/README.md)
 3. Run one command, replacing the example paths with yours.
 
 ```text
-python scripts/case2/case2_benchmark.py --repo . --videos "/path/to/practice-videos" --weights "/path/to/marc-best.pt" --out "/path/to/results/marc-case2"
+python scripts/case2/case2_benchmark.py --repo . --videos "/path/to/practice-videos" --weights "/path/to/eligible-checkpoint.pt" --out "/path/to/results/practice-case2"
 ```
 
 The runner saves YOLO's detections once and gives the exact same boxes to BoT-SORT and SkyTracker. It writes `summary.md`, `results.json`, and `reentry.csv`, with one six-column prediction file per clip per tracker. The cache and its hashes are in `cache/`. Use `--cache-dir /path/to/cache` in place of `--weights` to repeat the tracker comparison without running YOLO again. `--device auto` selects MPS or CUDA where available and otherwise uses CPU. The shared detector settings default to image size 832 and confidence 0.10.

@@ -8,7 +8,7 @@ YOLO finds the boxes. BoT-SORT is our old tracking baseline. SkyTracker is the t
 
 The team merged the SkyTracker and live-pipeline work in `Tahaa00/primesol-drone-tracking`. The benchmark kit was checked against `main` at `5b23a4c`. Read `AGENTS.md` in the checkout. Use the kit's existing scripts for benchmarking. The cached evaluator defaults camera correction off, while the inspected live pipeline uses it. Run both camera settings so we can distinguish those results. The kit uses default SkyTracker with CNN and experimental cloud recovery disabled.
 
-Marc has a locally fine-tuned YOLO checkpoint. Use that checkpoint first when it is available. Waleed's longer A100 fine-tune is running separately. When his final `best.pt` is available, repeat the same benchmark with it and a new results folder. Use existing checkpoints and your local or already-approved compute. Our final hardware is a Raspberry Pi 5 with Hailo-8. Measure speed with the live Pi pipeline in a separate hardware run.
+For the three-clip comparison, check the training split for each checkpoint and use only models trained without the practice clips. Marc's interim B960 checkpoint used easy and medium for training and is ineligible for that comparison. Waleed's longer A100 fine-tune is running separately. When his final `best.pt` is available, repeat the same benchmark with it and a new results folder. Use existing checkpoints and your local or already-approved compute. Our final hardware is a Raspberry Pi 5 with Hailo-8. Measure speed with the live Pi pipeline in a separate hardware run.
 
 ## Reference results
 
@@ -18,7 +18,7 @@ The kit was verified on all three practice videos with Waleed's quick-test YOLOv
 
 - PrimeSol GitHub checkout: [PATH]
 - Labeled practice videos folder: [PATH]
-- Marc's local single-class YOLO `.pt` checkpoint: [PATH]
+- Local single-class YOLO `.pt` checkpoint and its training-split record: [PATHS]
 - Waleed's final `.pt` checkpoint, if complete: [PATH OR PENDING]
 - Results directory: [PATH]
 
@@ -29,7 +29,7 @@ Check that each practice clip has its video and `gt/gt.txt`. Use the three label
 From the repo root, use an activated Python environment with the repo requirements and `ultralytics==8.3.253`. Replace the example paths.
 
 ```text
-python scripts/case2/case2_benchmark.py --repo . --videos "/path/to/practice-videos" --weights "/path/to/marc-best.pt" --out "/path/to/results/marc-case2"
+python scripts/case2/case2_benchmark.py --repo . --videos "/path/to/practice-videos" --weights "/path/to/eligible-checkpoint.pt" --out "/path/to/results/practice-case2"
 ```
 
 One run caches YOLO's boxes once and feeds them to BoT-SORT and to SkyTracker with camera correction off and on. Keep image size, confidence cutoff, clips, and scoring windows fixed across checkpoints. Compare each SkyTracker result with the BoT-SORT result for that same checkpoint. Share the checkpoint hashes so another teammate can reproduce the comparison. Keep model files, videos, caches, and generated predictions outside version control.
