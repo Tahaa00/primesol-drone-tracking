@@ -559,3 +559,80 @@ def test_duplicate_cannot_take_nearby_missed_drone_reservation():
     output = step(tracker, [detection(200, size=60), detection(201, size=60, score=.85)])
     assert [t.track_id for t in output] == [first_id]
     assert tracker.ids_created == 2
+
+
+# --- Image-edge evidence for returns (edge_margin_px / edge_same_bonus / edge_same_size_gate) ---
+
+def edge_state(centre, size, last_seen, exit_edges=frozenset(), entry_edges=frozenset(), created=0.):
+    from primesol.skytrack import TrackState
+    centre, size = np.asarray(centre, float), np.asarray(size, float)
+    return TrackState(x=np.r_[centre, 0., 0.], P=np.diag([25., 25., 100., 100.]), size=size.copy(),
+                      created=created, last_seen=last_seen, last_position=centre.copy(),
+                      last_velocity=np.zeros(2), exit_edges=frozenset(exit_edges),
+                      entry_edges=frozenset(entry_edges), status="lost")
+
+
+def edge_context(tracker, time_s):
+    from primesol.skytrack import ReentryContext
+    return ReentryContext(int(time_s * tracker.fps), time_s, tracker.fps, tracker.img_w, tracker.img_h,
+                          IDENTITY.copy(), False, frozenset())
+
+
+def test_edge_defaults_and_zero_margin_disables_edge_evidence():
+    cfg = TrackerConfig()
+    assert (cfg.edge_margin_px, cfg.edge_same_bonus, cfg.edge_same_size_gate) == (4.0, 1.0, 5.0)
+    assert cfg.edge_mismatch_penalty == 0 and cfg.edge_full_size is False
+    tracker = SkyTracker(30, 1000, 600, TrackerConfig(edge_margin_px=0))
+    advance(tracker, .5, lambda t: [[985, 190, 1000, 210, .9]])
+    advance(tracker, .5, lambda t: [])
+    assert tracker.tracks[0].status == "lost" and tracker.tracks[0].exit_edges == frozenset()
+
+
+def test_box_edges_use_the_margin_in_image_pixels():
+    tracker = SkyTracker(30, 1000, 600)
+    assert tracker._box_edges([0, 10, 20, 30]) == {"left"}
+    assert tracker._box_edges([3.9, 10, 20, 30]) == {"left"}
+    assert tracker._box_edges([5, 10, 20, 30]) == frozenset()
+    assert tracker._box_edges([980, 580, 1000, 600]) == {"right", "bottom"}
+
+
+def test_same_edge_bonus_prefers_the_drone_that_left_by_that_edge():
+    tracker = SkyTracker(30, 1000, 600)
+    ctx = edge_context(tracker, 2.0)
+    candidate = edge_state([985, 230], [30, 30], 2.0, entry_edges={"right"}, created=1.9)
+    by_edge = edge_state([960, 230], [30, 30], 1.0, exit_edges={"right"})
+    mid_image = edge_state([960, 230], [30, 30], 1.0)
+    assert tracker._reentry_cost(by_edge, candidate, ctx) == pytest.approx(
+        tracker._reentry_cost(mid_image, candidate, ctx) - 1.0)
+    other_edge = edge_state([960, 230], [30, 30], 1.0, exit_edges={"top"})
+    assert tracker._reentry_cost(other_edge, candidate, ctx) == pytest.approx(
+        tracker._reentry_cost(mid_image, candidate, ctx))  # mismatch penalty is opt-in (0)
+    off = SkyTracker(30, 1000, 600, TrackerConfig(edge_margin_px=0))
+    assert off._reentry_cost(by_edge, candidate, ctx) == pytest.approx(off._reentry_cost(mid_image, candidate, ctx))
+
+
+def test_same_edge_size_gate_only_widens_same_edge_returns():
+    tracker = SkyTracker(30, 1000, 600)
+    ctx = edge_context(tracker, 2.0)
+    candidate = edge_state([990, 230], [15, 30], 2.0, entry_edges={"right"}, created=1.9)
+    cut_exit = edge_state([980, 230], [15 * 4.2, 30], 1.0, exit_edges={"right"})
+    assert np.isfinite(tracker._reentry_cost(cut_exit, candidate, ctx))
+    mid_image = edge_state([980, 230], [15 * 4.2, 30], 1.0)
+    assert tracker._reentry_cost(mid_image, candidate, ctx) == np.inf
+    too_big = edge_state([980, 230], [15 * 5.5, 30], 1.0, exit_edges={"right"})
+    assert tracker._reentry_cost(too_big, candidate, ctx) == np.inf
+    with pytest.raises(ValueError):
+        TrackerConfig(edge_same_size_gate=2.0)
+
+
+def test_step_records_exit_and_entry_edges_and_reuses_id():
+    tracker = SkyTracker(30, 1000, 600)
+    clip = lambda x: [x - 15, 185, min(x + 15, 1000.), 215, .9]
+    first = advance(tracker, 1, lambda t: [clip(900 + 100 * t)])
+    advance(tracker, 1, lambda t: [])
+    lost = next(t for t in tracker.tracks if t.status == "lost")
+    assert lost.exit_edges == {"right"}
+    returned = advance(tracker, .6, lambda t: [clip(995 - 100 * t)])
+    assert {t.track_id for t in returned} == {first[-1].track_id}
+    active = next(t for t in tracker.tracks if t.status == "active")
+    assert "right" in active.entry_edges

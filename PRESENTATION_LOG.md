@@ -1,3 +1,10 @@
+## 2026-11-21 18:35 · Returning drones keep their ID more often: the tracker remembers the exit edge · Almoez (AI: Claude Opus 5.5)
+- **What:** the tracker remembers which image edge a drone left by; a drone coming back through that edge is preferred for the old ID, and boxes cut by that edge get a wider size check.
+- **Why it matters:** keeping the same ID after a drone leaves and re-enters is Fara's main ask; we track and monitor each drone as one identity.
+- **Proof:** exact Pi cal500 detections replayed on Mac arm64: same-ID returns 4/11 → 7/11, IDF1 0.800330 → 0.817932, switches 9 → 6, IDs unchanged (12); simulations (perfect + 8 noisy seeds) 48/99 → 59/99 same-ID, switches 123 → 111; leave-one-video-out never worse; tracker 0.143 ms/frame. Tests 484 passed (5 fail only without Ultralytics/torch).
+- **Slide idea:** "left right, came back right": the hard-video return that now keeps ID 1 instead of picking a ghost ID.
+- **Honest limits:** the 4 remaining failed returns are detector misses (drone not detected before leaving or when coming back); only 11 real returns; Pi pipeline validation in the next entry.
+
 ## 2026-11-21 17:33 · Tested targeted return recovery · Taha (AI: Codex GPT-6)
 - **What:** tested three optional recovery rules and smaller appearance crops on cached detections.
 - **Why it matters:** tracking and monitoring retains the proven baseline when an extra counted return hides worse identity accuracy.
