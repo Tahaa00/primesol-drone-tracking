@@ -1,9 +1,28 @@
+## 2026-11-21 15:54 · Rechecked the Case 2 benchmark on current main · Waleed (AI: Codex GPT-6)
+- **What:** brought the team's latest tracking defaults into the benchmark branch and kept both presentation records.
+- **Why it matters:** teammates can review the benchmark alongside the latest tracker changes.
+- **Proof:** Windows Intel Core i5-1145G7 CPU, updated branch 358 tests passed, updated main 351 passed, and both had the same 13 failures and 2 skips.
+- **Slide idea:** use the shared quick-test detections to show which tracker retained the original ID.
+
 ## 2026-11-21 15:50 · Measured how often returning drones keep their ID · Waleed (AI: Codex GPT-6)
 - **What:** compared BoT-SORT and SkyTracker using the same YOLO detections and all labeled returns, with a reusable benchmark and teammate handoff.
 - **Why it matters:** shows whether the same drone can be tracked after leaving the picture.
 - **Proof:** Windows Intel Core i5-1145G7 CPU, quick-test practice videos: 1/11 IDs retained by BoT-SORT versus 5/11 and 6/11 by SkyTracker with camera correction off and on. Seven new tests passed. Full suite: 351 passed, 13 failed, 2 skipped, with the same failed tests on base main.
 - **Slide idea:** show the matched return counts beside one frame where SkyTracker kept the original ID.
 - **Honest limits:** practice footage and quick-test weights. Marc's and Waleed's final checkpoints and live Pi speed still need their own measurements.
+
+## 2026-11-21 15:46 · Cloud-off replay ignores stale map paths · Taha
+- **What:** The offline baseline skips probability maps whenever the cloud is disabled and reports that setting in its metadata.
+- **Why it matters:** A saved experiment command can run the baseline even after its map directory moves.
+- **Proof:** The CLI and direct replay produced identical files with a missing map directory. The combined Mac arm64 suite passed 366 tests.
+- **Slide idea:** Show the baseline run beside its recorded settings.
+
+## 2026-11-21 15:29 · Matched the tracker’s practice replay outputs · Taha (AI: Codex GPT-6)
+- **What:** The offline evaluation and demo commands keep the experimental cloud off by default.
+- **Why it matters:** The team can reproduce the IDs and boxes shown in a replay.
+- **Proof:** Both entry points produced identical tracking files across three practice clips in each camera mode on Mac arm64. The cloud-defaults branch passed 301 tests.
+- **Slide idea:** Show the same clip and its matching evaluation output side by side.
+- **Honest limits:** All six comparisons used cached detections.
 
 ## 2026-11-21 15:28 · Kalman and matching stress tests · Almoez (AI: Codex GPT-6)
 - **What:** added independent filter/matching tests and reproducible synthetic tracking checks.
