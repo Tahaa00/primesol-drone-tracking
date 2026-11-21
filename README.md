@@ -59,6 +59,13 @@ Options: `--tracker configs/bytetrack_drone.yaml --out runs/baseline/example --i
 
 Implementation: [scripts/baseline_eval.py](scripts/baseline_eval.py), [src/primesol/evaluation.py](src/primesol/evaluation.py). Regression tests: [tests/test_baseline_eval.py](tests/test_baseline_eval.py). Task: [tasks/baseline-eval.md](tasks/baseline-eval.md).
 
+## Case 2 re-entry benchmark
+
+Run BoT-SORT and SkyTracker on the same saved YOLO detections, then compare how many
+returning drones kept their original ID. Follow the [setup guide](scripts/case2/README.md)
+and use the [AI handoff prompt](scripts/case2/AI_PROMPT.md) to repeat the benchmark
+with a teammate's checkpoint.
+
 ## Possibility-cloud measurement and offline demo
 
 [scripts/eval_cloud.py](scripts/eval_cloud.py) reuses detection/camera caches and the existing scorer. It accepts the ID-layer evaluator's inputs and defaults to cloud off, as does the offline demo renderer. Use `--cloud` for an experiment. An explicit `--cloud-weight` or `--pd-maps DIR` also selects the cloud for compatibility with saved experiments. `--no-cloud` overrides either setting. The evaluator writes six-column MOT, per-sequence decision CSVs and `results.json`. Both offline cloud tools replay the cached camera transforms for comparability with the original cloud experiments. The cloud adds a lost-ID cost to the existing tracker; its new-ID posterior is diagnostic. Use `--no-gt` for unlabelled caches.
@@ -200,3 +207,10 @@ Hailo calibration count fix and separate 500-entry run: [scripts/hailo/run_cal50
 ## Kalman and assignment audit
 
 [Measured synthetic audit](docs/KALMAN_HUNGARIAN_AUDIT.md), [per-run results](docs/kalman_hungarian_results.json), [reproducer](scripts/bench_kalman_hungarian.py), [independent tests](tests/test_kalman_hungarian.py), and [task scope](tasks/kalman-hungarian-audit.md). Existing tracking defaults are unchanged; real-video accuracy remains a separate validation.
+
+The completed 500-entry Hailo variant runs on existing Pi runtime 4.23. With the
+[async pipeline](https://github.com/Tahaa00/primesol-drone-tracking/pull/23), fixed
+camera correction OFF and CNN/cloud OFF, its three-video pooled IDF1 is 0.800330
+(64-entry model: 0.738428), with a MOTA/medium-video tradeoff. Medium throughput is
+39.84 FPS including 720p radar encoding. Both models are retained; checksums and
+full paired results are in [scripts/hailo/HANDOFF.md](scripts/hailo/HANDOFF.md).

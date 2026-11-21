@@ -4,6 +4,11 @@ Every number names its hardware. FPS is **end-to-end** for full runs (decode →
 
 | Date | Run / config | Hardware | FPS e2e | mAP@50 | IDF1 | MOTA | ID switches | Notes |
 |---|---|---|---|---|---|---|---|---|
+| 2026-11-21 | Case 2 BoT-SORT, quick-test YOLOv8s `5777c531e532`, 832, conf 0.10, three practice clips | Windows, Intel Core i5-1145G7 CPU | not measured | not measured | 0.477 | 0.573 | 50 | Same ID on 1/11 labeled returns, detection F1 0.791. |
+| 2026-11-21 | Case 2 SkyTracker camera correction off, quick-test YOLOv8s `5777c531e532`, 832, conf 0.10, three practice clips | Windows, Intel Core i5-1145G7 CPU | not measured | not measured | 0.684 | 0.734 | 11 | Same ID on 5/11 labeled returns, detection F1 0.861. |
+| 2026-11-21 | Case 2 SkyTracker camera correction on, quick-test YOLOv8s `5777c531e532`, 832, conf 0.10, three practice clips | Windows, Intel Core i5-1145G7 CPU | not measured | not measured | 0.728 | 0.731 | 10 | Same ID on 6/11 labeled returns, detection F1 0.859. |
+| 2026-11-21 | Case 2 BoT-SORT, eight identical-drone synthetic clips with labeled boxes as detections | Windows, Intel Core i5-1145G7 CPU | not measured | not measured | 0.721 | 0.936 | 40 | Same ID on 0/21 labeled returns, detection F1 0.969. |
+| 2026-11-21 | Case 2 SkyTracker camera correction off, same synthetic boxes | Windows, Intel Core i5-1145G7 CPU | not measured | not measured | 0.899 | 0.969 | 14 | Same ID on 10/21 labeled returns, detection F1 0.985. |
 | 2026-11-21 | Cloud integration A: SkyTracker defaults, no cloud, 3 practice caches / 2,599 frames | Darwin 25.6.0 arm64 CPU, Python 3.13.15 | not measured | not measured | 0.720636 | 0.781085 | 4 | 9 IDs; reuses correct/total 7/19 (7 GT unknown); tracker mean/p95 0.164/0.238 ms/frame. |
 | 2026-11-21 | Cloud integration B: same + global lambda 1, no PD maps | Darwin 25.6.0 arm64 CPU, Python 3.13.15 | not measured | not measured | 0.633149 | 0.779416 | 10 | 20 IDs; reuses 4/8 (4 unknown); tracker+cloud mean/p95 0.433/0.895 ms/frame. Worse than A. |
 | 2026-11-21 | Cloud integration C: same + global lambda 1, aligned texture PD maps | Darwin 25.6.0 arm64 CPU, Python 3.13.15 | not measured | not measured | 0.633149 | 0.779416 | 10 | 18 IDs; reuses 4/10 (6 unknown); tracker+cloud mean/p95 0.429/0.788 ms/frame. Worse than A; conditional lambda search not run. |
@@ -300,3 +305,51 @@ Constant-velocity raw / predicted / filtered position RMSE: 4.158 / 7.190 / 3.70
 Full suite on main 5b23a4c plus audit: 353 passed, 3 failed (two absent-Ultralytics checks, one 4.050 ms CPU cloud timing against 2 ms), 3 skipped.
 End-to-end FPS and mAP@50: not measured. No real-video, Pi, or Hailo claim.
 Protocol, MOTA, all seeds and sensitivity: [audit](KALMAN_HUNGARIAN_AUDIT.md), [JSON](kalman_hungarian_results.json).
+
+## Completed all-500 calibration and matched Pi evaluation — 2026-11-21
+
+Dedicated x86 Colab CPU, DFC 3.34, Python 3.10.22, optimization level 0:
+Statistics Collector actually consumed **500/500 train images**, finishing in
+15m30.47s; optimization 1000.38s, mapping 2m26s, kernel compile 55s, timed compile/output stage
+273.78s. New HEF is 9,766,143 bytes, header 2, SHA256
+91c091216b53c1a2ec0e67002b5db37e4f8e9ffc7039513c1decc70b192d426c.
+It parses and executes on existing Pi HailoRT/firmware 4.23. The known 64-entry
+HEF SHA256 916108405558d7438a8e6015f11cd2f3f18bfc9f598703a6a94f96dd9005cd5f
+was checked unchanged before/after; models and original outputs are retained.
+
+Pi 5 + Hailo-8, Python 3.13.5, identical frozen staged async pipeline/source/video
+checksums, OpenCV decoder, inflight 4, cv2 threads 4, OPENBLAS_NUM_THREADS=1,
+OMP_NUM_THREADS=4, camera correction OFF, CNN/cloud OFF, detector 576×1024,
+confidence 0.05/NMS IoU 0.6/max_det 50, unchanged SkyTracker defaults. Three
+complete videos: **2,599 decoded frames**. baseline_eval.py independently scores
+both variants against identical GT at IoU 0.5 (GT spans total 2,595 frames):
+
+- 64 entries: pooled **IDF1 0.738428, MOTA 0.753547, 9 switches, 12 IDs**, detection F1 0.878817; 462 false positives, 415 misses.
+- 500 entries: pooled **IDF1 0.800330, MOTA 0.749374, 9 switches, 12 IDs**, detection F1 0.877338; 487 false positives, 405 misses.
+- Easy (64→500): IDF1 **0.903990→0.903306**, MOTA **0.957055→0.955828**, switches 3→3.
+- Medium: IDF1 **0.956802→0.797732**, MOTA **0.921189→0.886305**, switches 2→1.
+- Hard: IDF1 **0.590397→0.760902**, MOTA **0.606181→0.612662**, switches 4→5.
+
+New-500 throughput: medium complete 713-frame run including 1280×720 radar encode
+**39.84 FPS**, queue-inclusive latency p50/p95 **100.33/105.16 ms**; easy 511-frame
+headless **83.28 FPS**, hard 1,375-frame headless **73.99 FPS**. Do not pool speeds
+across render modes. All 3,677 new MOT rows have exactly six columns; all 713
+medium MP4 frames decoded. The retained 64-entry medium headless and 720p MOTs
+are byte-identical. New-run current thermal-limit bits stayed clear: medium
+50.5→66.4°C, easy 51.6→60.9°C, hard 62.0→71.9°C; flags 0xe0000 are historical.
+
+Interpretation: 500 entries improve hard/pooled identity on these practice clips
+but worsen medium and pooled MOTA, adding 25 false positives while removing 10
+misses. This is not a uniform accuracy improvement. The 500 count corrects the
+pre-existing requested calibration size; no thresholds, camera modes or tracker
+knobs were fitted using this comparison. mAP and independent generalization are
+not measured. Renderer-only HUD changes made afterward preserve MOT behavior;
+these timings refer to frozen source SHA256
+f1d6b8bed15e166d2c5d570d0e2ce2060bd46a304d6a2904390ef67556a4d9ec.
+
+External evidence: _hailo_out/cal500_validation/{comparison.json,scored64/,
+scored500/,pred64/,pred500/,hardware_validation.json,
+additional_hardware_validation.json,cal500.log,medium_cal500.mp4}. Model and raw
+outputs remain outside git. Host checks on current main: **353 passed, 6 skipped**.
+
+- Final cal500 evidence reconciliation with current tracking-default/cloud-map review: combined host suite **360 passed, 6 skipped**. Both sides of shared records retained; no new device measurements or source behavior changes in this documentation follow-up.
