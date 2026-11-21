@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 15:45 · Sharp sky-vs-obstacle matte for drones hiding behind trees · Marc-Antoine (AI: Claude Fable fix subagent, Codex review)
+- **What:** `synth/matte.py` computes a pixel-sharp obstacle-vs-sky alpha from the photo itself, so a drone passes behind a twig but stays visible in the open sky next to it; 5 review bugs fixed (tiny photos, zero horizon, integer sky masks, speed).
+- **Why it matters:** soft depth blobs made drones vanish too early; clean occlusion edges give honest "hidden then found again" labels for tracking and monitoring.
+- **Proof:** 1920x1080 matte 0.63-0.81 s (was 1.5-2.8 s); output identical to old on test scenes (mean |d| 0.00001, IoU vs ground truth 0.9947); 21 matte/review tests pass.
+- **Slide idea:** photo with red obstacle overlay, twigs as partial alpha.
+- **Honest limits:** not compared on a real photo; the 2 s speed test is load-dependent when the PC is busy.
 ## 2026-11-21 15:30 · Pass-behind paths now really cross the chosen tree, and fail fast when impossible · Marc-Antoine (AI: Claude Fable fix subagent, Codex review)
 - **What:** two more Codex-confirmed `path3d` bugs fixed: a "hide behind this obstacle" path could miss that obstacle in every frame, and rejecting thin branches at 1080p took 8-9 s.
 - **Why it matters:** the "lost behind an obstacle, found again" case must truly involve the obstacle named in the labels, or tracking and monitoring scores are measured on the wrong event.
