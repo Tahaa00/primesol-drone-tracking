@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 14:00 · Phone-camera look for synthetic clips (noise, blur, shutter, compression) · Marc-Antoine (AI: Claude Sonnet 5.5, Claude Fable review subagent)
+- **What:** `synth/camera_fx.py` renders synthetic frames like a phone camera: lens blur, then sensor noise, tone curve, sharpening, rolling shutter and video compression; ranges follow the research notes.
+- **Why it matters:** clean CGI frames teach a detector shortcuts; a phone-like look is what the real clips have, so tracking and monitoring transfers better.
+- **Proof:** 7 tests pass (was 4); 20,000 parameter draws now inside the documented ranges (shutter 1/500-1/2000 s, ISO 50-200, blur sigma 0.8-1.5 px); noise variance within 15 % of the model; found and fixed an integer overflow in motion blur (200 came out as 8) and a noise-before-blur order bug (grain was 2.5-5x too weak).
+- **Slide idea:** same frame, clean vs phone-look, with the parameter ranges beside it.
+- **Honest limits:** not yet checked against real-clip statistics; uint8 input is read as linear and NaN input is not handled gracefully.
 ## 2026-11-21 13:30 · Research: why our 1:1 synthetic mix did not help, and the fix recipe · Marc-Antoine (AI: Claude Sonnet 5.5, Gemini via agy draft, fact-checked)
 - **What:** a research note over 13 published setups on synthetic data for drone detection and tracking, with a three-arm test plan (5-10 % synthetic mix, synthetic pretrain then real fine-tune, real-only baseline).
 - **Why it matters:** published setups only worked with a 5-10 % synthetic share, or with synthetic pretraining followed by real fine-tuning; our 1:1 mix is outside every setup that worked, which explains F1 0.749 -> 0.742 (recall 0.65 -> 0.74, precision 0.90 -> 0.75).
