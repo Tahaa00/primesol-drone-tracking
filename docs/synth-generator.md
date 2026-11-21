@@ -28,6 +28,18 @@ Outputs per clip: `clip.mp4` (1920x1080, 30 fps, H.264), `gt.txt` (`frame,id,lef
 - **Look:** brightness/colour matched to the local sky (mostly luma, a little colour cast), haze with distance, optional camouflage, ±15° rotation and flips, motion blur along the image velocity, light alpha feather, noise matched to the background, one JPEG pass, occlusion behind trees/buildings (sky mask, smoothed over time, label hysteresis).
 - **Events:** exits of 1–8 s with return under the same ID, crossings (pairs swap places), 1–10 drones, look-alike drones (same crop), birds (unlabelled distractors), rain/snow/fog overlays.
 
+### Photo backgrounds: depth layers, occlusion, blending
+
+- **Depth** (`synth/depth.py`, `python -m synth.depth --photos ASSETS/bg_photo`): per-pixel relative depth, sky = infinitely far. Backend order: precomputed Depth Anything V2 Small maps `ASSETS/bg_photo_depth/<stem>_depth.png` (never overwritten) → `transformers` + local model (`SYNTH_DEPTH_MODEL`, default `ASSETS/../models/depth-anything-v2-small-hf`) → colour/horizon fallback. Metres are a monotonic map: bottom row about 5 m, horizon about 400 m, sky = inf (`metres = 5 * 80**r`); model disparity uses `1/Z = 1/400 + (1/5 - 1/400) * disparity**0.5`.
+- **Parallax:** each frame is ONE backward remap from an oversized crop. The displacement is computed in the output frame by a nearest-wins ray march over 12 depth layers, so a foreground edge carries its own pixels and disoccluded strips show the far layer (no holes, no stretched outlines). Depth is quantised into 8 rigid layers and grown into thin branches so trees do not bend. `camera_move` is capped at 70 px.
+- **Occlusion:** every drone has a distance Z (m). Its alpha is multiplied by `clip((Z_scene - Z_drone)/softness + 0.5, 0, 1)` per pixel (softness = max(0.5 m, 12 % of Z)), looked up in the warped frame at the drone's position. Knob `pass_behind_prob` is per drone: a flagged drone is scripted to fly into a tree/building region that is nearer than 0.8 x its (possibly increased) distance, hover hidden for 0.5-1.3 s and come out elsewhere, same ID. `conditions.json` lists `hidden_runs` (id, frames) and `pass_behind_planned`.
+- **Blending:** colour/brightness matched to the local background, haze towards the scene's own sky colour near the drone, blur matched to the photo's Laplacian sharpness, grain matched to the background, 0.7 px alpha feather, 1 px crop border removed, edge colours replaced by the interior colour (no pale or dark fringe).
+- **Top edge:** drones are never placed or sent off the top edge (inside points keep >= 9 % of the height after shake; exits only left/right).
+
+### Labels when hidden
+
+The GT box is the bounding box of the sharp alpha (> 0.3) **after** occlusion, i.e. only the visible part. No box when the visible area is below 30 % of the drone's full area (15 % if it was labelled in the previous frame, so the label does not flicker at an occluder's edge). A drone that is hidden for a while therefore has a gap in `gt.txt` and returns with the same ID.
+
 ## Prior art (checked 2026-11-21; no outside code reused)
 
 | Source | What we took | Code / licence (checked on GitHub) |

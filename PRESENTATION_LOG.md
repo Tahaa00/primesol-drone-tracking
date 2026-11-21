@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 11:31 · Drones now hide behind trees and buildings (per-pixel depth) · Marc-Antoine (AI: Claude Opus 5.5, Claude Sonnet subagent; depth maps by Depth Anything V2 Small)
+- **What:** each background photo gets a per-pixel depth map (Depth Anything V2 Small, Apache-2.0); the camera moves through it in 8 depth layers, and drones that fly behind a nearer tree or building disappear (soft edge) and come back with the same ID.
+- **Why it matters:** "lost behind a tree, found again" is exactly the recovery case fara scores; now we can make it on demand with exact labels.
+- **Proof:** 8 demo clips (seed 21), label check 8/8 OK, 7 of 8 clips contain a pass-behind event (e.g. forest_01: drone 2 hidden frames 119–209, returns same ID); 137 ms/frame on the laptop CPU; 45 tests pass.
+- **Slide idea:** 3-frame strip: drone in front of the trees → gone → back with the same ID box.
+- **Honest limits:** hidden spells can last 3–4 s; drones that hide are small (20–40 px); drones still look softer than real ones; only 2–3 clips checked frame by frame.
 ## 2026-11-21 10:32 · Work in progress: depth maps for drones hiding behind trees · Marc-Antoine (AI: Claude Opus 5.5, Claude Sonnet subagent)
 - **What:** `synth/depth.py` loads a per-pixel depth map for each background photo (Depth Anything V2 Small maps, else a height-based guess) so drones can pass behind trees and buildings; generator changes are unfinished.
 - **Why it matters:** fara's drones disappear behind trees; our synthetic clips must test that "lost then found again" case.

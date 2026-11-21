@@ -191,7 +191,7 @@ class Assets:
     def __init__(self, root: str, max_bg_noise: float = 10.0, min_w: int = 10):
         self.root = Path(root)
         meta = json.load(open(self.root / "crops.json"))
-        ok = [m for m in meta if m.get("bg_noise", 0) <= max_bg_noise and m["w"] >= min_w and m["fill"] > 0.08]
+        ok = [m for m in meta if m.get("bg_noise", 0) <= max_bg_noise and m["w"] >= min_w and 0.08 < m["fill"] <= 0.7]   # fill > 0.7 = opaque rectangle with background pasted in (pale/green box halo)
         self.crops = {"dark": [m for m in ok if m["tone"] == "dark"], "light": [m for m in ok if m["tone"] == "light"]}
         self.videos = []
         for j in sorted((self.root / "bg_video").glob("*.json")):
@@ -309,7 +309,7 @@ class Assets:
                 os.replace(tmp, fn)
             except OSError:
                 pass
-        return e["score"] >= 0.08
+        return e["score"] >= 0.08 and f.stem.split("_")[0] in ("city", "forest")   # trees/buildings, not hillsides
 
     def photo_choices(self, categories) -> list[dict]:
         """Photos matching the category filter (mountain == mountains) with some sky for the drones."""
@@ -1111,7 +1111,7 @@ def _make_clip(job: dict) -> dict:
                         q = Ti @ np.array([uv[0], max(uv[1], d.v_min), 1.0])
                         return np.array([(q[0] - CX) * zz / F_PX, (q[1] - CY) * zz / F_PX, zz])
                     zd = spot[2]
-                    d.plan = [(world(spot[:2], zd), int(rng.uniform(0.9, 2.4) * fps))]
+                    d.plan = [(world(spot[:2], zd), int(rng.uniform(0.5, 1.3) * fps))]
                     if spot[3]:
                         d.plan.append((world(spot[3], zd), 0))
                     d.zmax, d.logz_c, d.pb_done = max(d.zmax, zd * 1.05), math.log(zd), True
