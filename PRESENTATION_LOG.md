@@ -1,9 +1,22 @@
+## 2026-11-21 16:36 · Verified the saved Pi comparison alongside runtime fixes · Taha
+- **What:** Integrated the hardware report and independently re-scored all six recordings from its saved output.
+- **Why it matters:** The historical Pi comparison and the host cleanup tests answer different questions about the demo.
+- **Proof:** Pooled IDF1 reproduced at 0.800330 and 0.778664 for the two recorded settings. The combined Mac arm64 suite passed all 438 tests with FFmpeg 7.1.
+- **Slide idea:** Show identity scores beside the three clip names and identify the source revision.
+
 ## 2026-11-21 16:34 · Kept previous results when video cleanup fails · Taha
 - **What:** The pipeline closes its decoder and writer before publishing the recording and six-column output. A locked scratch file preserves the original error.
 - **Why it matters:** A failed recording cannot replace the previous demo during decoder shutdown.
 - **Proof:** Two failure cases reproduced before the caller fix and passed after it. All 438 host tests passed with FFmpeg 7.1 and again with 9.0 on Mac arm64.
 - **Slide idea:** Show the previous recording and the error reported by an interrupted run.
 - **Limit:** Hardware timeout recovery was exercised with a simulated device.
+
+## 2026-11-21 16:32 · Reconciled hardware gate with CNN export records · Taha (AI: Codex GPT-6)
+- **What:** Kept the isolated Pi motion comparison alongside the newly merged training/export report without changing either source implementation.
+- **Why it matters:** Hardware adoption evidence stays separate from classifier and export validation.
+- **Proof:** Combined host suite411 passed,6 skipped; only documentation differs from main3106254.
+- **Slide idea:** Show the fixed deployed-detector identity result with its pinned source and model versions.
+- **Honest limits:** Full-current-main runtime validation is still a separate step.
 
 ## 2026-11-21 16:29 · Safer runtime failure recovery · Taha (AI: Codex GPT-6)
 - **What:** Retained asynchronous buffers until confirmed completion and bounded decoder diagnostics and teardown.
@@ -18,6 +31,12 @@
 - **Proof:** On Mac arm64, all 50 CNN and Colab resume tests passed. The combined suite passed 425 tests and reproduced the known decoder comparison failure.
 - **Slide idea:** Label each result with its recording, tracker revision and hardware.
 
+## 2026-11-21 16:29 · Checked motion history with actual Hailo detections · Taha (AI: Codex GPT-6)
+- **What:** Compared the new tracker at two fixed motion settings in a copied Pi runtime while preserving the original comparison stage.
+- **Why it matters:** A synthetic crossing improvement must also preserve stable identities with the deployed detector.
+- **Proof:** Actual cal500 pooled IDF1 0.800330 at motion0 versus0.778664 at default2; switches9→8; six complete runs;404 host tests passed,6 skipped; docs/PI_MAIN_MOTION_AB.md.
+- **Slide idea:** Contrast the actual hardware identity tradeoff with the separate cached and synthetic evidence.
+- **Honest limits:** Three reused clips; isolated tracker substitution, not full-current-main validation or parameter tuning.
 ## 2026-11-21 16:24 · Reconciled CNN and tracking evidence · Taha (AI: Codex GPT-6)
 - **What:** retained both validated reports while clarifying the detector-cache provenance used for the CNN box check.
 - **Why it matters:** judges can distinguish real Pi inference from provided cached detections.

@@ -86,6 +86,10 @@ Current-main tracker validation (Taha, task/main-tracker-validation): root owns 
 
 Current-main fixed-cache check complete: all3 predictions byte-identical for motionweight0/default2, pooledIDF1 .780364 and7switches on existing832 caches; no Hailo/Pi claim. Host406tests passed4skipped. Report docs/MAIN_TRACKER_VALIDATION.md. Actual-Pi current-main validation remains separately owned E2E after frozenF1.
 
+Actual Pi main-tracker adoption A/B (Taha, task/pi-main-motion-results): six fixed-control cal500 runs complete in separate copied stage. Scope docs/PI_MAIN_MOTION_AB.md, tasks/pi-main-motion-ab.md, README and required RESULTS/LEARNINGS/PRESENTATION_LOG/STATUS; source/defaults read-only. Only tracker module substituted, motion0 versus default2, original F1 stage unchanged. Root owns any later default-only deployment gate change.
+
+Pi motion hardware report complete and reconciled with main3106254;411hosttests passed6skipped, docs-only diff. Parent independently verified all score fields and all3 motion0 byte comparisons. Root owns the subsequent default-only change; original F1 stage remains untouched.
+
 Runtime correction scope extended by lead: scripts/pi/bench_pi.py equivalent -fps_mode replacement; existing four benchmark tests reproduce removed -vsync on FFmpeg9. No hardware measurements or baseline claims changed.
 
 PR 23 integration (Taha) includes the reviewed runtime fixes and two caller regressions in scripts/run_pipeline.py and tests/test_pipeline.py. Both the recording and MOT file retain their previous contents on decoder shutdown failure. The full suite passed 438 tests with each of FFmpeg 7.1 and 9.0 on Mac arm64.

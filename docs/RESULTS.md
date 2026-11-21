@@ -466,6 +466,14 @@ The one-frame Colab ablation continues with its own Fara-validation operating po
 ## 2026-11-21 — Current-main fixed cached motion check
 Darwin arm64 CPU, mainf952e777, same three existing832 caches/cameraoff/defaultconfig except motionweight0 vs2: all three six-column outputs byte-identical; pooled IDF1 .780363944/MOTA .772461752/7switches/10predIDs, easy/medium/hardIDF1 .901320/.955959/.663126. No detector inference, parameter fitting or training. Tracker-only means .145/.169ms are sequential finite replay measurements, not pipelineFPS. Current-main Pi/Hailo performance remains unmeasured; earlier HEF results belong to the frozen older tracker. See docs/MAIN_TRACKER_VALIDATION.md. Host suite406passed4skipped.
 
+## 2026-11-21 — isolated actual Pi motion-default adoption gate
+
+Hardware: actual Pi5/Hailo8, HailoRT4.23, Python3.13.5, NumPy2.2.4/OpenCV4.10.0/SciPy1.18.1; OpenCV4threads/OpenBLAS1. New copied stage preserves the validated runtime, replacing ONLY skytrack.py with mainf952e77; all source manifests verified. Original F1 stage is asserted unchanged before/after every run. Fixed cal500HEF/CNNoff/cameraOFF/cloudOFF/OpenCV/async4/no render, no B960 or cached detections, no parameter/per-video tuning. Full report: [PI_MAIN_MOTION_AB.md](PI_MAIN_MOTION_AB.md).
+
+Actual six complete runs compare match_motion_weight0 versus existing default2 across easy511/medium713/hard1375 decoded frames. Weight0 reproduces old500OFF MOT **byte-exact on all3**; independently scored pooled IDF1 **0.800330033**, MOTA **0.749374131**, **9 switches**,12IDs. Weight2 leaves easy/medium byte-exact but changes hard: pooled IDF1 **0.778663734**, MOTA **0.749652295**, **8 switches**,12IDs; hard IDF1 **0.760901519→0.722331048**. Hard switches5→4, misses351→350 andFP421→422. Retain all tradeoffs; fewer switches does not establish better stable identity. Root owns a separate minimal default-only gate change; this report changes no tracker code or defaults.
+
+Complete-loop FPS easy/medium/hard:weight0 **83.08/83.06/73.48**,weight2 **82.13/83.04/73.79**. Queued frame-read→write p95ms:weight0 **49.14/49.18/78.12**,weight2 **50.70/49.65/77.44**. All outputs six-column finite/integer IDs/positive/in-bounds/no duplicate frame-ID; full frame counts retained, model/video/source/config hashes saved. Sampled flags0xe0000, final75.7C/currentbitsclear; finite sequential checks, no sustained or mAP claim. This validates the isolated tracker substitution only, not the whole current-main pipeline nor independent generalization; new runtime-cleanup integration still needs separate validation. Original F1 stage and selected global500/CNNoff backup remain unchanged.
+
 ## 2026-11-21 — PR23 runtime failure correctness
 
 Hardware: Mac Darwin arm64 CPU, Python 3.13; no Hailo device execution or training.
