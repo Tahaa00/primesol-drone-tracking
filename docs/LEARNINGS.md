@@ -74,3 +74,5 @@ Dated one-liners. Append, never rewrite. Format: `- YYYY-MM-DD (who): lesson`
 - 2026-11-21 (Taha): A Drive API local-cache substitute must restore verified completed F3/F1 artifacts before Run all. Skip patch mining only when both models pass card/hash checks; incomplete models still require original full Fara-only mining. Preserve completion-card-last atomicity and never overwrite active runtime code when refreshing future-run archives.
 
 - 2026-11-21 (Taha): Current-main motion-history defaults and weight0 give byte-identical outputs on all three existing832 practice caches, pooledIDF1 .780364; synthetic crossing gains therefore do not imply a gain on these real detections. Actual current-main Hailo/Pi adoption still needs its own check; preserve the older CNN experiment's pinned source.
+
+- 2026-11-21 (Taha): Actual cal500 Pi motion0 restores old frozen MOT bytes on all3clips; default2 changes only hard, lowering pooledIDF1 0.800330→0.778664 despite switches9→8 and a tiny MOTA gain. Cached832 equality cannot replace this hardware gate; preserve the known deployment setting and validate current-main integration separately.

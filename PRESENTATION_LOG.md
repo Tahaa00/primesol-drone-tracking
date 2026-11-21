@@ -1,3 +1,16 @@
+## 2026-11-21 16:32 · Reconciled hardware gate with CNN export records · Taha (AI: Codex GPT-6)
+- **What:** Kept the isolated Pi motion comparison alongside the newly merged training/export report without changing either source implementation.
+- **Why it matters:** Hardware adoption evidence stays separate from classifier and export validation.
+- **Proof:** Combined host suite411 passed,6 skipped; only documentation differs from main3106254.
+- **Slide idea:** Show the fixed deployed-detector identity result with its pinned source and model versions.
+- **Honest limits:** Full-current-main runtime validation is still a separate step.
+
+## 2026-11-21 16:29 · Checked motion history with actual Hailo detections · Taha (AI: Codex GPT-6)
+- **What:** Compared the new tracker at two fixed motion settings in a copied Pi runtime while preserving the original comparison stage.
+- **Why it matters:** A synthetic crossing improvement must also preserve stable identities with the deployed detector.
+- **Proof:** Actual cal500 pooled IDF1 0.800330 at motion0 versus0.778664 at default2; switches9→8; six complete runs;404 host tests passed,6 skipped; docs/PI_MAIN_MOTION_AB.md.
+- **Slide idea:** Contrast the actual hardware identity tradeoff with the separate cached and synthetic evidence.
+- **Honest limits:** Three reused clips; isolated tracker substitution, not full-current-main validation or parameter tuning.
 ## 2026-11-21 16:24 · Reconciled CNN and tracking evidence · Taha (AI: Codex GPT-6)
 - **What:** retained both validated reports while clarifying the detector-cache provenance used for the CNN box check.
 - **Why it matters:** judges can distinguish real Pi inference from provided cached detections.
