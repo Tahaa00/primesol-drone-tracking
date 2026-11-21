@@ -1,9 +1,22 @@
+## 2026-11-21 20:38 · Combined identity improvements · Taha (AI: Codex GPT-6)
+- **What:** preserved both tracking options through the merge and exposed them in the pipeline with defaults off.
+- **Why it matters:** track and monitor fast drones with fewer identity changes and short false alarms.
+- **Proof:** Apple M3 Pro calibrated-cache pooled IDF1 .872192→.891092, switches5→3, returns6/11 unchanged;644 tests passed,7 skipped;28 byte checks.
+- **Slide idea:** compare three clips and show pooled accuracy beside held-out selection results.
+- **Honest limits:** reused practice; LOVO IDF1 .880974; short true sightings may be suppressed; no new Pi timing.
+
 ## 2026-11-21 20:30 · Preserve IDs during fast flight · Tahaa00 (AI: Codex GPT-6)
 - **What:** added an optional measured-speed rule and diagnosed every easy identity switch and fragment.
 - **Why it matters:** track and monitor fast drones with fewer false identity changes.
 - **Proof:** Darwin arm64 CPU cache replay: easy IDF1 .890714→.933165, pooled switches5→3;625 tests passed/7 skipped.
 - **Slide idea:** show frames203/206 and240/243 with the old and retained IDs.
 - **Honest limits:** border return still fails; conservative LOVO gains nothing, so default stays OFF; Pi cost unmeasured.
+## 2026-11-21 20:34 · Suppressed short clutter identities · Tahaa00 (AI: Codex GPT-6)
+- **What:** added optional measured-output confirmation that buffers early boxes and releases them only for sustained identities.
+- **Why it matters:** track and monitor with fewer false alarms while preserving measured drone coverage.
+- **Proof:** Apple M3 Pro replay of Pi5/Hailo8 caches:67 unmatched boxes removed, pooled IDF1 .872192→.880974;625 tests passed,7 skipped;14 default-output byte checks.
+- **Slide idea:** show hard short clutter tracks disappearing beside unchanged drone tracks and pooled accuracy.
+- **Honest limits:** initial output delay; brief real sightings may disappear; reused clips, no new Pi validation.
 
 ## 2026-11-21 20:23 · Verified optional recovery on hardware · Tahaa00 (AI: Codex GPT-6)
 - **What:** added the optional motion bridge pipeline flag and measured paired real Pi runs.
