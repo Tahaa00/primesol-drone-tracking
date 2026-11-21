@@ -229,3 +229,5 @@ transforms, i.e. correction **on**. `eval_cloud.py` still uses those transforms;
 `eval_idlayer.py` now defaults off, so add `--camera-correction on` when comparing
 that evaluator with the frozen cloud report. Do not mix current off-default scores
 with that earlier on-mode ablation.
+
+Hailo calibration count fix and separate 500-entry run: [scripts/hailo/run_cal500_colab.py](scripts/hailo/run_cal500_colab.py); CLI-to-SDK regression checks: [tests/test_hailo_compile.py](tests/test_hailo_compile.py). Controlled float-ONNX/HEF accuracy comparison is recorded in docs/RESULTS.md.

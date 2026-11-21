@@ -1,3 +1,10 @@
+## 2026-11-21 15:31 · Kept compiler fixes with the real-time pipeline · Taha (AI: Codex GPT-6)
+- **What:** Reconciled the latest calibration-count fix with the ordered Pi pipeline and preserved both result records.
+- **Why it matters:** New calibration experiments can use the validated pipeline without losing the deployed model baseline.
+- **Proof:** Combined host suite:297 passed,7 skipped; compiler files exactly match current main.
+- **Slide idea:** Keep the original model baseline beside the separately labeled500-entry experiment.
+- **Honest limits:** All published pipeline measurements here still use the original64-entry HEF.
+
 ## 2026-11-21 15:28 · Complete Pi pipeline runs above video rate · Taha (AI: Codex GPT-6)
 - **What:** Added ordered async Hailo inference, explicit camera mode and a 720p radar backup without changing submitted coordinates.
 - **Why it matters:** The complete custom detector and identity pipeline can process recorded video faster than its 30 FPS source rate.
@@ -5,6 +12,19 @@
 - **Slide idea:** Play the hard-video backup beside measured throughput and the six-column identity evidence.
 - **Honest limits:** CNN/cloud off; original64-entry calibration HEF; three practice videos; soft temperature limit appeared in sustained tests.
 
+## 2026-11-21 15:17 · Confirmed the SDK uses all requested calibration images · Taha (AI: Codex GPT-6)
+- **What:** validated the calibration-count fix on the real CPU compiler while preserving the deployed 64-entry model.
+- **Why it matters:** makes calibration reproducible before comparing detector quality for track and monitor.
+- **Proof:** DFC 3.34 Statistics Collector reports 500 entries; combined current-main host suite: 289 passed, 6 skipped.
+- **Slide idea:** show the requested count and actual SDK count together, then keep model variants clearly labeled.
+- **Honest limits:** the 500-entry run is still executing; no new HEF or accuracy result is claimed.
+
+## 2026-11-21 15:14 · Compared detector backends and repaired calibration count · Taha (AI: Codex GPT-6)
+- **What:** compared existing float ONNX and Pi HEF at matching detector controls, verified checkpoint parameters, and fixed the calibration CLI to forward the actual image count to the SDK.
+- **Why it matters:** prevents an unsupported quantization-loss claim and makes the requested calibration count real for track and monitor deployment.
+- **Proof:** full medium video: float/HEF IDF1 0.818478/0.830409; 127 shared parameter tensors match exactly. Two regressions reproduced before the fix; host suite 205 passed, 6 skipped.
+- **Slide idea:** matching-input float versus hardware result, with the older 832 configuration shown separately.
+- **Honest limits:** one reused practice video; mAP unmeasured; new explicit 500-entry calibration run not completed yet.
 ## 2026-11-21 15:13 · Integrated the camera-correction benchmark · Taha (AI: Codex GPT-6)
 - **What:** Added the evaluator comparison to the shared Pi and pipeline results.
 - **Why it matters:** The team can reproduce the ground-truth-box comparison and identify which runs used camera correction.

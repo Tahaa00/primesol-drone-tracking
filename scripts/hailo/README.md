@@ -40,7 +40,7 @@ Outputs include parsed and quantized HARs, the translated HN JSON, generated NMS
 JSON and ALLS script, and `runs/hailo/yolov8s_drone_576x1024.hef`.
 Keep generated artifacts under `runs/` and do not commit them. Head names are
 resolved from HN output producers by NHWC shape; ambiguous mappings stop before
-optimization. Each step logs elapsed time and the final ALLS is printed.
+optimization. Each step logs elapsed time and the final ALLS is printed. The actual loaded image count is explicitly forwarded as `model_optimization_config(calibration, batch_size=1, calibset_size=N)`; if fewer than requested images exist, N is that smaller count. Older runs omitted this command and the SDK consumed its default 64 entries.
 
 **NMS limitation:** the script deliberately omits `engine`, selecting the DFC
 default as requested. This is not a guarantee of on-chip NMS. The official
@@ -107,3 +107,18 @@ measured **85.96 FPS** (33.02/37.38 ms). Both used 683 measured frames after
 30 warmup, 1080p video and ffmpeg decode-scale. These are not full CNN/ID-recovery
 numbers, and reduced-optimization quantized accuracy is still unmeasured.
 Checksums, metadata, evidence paths and recovery history: [HANDOFF.md](HANDOFF.md).
+
+## Corrected 500-entry calibration run
+
+[run_cal500_colab.py](run_cal500_colab.py) reuses the original parsed HAR and
+existing 500 train JPEGs in the same CPU Colab. It loads the corrected compiler
+source (SHA checked), explicitly requests all 500 available entries and saves
+separate `*_cal500` ALLS/config/checkpoint/HEF files. The known 64-entry HEF is
+checked before and after and never overwritten. A failed compile can resume the
+new quantized checkpoint without recalibrating. Confirm the SDK log actually
+reports 500 entries before claiming a completed 500-entry run. This corrects
+`--calib-size` semantics; no thresholds or tracker settings were fitted on practice.
+
+Regression coverage: [../../tests/test_hailo_compile.py](../../tests/test_hailo_compile.py)
+checks requested 500/available 3 forwards 3, and requested 2/available 3 forwards
+2, through the CLI, real JPEG loading and generated SDK configuration.
