@@ -46,10 +46,7 @@ optimization. Each step logs elapsed time and the final ALLS is printed.
 default as requested. This is not a guarantee of on-chip NMS. The official
 [Hailo YOLOv8s ALLS](https://github.com/hailo-ai/hailo_model_zoo/blob/v2.17/hailo_model_zoo/cfg/alls/generic/yolov8s.alls)
 explicitly uses `engine=cpu`; its HEF-integrated postprocessing runs on the host.
-The default engine's behavior in DFC 3.34 is **UNVERIFIED** here. If DFC rejects
-the omitted engine, the script fails without retrying with CPU. A strict
-on-chip requirement needs confirmation of support from Hailo before deployment.
-No DFC or device execution was performed locally.
+The dedicated Colab DFC 3.34 run explicitly confirmed that this default is **CPU** for YOLOv8. The script still fails if the SDK rejects its generated commands. A strict on-chip requirement needs a separately supported design; this run does not establish one. DFC ran on x86 Colab, never on the Mac or Pi.
 
 API/schema references: Hailo's
 [YOLOv8s NMS configuration](https://github.com/hailo-ai/hailo_model_zoo/blob/v2.17/hailo_model_zoo/cfg/postprocess_config/yolov8s_nms_config.json)
@@ -81,3 +78,21 @@ pairs 3.34 with 4.24; cross-version execution remains unverified. The [4.23 HEF 
 handles file-header versions 0–3. The DFC's internal platform HEF-version values
 are not assumed to map directly to those header numbers; no speculative override
 or runtime upgrade is applied.
+
+### Resume a quantized checkpoint
+
+The first Colab attempt completed quantization in 218.11 seconds and saved its
+211,087,360-byte quantized HAR, then DFC failed immediately because the minimal
+runtime lacked the `USER` environment variable. The compiler and launchers now
+initialize this required variable from the operating-system account. The
+checkpoint and failed-attempt logs remain intact.
+
+On the same Colab runtime, skip translation/calibration/quantization and run:
+
+```bash
+/content/dfc-venv/bin/python -u scripts/hailo/resume_compile_colab.py
+```
+
+[resume_compile_colab.py](resume_compile_colab.py) loads the existing quantized
+HAR from the compiler folder's `runs/`, writes the HEF and its SHA256, and never
+repeats optimization. Capture stdout/stderr to `runs/compile_resume.log`.

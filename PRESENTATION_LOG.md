@@ -1,3 +1,10 @@
+## 2026-11-21 14:51 · Preserved quantization and fixed compiler runtime setup · Taha (AI: Codex GPT-6)
+- **What:** saved the custom detector's quantized checkpoint and added a compile-only retry after fixing a missing Colab environment variable.
+- **Why it matters:** avoids repeating completed preparation and keeps deployment failures recoverable.
+- **Proof:** x86 Colab CPU: quantization completed in 218.11 s; saved HAR 211,087,360 bytes. Mac suite: 203 passed, 6 skipped; two persistence checks passed.
+- **Slide idea:** show completed detector preparation and the remaining hardware compilation stage.
+- **Honest limits:** no custom HEF or Pi benchmark yet; reduced CPU optimization still needs accuracy validation.
+
 ## 2026-11-21 14:47 · Started the custom detector compile on a separate CPU runtime · Taha (AI: Codex GPT-6)
 - **What:** used the authorized DFC 3.34 wheel in an isolated x86 Colab environment, verified uploaded inputs, and added Drive API recovery with checkpoint persistence.
 - **Why it matters:** advances custom detector deployment while keeping the CNN GPU run separate and retaining recovery evidence.

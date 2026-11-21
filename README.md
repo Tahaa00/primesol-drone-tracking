@@ -23,7 +23,7 @@ Contract tests: [tests/test_mot_format.py](tests/test_mot_format.py). Stack deci
 
 Hailo compilation: [scripts/hailo/compile_hef.py](scripts/hailo/compile_hef.py),
 with setup, commands and NMS limitations in [scripts/hailo/README.md](scripts/hailo/README.md),
-and verified continuation state in [scripts/hailo/HANDOFF.md](scripts/hailo/HANDOFF.md). Dedicated CPU Colab setup: [driver](scripts/hailo/run_compile_colab.py), [Drive API recovery](scripts/hailo/run_compile_api.py), [notebook](notebooks/compile_hailo_334_cpu.ipynb).
+and verified continuation state in [scripts/hailo/HANDOFF.md](scripts/hailo/HANDOFF.md). Dedicated CPU Colab setup: [driver](scripts/hailo/run_compile_colab.py), [Drive API recovery](scripts/hailo/run_compile_api.py), [compile-only resume](scripts/hailo/resume_compile_colab.py), [notebook](notebooks/compile_hailo_334_cpu.ipynb).
 
 Pi runtime benchmark (NumPy/OpenCV/HailoRT only): [scripts/pi/bench_pi.py](scripts/pi/bench_pi.py).
 Run `python3 scripts/pi/bench_pi.py --mode full --hef drone.hef --video clip.mp4 --decoder ffmpeg --decode-scale --frames 300 --out mot.txt --json results.json`.

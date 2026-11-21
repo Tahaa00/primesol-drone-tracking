@@ -15,7 +15,7 @@ from googleapiclient.http import MediaFileUpload, MediaIoBaseDownload
 FOLDER = os.environ['PRIMESOL_COMPILE_FOLDER_ID']
 BASE = Path('/content/drive/MyDrive/primesol/hailo_compile')
 BASE.mkdir(parents=True, exist_ok=True)
-DRIVER_SHA256 = 'ddb9dbd851535f0b507e9e75534e0a29544cc23b15cb66f364d38d839eadf6ad'
+DRIVER_SHA256 = '5bf0b6813657203b8c1b9078a096e83cb19ad64f468dcac16e28ae96094d8a86'
 credentials, _ = google.auth.default()
 
 def service():

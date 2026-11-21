@@ -26,7 +26,7 @@ python scripts/hailo/compile_hef.py --onnx weights/best.onnx \
   --out-dir runs/hailo --dry-run
 ```
 
-5. Compile with the exact [README command](README.md), preserving `runs/hailo/` outside git. Expected artifact: `runs/hailo/yolov8s_drone_576x1024.hef`. A translated or quantized HAR alone is not a deployable HEF. The NMS engine default remains unverified; the script fails rather than silently changing it.
+5. Compile with the exact [README command](README.md), preserving `runs/hailo/` outside git. Expected artifact: `runs/hailo/yolov8s_drone_576x1024.hef`. A translated or quantized HAR alone is not a deployable HEF. The DFC 3.34 run confirms the default YOLOv8 NMS engine is CPU; the script fails rather than silently changing its commands.
 6. Copy the HEF to the Pi, inspect it with `hailortcli parse-hef`, and confirm one image input and supported NMS output before running the benchmark. Coordinate with other device users first.
 
 ```bash
@@ -73,3 +73,14 @@ one compiler process was confirmed. The updated helper detects mounted Drive
 and avoids a second API watcher. Persistence checks passed for direct-mounted
 operation (no API writes) and API fallback preserving logs/error evidence on a
 simulated compiler exception. Compilation and Pi compatibility are still pending.
+
+### Quantized checkpoint and compile-only retry
+
+Quantization completed in **218.11 s** and saved a **211,087,360-byte** quantized
+HAR. HEF compilation then failed immediately with `KeyError: USER`: the Colab
+runtime omitted an environment variable expected by DFC. Original checkpoints
+and `failure.txt` are preserved. The compiler/launchers now initialize `USER`
+from the operating-system account. Use [resume_compile_colab.py](resume_compile_colab.py)
+with the existing Python 3.10 environment to compile the saved HAR directly;
+do not repeat calibration or quantization. Save retry output in
+`runs/compile_resume.log`. No Pi runtime change is implied by this fix.

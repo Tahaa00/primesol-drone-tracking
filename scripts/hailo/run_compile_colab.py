@@ -1,5 +1,6 @@
 """Run in a dedicated Colab CPU runtime after mounting Drive, never on Mac/Pi."""
 import hashlib
+import getpass
 import os
 from pathlib import Path
 import platform
@@ -59,6 +60,7 @@ if len(images) != 500 or any('train' not in p.parts for p in images):
     raise RuntimeError('Calibration must contain exactly 500 train-split JPG images')
 print('Calibration train JPEG count:', len(images), flush=True)
 # No new training. CPU optimization level zero is a deployment trial, not final accuracy evidence.
+os.environ.setdefault('USER',getpass.getuser())
 os.environ['CUDA_VISIBLE_DEVICES']=''
 os.environ['TF_CPP_MIN_LOG_LEVEL']='2'
 os.environ['PYTHONUNBUFFERED']='1'

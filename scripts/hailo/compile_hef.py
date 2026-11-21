@@ -6,6 +6,8 @@ guarantee on-chip execution (the official YOLOv8s recipe uses CPU NMS).
 """
 
 import argparse
+import getpass
+import os
 from contextlib import contextmanager
 import json
 import logging
@@ -181,6 +183,8 @@ def calibration_array(directory, count, height, width):
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     args = parse_args()
+    # Minimal Colab runtimes omit USER, which DFC requires during allocation.
+    os.environ.setdefault("USER", getpass.getuser())
     try:
         from hailo_sdk_client import ClientRunner
     except ImportError as exc:
