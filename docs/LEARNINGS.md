@@ -60,4 +60,6 @@ Dated one-liners. Append, never rewrite. Format: `- YYYY-MM-DD (who): lesson`
 
 - 2026-11-21 (Taha): Real DFC 3.34 execution accepts explicit model_optimization_config(calibration, batch_size=1, calibset_size=500) and reports all 500 calibration entries; this validates the calibration-count flag fix independently of whether model accuracy improves.
 
+- 2026-11-21 (Taha): identical cached inputs and camera settings yielded identical pipeline and evaluator MOT files on all three clips. The offline cloud experiments historically replayed cached camera transforms even for their no-cloud control.
+
 - 2026-11-21 (Almoez): On Linux AMD EPYC CPU, Kalman posterior checks and 100 exhaustive assignment comparisons pass, while noisy synthetic crossings still swap identities; optimal matching cost is not physical-ID certainty. Exported boxes retain detector coordinates, so filtered-state RMSE improvements do not automatically improve MOT box overlap. See docs/KALMAN_HUNGARIAN_AUDIT.md.

@@ -185,10 +185,13 @@ class DecisionTracker(SkyTracker):
                 self.origins.setdefault(track.track_id, identity)
 
 
-def replay_cache(cache_path, prediction, cfg, weight=1.0, pd_dir=None, no_cloud=False, gt=None, on_frame=None):
+def replay_cache(cache_path, prediction, cfg, weight=None, pd_dir=None, no_cloud=None, gt=None, on_frame=None):
+    if no_cloud is None:
+        no_cloud = weight is None and pd_dir is None
+    weight = 1.0 if weight is None else weight
     data = load_cache(Path(cache_path))
     width, height, fps = int(data['width']), int(data['height']), float(data['fps'])
-    maps = load_pd_maps(pd_dir, Path(cache_path).stem, data) if pd_dir else None
+    maps = load_pd_maps(pd_dir, Path(cache_path).stem, data) if pd_dir and not no_cloud else None
     if cfg.reentry_terms:
         raise ValueError('Configure reentry_terms through --cloud-weight/--no-cloud only')
     term = None if no_cloud else WeightedCloudTerm(fps, width, height, weight)
@@ -247,16 +250,17 @@ def run(args):
             raise ValueError('A sequence has no GT; use --no-gt for unlabelled caches')
     if not sequences:
         raise ValueError('No cache sequences found')
+    pd_dir = None if args.no_cloud else args.pd_maps
     # Validate all inputs before writing outputs.
     for name, cache, _ in sequences:
         data = load_cache(cache)
-        if args.pd_maps:
-            load_pd_maps(args.pd_maps, name, data)
+        if pd_dir:
+            load_pd_maps(pd_dir, name, data)
     out.mkdir(parents=True, exist_ok=True)
     rows, elapsed, stab, accumulators, names = [], [], [], [], []
     for name, cache, gt in sequences:
         prediction = out / f'{name}.txt'
-        row, times, stab_ms = replay_cache(cache, prediction, cfg, args.cloud_weight, args.pd_maps, args.no_cloud, gt)
+        row, times, stab_ms = replay_cache(cache, prediction, cfg, args.cloud_weight, pd_dir, args.no_cloud, gt)
         rows.append(row)
         elapsed.extend(times)
         stab.extend(stab_ms)
@@ -274,13 +278,36 @@ def run(args):
             row['metrics'] = scores[row['video']]
     metadata = {'hardware': f'{platform.system()} {platform.release()} {platform.machine()} CPU',
                 'python': platform.python_version(), 'config': asdict(cfg), 'cloud_weight': args.cloud_weight,
-                'cloud_enabled': not args.no_cloud, 'pd_maps': bool(args.pd_maps), 'no_gt': args.no_gt,
+                'cloud_enabled': not args.no_cloud, 'pd_maps': bool(pd_dir), 'no_gt': args.no_gt,
                 'timing': 'All frames, tracker + cloud + per-frame PD conversion/setter; excludes decision inspection, GT, cache I/O, detector, stabilization, MOT writing and rendering. Not end-to-end FPS.',
                 'decision_truth': 'First observed GT identity per predicted ID, nearest box IoU > 0.3. Unknown GT excluded from calibration; correct/total includes all actual ID reuses. New-with-lost decisions retained to expose rejected recoveries.'}
     result = {'metadata': metadata, 'videos': rows, 'overall': overall}
     (out / 'results.json').write_text(json.dumps(result, indent=2, allow_nan=False) + '\n')
     print(json.dumps(result, indent=2))
     return rows, overall
+
+
+def add_cloud_options(parser):
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--cloud', action='store_false', dest='no_cloud',
+                      help='Enable the experimental possibility cloud (default: off)')
+    mode.add_argument('--no-cloud', action='store_true', dest='no_cloud',
+                      help='Disable the cloud even when experiment settings are supplied')
+    parser.set_defaults(no_cloud=None)
+    parser.add_argument('--cloud-weight', type=float, help='Cloud experiment weight (default when enabled: 1)')
+    parser.add_argument('--pd-maps', help='Cloud experiment directory with aligned per-frame PD maps')
+
+
+def parse_cloud_args(parser, argv):
+    args = parser.parse_args(argv)
+    # Existing experiment commands explicitly select the cloud with a weight or map.
+    if args.no_cloud is None:
+        args.no_cloud = args.cloud_weight is None and args.pd_maps is None
+    if args.cloud_weight is None:
+        args.cloud_weight = 1.0
+    if not np.isfinite(args.cloud_weight) or args.cloud_weight < 0:
+        parser.error('--cloud-weight must be finite and nonnegative')
+    return args
 
 
 def parser():
@@ -290,19 +317,15 @@ def parser():
     p.add_argument('--out', required=True)
     p.add_argument('--config', help='JSON TrackerConfig overrides; keep fixed across ablations')
     p.add_argument('--no-gt', action='store_true')
-    p.add_argument('--cloud-weight', type=float, default=1.0)
-    p.add_argument('--pd-maps', help='Directory with aligned uint8 per-frame PD caches')
-    p.add_argument('--no-cloud', action='store_true')
+    add_cloud_options(p)
     return p
 
 
 def main(argv=None):
     p = parser()
-    args = p.parse_args(argv)
+    args = parse_cloud_args(p, argv)
     if not args.no_gt and not args.videos:
         p.error('--videos is required unless --no-gt is set')
-    if not np.isfinite(args.cloud_weight) or args.cloud_weight < 0:
-        p.error('--cloud-weight must be finite and nonnegative')
     try:
         run(args)
     except (ValueError, TypeError, OSError, KeyError) as exc:
