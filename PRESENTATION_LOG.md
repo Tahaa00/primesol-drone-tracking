@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 19:00 · Every clip now has drones; half the drones make close, slow passes · Marc-Antoine (AI: Codex gpt-6.2-sol, Claude Sonnet 5.5 review)
+- **What:** `compose_scene.py` never plans 0 drones any more (retries other modes and depths, then a safe free path), and a `close_share` knob makes about half the drones short, slow, close passes (2-4 s, 1.5-4 m/s) that end at the frame edge or behind an obstacle.
+- **Why it matters:** a clip without a labelled drone is useless for tracking and monitoring, and close passes give realistic drone sizes (real clips: box width p50 79 px).
+- **Proof:** 162 tests pass (6 new); 2 smoke clips (seed 4): gt width p10/p50/p90 63/77/119 px vs real 46/79/138; both clips pass check_scene, 0 unexplained hidden frames; the failing clip (overcast_04, seed 100001) now plans 2 drones.
+- **Slide idea:** width histogram synthetic vs real before/after.
+- **Honest limits:** demo `size_px` narrowed to [74, 86] so small drones (real p10 46 px) are now rarer; smoke clips used edge exits, obstacle endings are covered by a unit test only.
 ## 2026-11-21 18:10 · Training experiment: does synthetic data help the detector? (and a leak found) · Marc-Antoine (AI: Codex draft, Claude Sonnet 5.5)
 - **What:** `eval/train_value.py` trains the same small detector with several synthetic mixes under one budget and scores each on the real medium and hard clips (detector, tracker, F1, IDF1), marking results whose assets came from the test clip.
 - **Why it matters:** answers the real question for tracking and monitoring: does synthetic data help? It also caught a leak: three of our synthetic sets cut drone crops from the HARD real clip, so their hard-clip scores were invalid.

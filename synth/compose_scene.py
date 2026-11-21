@@ -28,11 +28,11 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from synth.path3d import Camera, choose_pass_behind_target, plan_path, topdown_map
+from synth.path3d import Camera, MIN_DEPTH_M, MIN_HEIGHT_M, plan_path, topdown_map
 
 W, H = 1920, 1080
 Z_NEAR, SH_GAMMA = 5.0, 0.7           # PhotoBG's shift-gain law: gain = (5 m / Z) ** 0.7
-MIN_Z, MIN_Y = 15.0, 1.4              # path3d limits: Z >= 15 m, height above ground > 3 m (camera at 1.6 m)
+MIN_Z, MIN_Y = 15.0, 1.4              # legacy framing depth and height above a 1.6 m camera
 FULL_HIDE_MAX_S = 1.5
 
 
@@ -256,8 +256,10 @@ def rolling_shear(frame: np.ndarray, vx: float, vy: float, readout_frames: float
 class SceneDrone:
     """Attributes render_drone() reads, plus the planned path."""
 
-    def __init__(self, tid, meta, path, wing, mode, target, rng, fps=30):
+    def __init__(self, tid, meta, path, wing, mode, target, rng, fps=30, start_frame=0):
         self.id, self.meta, self.path, self.size_m, self.mode, self.target = tid, meta, path, wing, mode, target
+        self.start_frame = start_frame
+        self.end_frame = start_frame + len(path)
         self.flip = bool(rng.random() < 0.5)
         self.base_rot = float(rng.uniform(-15, 15))
         self.soft = False
@@ -278,7 +280,7 @@ class SceneDrone:
     def at(self, t: float) -> np.ndarray:
         """World position at fractional frame t (rolling shutter samples rows later in the frame)."""
         n = len(self.path)
-        t = min(max(t, 0.0), n - 1.0)
+        t = min(max(t - self.start_frame, 0.0), n - 1.0)
         i = int(t)
         j = min(i + 1, n - 1)
         return self.path[i] + (self.path[j] - self.path[i]) * (t - i)
@@ -294,11 +296,11 @@ def span_ratio(crop: np.ndarray) -> float:
 
 
 def _scale_toward_camera(path: np.ndarray, z_target: float, z_min: float = MIN_Z) -> tuple[np.ndarray, float]:
-    """Scale a path about the camera (projection unchanged, size and speed scale by 1/s) so its median Z is near
-    z_target, never below path3d's limits (Z >= 15 m, height above ground > 3 m) nor below z_min."""
+    """Scale a path about the camera (projection unchanged, size scales by 1/s and speed by s) so its median Z is near
+    z_target while respecting the requested depth floor and path3d's height limit."""
     zmed = float(np.median(path[:, 2]))
     s = min(1.0, z_target / zmed)
-    s = min(1.0, max(s, max(MIN_Z, z_min) * 1.001 / float(path[:, 2].min())))
+    s = min(1.0, max(s, z_min * 1.001 / float(path[:, 2].min())))
     ymin = float(path[:, 1].min())
     if ymin > MIN_Y:
         s = max(s, MIN_Y * 1.01 / ymin)
@@ -331,13 +333,125 @@ def pick_target(scene, rng, f_out, wing, min_px=18.0):
     return ok[int(rng.choice(len(ok), p=w8 / w8.sum()))]
 
 
-def plan_drones(scene, rng, c, n, fps, metas, want_pb, f_out):
-    """Plan one path per drone. -> list of SceneDrone (drones whose path cannot be planned are dropped)."""
+def _fallback_free(scene, rng, n, fps, wing, speed, z_want, z_min, z_limit):
+    """Loosen the sky and speed constraints, then build a foreground path if needed."""
+    relaxed = dict(scene, sky_mask=None, obstacles=[])
+    camera = Camera.from_scene(scene)
+    nearest = min((o["dist_m"] for o in scene["obstacles"] if o["type"] != "ground"), default=math.inf)
+    for sp in (min(speed, 2.0), 0.5):
+        try:
+            path = plan_path(relaxed, rng, max(n, 2), fps, wing, sp, "free", None)
+        except ValueError:
+            continue
+        path, scale = _scale_toward_camera(path, z_want, z_min)
+        if path[:, 2].max() < nearest and np.median(path[:, 2]) <= z_limit:
+            return path[:n], scale
+    # Safe-height lateral flight across the middle of the view. This also
+    # covers cropped photos with no usable sky in the planning frame.
+    width, height = scene["size"]
+    nearest = min((o["dist_m"] for o in scene["obstacles"] if o["type"] != "ground"), default=math.inf)
+    z = max(MIN_DEPTH_M + 0.1, min(MIN_Z, z_want, nearest - 0.5))
+    center = camera._at_world_depth(width / 2, height / 3, z)
+    center[1] = max(center[1], MIN_HEIGHT_M - camera.h_cam + 0.05)
+    _, _, zc = camera.project(center)
+    travel = min(0.5 * max(n - 1, 0) / fps, 0.5 * width * zc / camera.f_px)
+    return center + np.outer(np.linspace(-0.5, 0.5, n) * travel, [1, 0, 0]), 1.0
+
+
+def _close_behind_path(scene, rng, frames, fps, wing, f_out, margin):
+    """Find a straight entry from a frame edge that ends inside a nearby silhouette."""
+    camera = Camera.from_scene(scene)
+    width, _ = scene["size"]
+    mx, my = margin
+    duration = (frames - 1) / fps
+    if duration < 2:
+        return None
+    for target in sorted(scene["obstacles"], key=lambda o: o["dist_m"]):
+        z = max(MIN_DEPTH_M + 0.1, target["dist_m"] + 3.1)
+        mask = target.get("mask")
+        if target["type"] == "ground" or not isinstance(mask, np.ndarray) or f_out * wing / z < 55:
+            continue
+        core = cv2.distanceTransform(np.uint8(mask >= 230), cv2.DIST_L2, cv2.DIST_MASK_PRECISE)
+        ys, xs = np.nonzero(core >= 0.5 * f_out * wing / z + 12)
+        if not len(xs):
+            continue
+        sample = rng.choice(len(xs), size=min(len(xs), 256), replace=False)
+        xs, ys = xs[sample], ys[sample]
+        ends = camera._at_world_depth(xs, ys, z)
+        _, _, zc = camera.project(ends)
+        span = f_out * wing / zc
+        for edge in rng.permutation(3):
+            u = (-mx - 80, width + mx + 80, xs)[edge]
+            v = (ys, ys, -my - 80)[edge]
+            starts = camera.unproject(u, v, zc)
+            speed = np.linalg.norm(ends - starts, axis=1) / duration
+            valid = ((speed >= 1.5) & (speed <= 4.0) & (span >= 60) & (span <= 130)
+                     & (starts[:, 2] > target["dist_m"] + 1)
+                     & (starts[:, 1] + camera.h_cam > MIN_HEIGHT_M)
+                     & (ends[:, 1] + camera.h_cam > MIN_HEIGHT_M))
+            for i in np.flatnonzero(valid):
+                path = np.linspace(starts[i], ends[i], frames)
+                x, y, _ = camera.project(path)
+                in_view = (x >= -mx) & (x < width + mx) & (y >= -my)
+                # Most of the pass must be clear before the terminal occlusion.
+                covered = core[np.clip(np.rint(y).astype(int), 0, core.shape[0] - 1),
+                               np.clip(np.rint(x).astype(int), 0, width - 1)] > 0
+                if np.count_nonzero(in_view & ~covered) >= 2 * fps:
+                    return path, int(target["id"])
+    return None
+
+
+def _close_edge_path(scene, rng, frames, fps, wing, f_out, margin):
+    """Arc down through the top edge, then climb out at the end of the pass."""
+    camera = Camera.from_scene(scene)
+    width, height = scene["size"]
+    z = max(MIN_DEPTH_M + 0.1, f_out * wing / rng.uniform(105, 120))
+    center = camera._at_world_depth(width / 2, min(0.08 * height, camera.horizon_y), z)
+    center[1] = max(center[1], MIN_HEIGHT_M - camera.h_cam + 0.05)
+    _, low, zc = camera.project(center)
+    top = -margin[1]
+    # Put 72% of the arc below the frame edge in the nominal view. Leave
+    # extra clearance for the cut-out and for the moving camera.
+    edge = top - max(115.0, 0.5 * margin[1])
+    low = min(low, edge + (top - edge) / (1 - 0.72 ** 2))
+    t = np.linspace(-1, 1, frames)
+    y = edge + (low - edge) * (1 - t * t)
+    path = camera.unproject(width * 0.5, y, zc)
+    # Budget the lateral component against the steepest part of the arc.
+    duration = max(frames - 1, 1) / fps
+    vertical_speed = 4 * abs(low - edge) * zc / (camera.f_px * duration)
+    lateral_speed = min(rng.uniform(1.8, 2.15), width * zc / (camera.f_px * duration) * 0.74)
+    lateral_speed = max(1.5, min(lateral_speed, math.sqrt(max(1.5 ** 2, 3.95 ** 2 - vertical_speed ** 2))))
+    path[:, 0] += rng.choice((-1, 1)) * lateral_speed * duration * t / 2
+    return path
+
+
+def plan_drones(scene, rng, c, n, fps, metas, want_pb, f_out, margin=(0, 0)):
+    """Plan one path per drone, with optional short passes for a share of the clip's drones."""
     out = []
     lo, hi = c["size_px_range"]
     p_exit = min(1.0, float(c["exit_rate_per_min"]) * c["seconds"] / 60.0)
+    close_share = float(np.clip(c.get("close_share", 0.0), 0, 1))
+    n_close = int(len(metas) * close_share + 0.5)
+    if close_share and len(metas) >= 2:
+        n_close = max(1, n_close)
+    close_ids = set(sorted(range(len(metas)), key=lambda i: want_pb[i])[:n_close])
     for i, meta in enumerate(metas):
         wing = float(rng.uniform(0.3, 0.6))
+        if i in close_ids:
+            frames = min(n, int(rng.uniform(3.7, 4.0) * fps))
+            start = int(rng.integers(n - frames + 1))
+            behind = _close_behind_path(scene, rng, frames, fps, wing, f_out, margin)
+            if behind is None:
+                path, mode, target_id = _close_edge_path(scene, rng, frames, fps, wing, f_out, margin), "edge_pass", None
+            else:
+                path, target_id = behind
+                mode = "pass_behind"
+            d = SceneDrone(i + 1, meta, path, wing, mode, target_id, rng, fps, start_frame=start)
+            d.speed_mps = float(np.median(np.linalg.norm(np.diff(path, axis=0), axis=1)) * fps) if frames > 1 else 0.0
+            d.path_scale = 1.0
+            out.append(d)
+            continue
         speed = float(c["speed_mps"]) * float(rng.uniform(0.6, 1.0))
         modes = (["pass_behind"] if want_pb[i] else []) + (["exit_return"] if rng.random() < p_exit else []) + ["free"]
         # size from the preset's size knob: a path is scaled toward the camera (the screen path stays the same; a
@@ -345,20 +459,30 @@ def plan_drones(scene, rng, c, n, fps, metas, want_pb, f_out):
         s_px = float(np.clip(c["size_px"] * math.exp(rng.uniform(-0.5, 0.5)), lo, hi))
         s_px = min(s_px, 1.25 * meta["w"])            # never draw a cut-out much above its own resolution
         z_want = f_out * wing / s_px
+        # A size-matched scene can still use every regular mode, but a distant
+        # obstacle is only viable if the resulting drone reaches the size range.
+        z_floor = MIN_DEPTH_M if close_share else MIN_Z
+        z_limit = f_out * wing / min(lo, s_px) if close_share else math.inf
         best = None
         for m in modes:
             for attempt in range(6):
-                tgt = pick_target(scene, rng, f_out, wing) if m == "pass_behind" else None
-                if m == "pass_behind" and tgt is None:
-                    break
-                sp = speed * (1.0 + 0.3 * attempt) if m == "pass_behind" else speed / (1.0 + 0.3 * attempt)
                 try:
+                    tgt = pick_target(scene, rng, f_out, wing) if m == "pass_behind" else None
+                    if m == "pass_behind":
+                        if tgt is None:
+                            break
+                        if (tgt["dist_m"] + 3.0) * 1.02 > z_limit:
+                            continue
+                    sp = speed * (1.0 + 0.3 * attempt) if m == "pass_behind" else speed / (1.0 + 0.3 * attempt)
                     p_ = plan_path(scene, rng, n, fps, wing, max(sp, 0.5), m, tgt)
                 except ValueError:
                     continue
-                zmin = (float(tgt["dist_m"]) + 3.0) * 1.02 if tgt is not None else MIN_Z
+                zmin = max(z_floor, (float(tgt["dist_m"]) + 3.0) * 1.02) if tgt is not None else z_floor
                 p_, sc_ = _scale_toward_camera(p_, z_want, zmin)
-                err = abs(math.log(float(np.median(p_[:, 2])) / z_want))
+                zmed = float(np.median(p_[:, 2]))
+                if zmed > z_limit:
+                    continue
+                err = abs(math.log(zmed / z_want))
                 if best is None or err < best[0]:
                     best = (err, p_, sc_, m, tgt)
                 if err < 0.3:
@@ -366,7 +490,13 @@ def plan_drones(scene, rng, c, n, fps, metas, want_pb, f_out):
             if best is not None:
                 break
         if best is None:
-            continue
+            path, scale = _fallback_free(scene, rng, n, fps, wing, speed, z_want, z_floor, z_limit)
+            if close_share:
+                # The foreground route can be nearer than planned. Choose a
+                # smaller wingspan if needed to fit the clip's size target.
+                _, _, zc = Camera.from_scene(scene).project(path)
+                wing = max(0.3, min(wing, float(np.median(zc)) * c["size_px"] / f_out))
+            best = (0.0, path, scale, "free", None)
         _, path, scale, mode, target = best
         # hover jitter (OU, a few cm) like the old model; keeps the path3d limits
         jit = np.zeros(3)
@@ -376,7 +506,7 @@ def plan_drones(scene, rng, c, n, fps, metas, want_pb, f_out):
             js.append(jit.copy())
         path = path + np.array(js)
         d = SceneDrone(i + 1, meta, path, wing, mode, None if target is None else int(target["id"]), rng, fps)
-        d.speed_mps = float(np.median(np.linalg.norm(np.diff(path, axis=0), axis=1)) * fps)
+        d.speed_mps = float(np.median(np.linalg.norm(np.diff(path, axis=0), axis=1)) * fps) if n > 1 else 0.0
         d.path_scale = scale
         out.append(d)
     return out
@@ -485,7 +615,8 @@ def make_scene_clip(job: dict, c: dict, assets, rng: np.random.Generator) -> dic
     margin = (float(min(ex[0], 0.15 * W)), float(min(ex[1], 0.15 * H)))
     c["plan_margin_px"] = [round(margin[0]), round(margin[1])]
     pscene = comp.output_camera_scene(with_masks=True, margin=margin)
-    drones = plan_drones(pscene, rng, c, n, fps, metas, want_pb, f_out)
+    c["close_share"] = float(job.get("preset", {}).get("close_share", 0.0))
+    drones = plan_drones(pscene, rng, c, n, fps, metas, want_pb, f_out, c["plan_margin_px"])
     cal_frame = np.full((400, 400, 3), 128, np.uint8)
     for d in drones:
         # visible span = width of the gt box (render_drone's tightened matte, alpha > 0.3) / drawn cut-out width,
@@ -553,7 +684,8 @@ def make_scene_clip(job: dict, c: dict, assets, rng: np.random.Generator) -> dic
         for b in birds:
             b.draw(frame, k)
         fb = []
-        order = sorted(drones, key=lambda d: -d.at(k)[2])  # far first
+        active = [d for d in drones if d.start_frame <= k < d.end_frame]
+        order = sorted(active, key=lambda d: -d.at(k)[2])  # far first
         for d in order:
             x, y, zc, ppm = comp.screen(d.at(k), k, S)
             tau = float(np.clip(y / H, 0, 1)) * readout_frames  # rolling shutter: this row is read later
@@ -573,7 +705,7 @@ def make_scene_clip(job: dict, c: dict, assets, rng: np.random.Generator) -> dic
             def occ_fn(x0, y0, pw, ph, _z=float(d.at(k)[2])):
                 return comp.occluder(Sinv, x0, y0, pw, ph, _z)
             d.vis_frac, d.occ_id, d.leak, d.px_leak, d.px_vis = 1.0, -1, 0.0, 0.0, 1.0
-            box = g.render_drone(frame, assets.crop(d.meta), d.meta, x, y, wpx, d.base_rot + float(d.roll[k]) - rot,
+            box = g.render_drone(frame, assets.crop(d.meta), d.meta, x, y, wpx, d.base_rot + float(d.roll[k - d.start_frame]) - rot,
                                  vel, d, c, zc, None, rng, lap_ref=getattr(bg, "lap_var", None), occ_fn=occ_fn)
             d.labelled = box is not None
             row.update(in_frame=True, vis=round(float(d.vis_frac), 4), occ_id=int(d.occ_id), leak=round(float(d.leak), 4),
@@ -608,6 +740,12 @@ def make_scene_clip(job: dict, c: dict, assets, rng: np.random.Generator) -> dic
             break
     vw.release()
 
+    for d in drones:
+        # Reuse the out-of-frame state when a pass ends behind an obstacle.
+        # check_scene accepts an exit immediately after an occlusion.
+        if d.end_frame < n and d.log and d.log[-1]["k"] == d.end_frame:
+            d.log.append(dict(k=d.end_frame + 1, in_frame=False))
+
     # hidden intervals per drone (occlusion only, frame edges excluded): runs with visible share < 0.7
     hidden = []
     for d in drones:
@@ -626,6 +764,7 @@ def make_scene_clip(job: dict, c: dict, assets, rng: np.random.Generator) -> dic
                 run = []
     c["hidden_intervals"] = hidden
     c["drones"] = [dict(id=d.id, mode=d.mode, wingspan_m=round(d.size_m, 3), target_id=d.target,
+                        segment_frames=[d.start_frame + 1, d.end_frame],
                         speed_mps=round(d.speed_mps, 2), path_scale=round(d.path_scale, 3),
                         z_median_m=round(float(np.median(d.path[:, 2])), 1), crop=d.meta["file"]) for d in drones]
     # dense per-drone fields for synth/grade_clips.py (1-based frames; z_m = depth along the optical axis)
@@ -634,12 +773,11 @@ def make_scene_clip(job: dict, c: dict, assets, rng: np.random.Generator) -> dic
         rows = {r["k"]: r for r in d.log}
         dd["hidden_intervals"] = [dict(from_frame=h["from_frame"], to_frame=h["to_frame"], occluder_id=h["obstacle_id"],
                                        obstacle_id=h["obstacle_id"]) for h in hidden if h["id"] == d.id]
-        dd["visibility"] = [None if k not in rows else
-                            dict(in_frame=False) if not rows[k].get("in_frame") else
+        dd["visibility"] = [dict(in_frame=False) if k not in rows or not rows[k].get("in_frame") else
                             dict(visible_fraction=rows[k]["vis"],
                                  occluder_id=rows[k]["occ_id"] if rows[k]["occ_id"] >= 0 and rows[k]["vis"] < 1 else None)
                             for k in range(1, n + 1)]
-        dd["z_m"] = [rows[k]["zc"] if k in rows else None for k in range(1, n + 1)]
+        dd["z_m"] = [rows.get(k, {}).get("zc") for k in range(1, n + 1)]
     with open(out / "gt.txt", "w") as fg:
         for (fr, tid, l, t, w, h) in gt_lines:
             fg.write(f"{fr},{tid},{l:.1f},{t:.1f},{w:.1f},{h:.1f},1,1,1\n")

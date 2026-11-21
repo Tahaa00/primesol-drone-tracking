@@ -70,6 +70,8 @@ Command line: `python -m synth.grade_clips runs\synth\RUN --real PRACTICE_FOLDER
 ## Scene mode (`background: scene`)
 
 The `demo` preset uses it; any preset can with `--set background=scene` (or a `scene:` weight in `background`).
+`close_share` defaults to 0 and is 0.5 in `demo`. It assigns a share of drones to short, slow foreground passes.
+Each drone's `segment_frames` in `conditions.json` gives its inclusive 1-based frame range.
 Each photo gets a metric scene (`synth/scene.py`: obstacles with distance and size in metres, cached in
 `datasets/synth_assets/bg_photo_scene/`). Each drone has a wingspan of 0.3 to 0.6 m and a smooth 3D path in metres
 (`synth/path3d.py`: `free`, `exit_return` or `pass_behind` a real obstacle). Pixel size, on-screen speed, haze and

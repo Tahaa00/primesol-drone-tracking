@@ -3,7 +3,8 @@ seconds: [12, 12]
 fps: 30
 n_drones: [2, 3]
 tone: {dark: 1.0}                      # real test clips show dark drones only; the light cut-outs carry coloured rims
-size_px: [50, 125]                     # real test clips: box width p10/p50/p90 = 46/79/138 px; scene mode caps near Z = 15 m (path3d), about 83 px at 0.6 m
+size_px: [74, 86]                      # regular tracks target this range before clipping or occlusion
+close_share: 0.5                        # share of drones making short, slow foreground passes in scene mode
 speed_mps: [3, 14]
 exit_rate_per_min: [0.3, 1.2]
 exit_seconds: [1, 6]
