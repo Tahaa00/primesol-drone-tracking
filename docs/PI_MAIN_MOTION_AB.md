@@ -100,3 +100,5 @@ F1 source stage are retained. A final smoke with the reviewed runtime cleanup
 and current-main integration is still a separate requirement.
 
 Documentation-branch verification on Darwin arm64 CPU:404 tests passed,6 skipped, one existing pandas warning. No source or default changes in this report.
+
+After reconciling main3106254 CNN export/report records:411 host tests passed,6 skipped on Darwin arm64 CPU. Runtime, trainer, tests and model artifacts exactly match that upstream main; this branch differs only in documentation. Neither the test merge nor this report changes the frozen Pi source provenance.

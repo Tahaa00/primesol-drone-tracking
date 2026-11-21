@@ -128,6 +128,27 @@ def predict(model, loader, device):
     return np.concatenate(scores)
 
 
+def validate_export_scores(model, loader, exported_scores, training_scores):
+    """Guard export fidelity against the same checkpoint's CPU float32 scores.
+
+    Training-device scores can differ numerically from CPU inference; record
+    that drift separately while keeping the strict 1e-4 CPU export safeguard.
+    This only evaluates the already selected checkpoint, never reselects it.
+    """
+    reference = predict(model.to("cpu"), loader, "cpu")
+    exported_scores = np.asarray(exported_scores).reshape(-1)
+    training_scores = np.asarray(training_scores).reshape(-1)
+    if not len(reference) or exported_scores.shape != reference.shape or training_scores.shape != reference.shape:
+        raise ValueError("Export validation scores must match the nonempty CPU reference")
+    if not all(np.isfinite(scores).all() for scores in (reference, exported_scores, training_scores)):
+        raise ValueError("Export validation requires finite scores")
+    export_error = float(np.max(np.abs(exported_scores-reference)))
+    training_cpu_drift = float(np.max(np.abs(training_scores-reference)))
+    if export_error > 1e-4:
+        raise ValueError(f"ONNX validation-score mismatch against CPU reference: {export_error}")
+    return export_error, training_cpu_drift
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, help="Directory containing train.npz and val.npz; defaults to --out")
@@ -211,9 +232,7 @@ def main():
         logits = net.forward().reshape(-1)
         exported_scores.append(1/(1+np.exp(-np.clip(logits,-80,80))))
     exported_scores = np.concatenate(exported_scores)
-    export_max_error = float(np.max(np.abs(exported_scores-best_scores)))
-    if export_max_error > 1e-4:
-        raise ValueError(f"ONNX validation-score mismatch: {export_max_error}")
+    export_max_error, training_cpu_drift = validate_export_scores(model, val_loader, exported_scores, best_scores)
     best_scores = exported_scores
     score_margin = max(export_max_error, 4 * float(np.finfo(np.float32).eps))
     best_metrics = validation_metrics(val,best_scores,score_margin)
@@ -239,6 +258,8 @@ def main():
             "onnx_opset":11,"static_shapes":[[1,3,64,64],[16,3,64,64]],
             "onnx_sha256":onnx_hashes,"val_score_backend":"OpenCV DNN CPU ONNX",
             "export_max_score_error":export_max_error,
+            "export_reference_backend":"PyTorch CPU float32 selected checkpoint",
+            "training_cpu_max_score_drift":training_cpu_drift,
             "threshold_numerical_margin":score_margin,
             "threshold":best_metrics["threshold"],"threshold_source":"Fara val only",
             "target_recall":.98,"metrics":best_metrics,"best_epoch":checkpoint["epoch"],

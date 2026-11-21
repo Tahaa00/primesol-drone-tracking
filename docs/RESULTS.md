@@ -429,6 +429,16 @@ still switch IDs; 8 dense and 2 overtaking fresh runs worsen in IDF1. The
 largest fresh regression is overtaking, 18.25 FPS, seed 104:
 0.784404 → 0.458716. The change remains proposed for lead review.
 
+## 2026-11-21 — L4 three-frame CNN completion and export-reference check
+
+Hardware: NVIDIA L4 Colab, PyTorch 2.14.1+cu130, OpenCV 4.14.0 and ORT 1.32.0. Twenty epochs completed; the original criterion selected epoch 2. Fara validation only: 52,768 patches, AUC 0.9402533823, positive recall 0.980063675, negative rejection 61.749545%, frozen threshold 0.17765314877033234. These are patch metrics, not practice false alarms or tracking metrics. No detector retraining or Mac training occurred.
+
+The original CPU-ONNX/GPU comparison failed at 0.000843435525894165. Export-only recovery preserved the exact selected weights and ONNX bytes. Full-validation maximum differences: CPU PyTorch/OpenCV 5.543231964e-6; CPU/default CUDA 0.00084349513; CPU/IEEE CUDA 2.05636e-6. A static batch-16 ORT subset of 512 patches differed from CPU PyTorch by at most 2.563e-6. The original 1e-4 safeguard remains, using a matching CPU reference. Details and hashes: [CNN training/export results](CNN_COLAB_RESULTS.md).
+
+Independent Mac arm64 CPU cached-832-YOLO box evaluation across all three practice clips: rule A had 3,233 TP / 1,039 FP / F1 0.8219; fixed G had 3,253 TP / 1,321 FP / F1 0.7964. G removed 9.3359% of the exact baseline FPs but admitted additional low-confidence boxes; patch validation does not establish net practice FP improvement. The unchanged-threshold [actual Pi pairing](CNN_PI_AB.md) separately measured pooled IDF1 0.800330033 off versus 0.730254997 on with the 500-entry HEF. Retain the global CNN-off configuration.
+
+The one-frame Colab ablation continues with its own Fara-validation operating point; final results remain pending. CPU-reference export and fresh-session mining guards pass 413 tests, 4 skipped, on Mac arm64 CPU (5.06 s), without any training on the Mac.
+
 ## 2026-11-21 — Current-main fixed cached motion check
 Darwin arm64 CPU, mainf952e777, same three existing832 caches/cameraoff/defaultconfig except motionweight0 vs2: all three six-column outputs byte-identical; pooled IDF1 .780363944/MOTA .772461752/7switches/10predIDs, easy/medium/hardIDF1 .901320/.955959/.663126. No detector inference, parameter fitting or training. Tracker-only means .145/.169ms are sequential finite replay measurements, not pipelineFPS. Current-main Pi/Hailo performance remains unmeasured; earlier HEF results belong to the frozen older tracker. See docs/MAIN_TRACKER_VALIDATION.md. Host suite406passed4skipped.
 

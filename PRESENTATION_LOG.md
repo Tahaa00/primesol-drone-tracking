@@ -1,9 +1,22 @@
+## 2026-11-21 16:32 · Reconciled hardware gate with CNN export records · Taha (AI: Codex GPT-6)
+- **What:** Kept the isolated Pi motion comparison alongside the newly merged training/export report without changing either source implementation.
+- **Why it matters:** Hardware adoption evidence stays separate from classifier and export validation.
+- **Proof:** Combined host suite411 passed,6 skipped; only documentation differs from main3106254.
+- **Slide idea:** Show the fixed deployed-detector identity result with its pinned source and model versions.
+- **Honest limits:** Full-current-main runtime validation is still a separate step.
+
 ## 2026-11-21 16:29 · Checked motion history with actual Hailo detections · Taha (AI: Codex GPT-6)
 - **What:** Compared the new tracker at two fixed motion settings in a copied Pi runtime while preserving the original comparison stage.
 - **Why it matters:** A synthetic crossing improvement must also preserve stable identities with the deployed detector.
 - **Proof:** Actual cal500 pooled IDF1 0.800330 at motion0 versus0.778664 at default2; switches9→8; six complete runs;404 host tests passed,6 skipped; docs/PI_MAIN_MOTION_AB.md.
 - **Slide idea:** Contrast the actual hardware identity tradeoff with the separate cached and synthetic evidence.
 - **Honest limits:** Three reused clips; isolated tracker substitution, not full-current-main validation or parameter tuning.
+## 2026-11-21 16:24 · Reconciled CNN and tracking evidence · Taha (AI: Codex GPT-6)
+- **What:** retained both validated reports while clarifying the detector-cache provenance used for the CNN box check.
+- **Why it matters:** judges can distinguish real Pi inference from provided cached detections.
+- **Proof:** each evaluation cache records a matching detector SHA-256; full CNN tree previously passed 413 tests, four skipped.
+- **Slide idea:** label cache-based and actual-hardware results separately.
+- **Honest limits:** cache video linkage records size and modification time; one-frame training continues.
 
 ## 2026-11-21 16:23 · Checked new motion history on real detection caches · Taha (AI: Codex GPT-6)
 - **What:** Compared current-main defaults with motion history disabled on the same three recorded detection streams.
@@ -11,6 +24,13 @@
 - **Proof:** All three prediction files are byte-identical; pooled IDF1 0.780364, seven switches; 406 host tests passed, four skipped.
 - **Slide idea:** Show fixed-input parity beside the separate pending current-main Pi check.
 - **Honest limits:** Cached 832-pixel detections on Mac CPU, not new Hailo inference or independent held-out evidence.
+
+## 2026-11-21 16:21 · Verified CNN exports and safe Colab resume · Taha (AI: Codex GPT-6)
+- **What:** preserved the trained CNN checkpoint, fixed CPU export comparisons and restored completed models before fresh Colab runs.
+- **Why it matters:** reproducible checks prevent unnecessary retraining and keep the live demo on the measured stronger pipeline.
+- **Proof:** 413 tests passed, 4 skipped on Mac arm64 CPU; unchanged CNN export differs from its matching CPU reference by at most 5.54e-6.
+- **Slide idea:** show the export check and the real Pi result supporting CNN off.
+- **Honest limits:** one-frame ablation continues; three-frame patch recall is not tracking performance.
 
 ## 2026-11-21 16:16 · Kept paired CNN results separate from new tracker code · Taha (AI: Codex GPT-6)
 - **What:** Reconciled current-main documents while retaining the original model and runtime hashes for the Pi comparison.
