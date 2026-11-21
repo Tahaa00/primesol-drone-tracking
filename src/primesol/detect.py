@@ -1,10 +1,10 @@
-"""YOLO11 detector wrapper."""
+"""YOLOv8 detector wrapper."""
 from ultralytics import YOLO
 from .types import Detection
 
 
 class Detector:
-    def __init__(self, weights: str = "yolo11n.pt", conf: float = 0.25, imgsz: int = 640, device=None):
+    def __init__(self, weights: str = "yolov8s.pt", conf: float = 0.25, imgsz: int = 640, device=None):
         self.model = YOLO(weights)
         self.conf, self.imgsz, self.device = conf, imgsz, device
 

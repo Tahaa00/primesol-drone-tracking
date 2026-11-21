@@ -14,7 +14,7 @@ from primesol.reid import ReIDGallery
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--source", default="0")
-    p.add_argument("--weights", default="yolo11n.pt")
+    p.add_argument("--weights", default="yolov8s.pt")
     p.add_argument("--tracker", default="configs/botsort_drone.yaml")
     p.add_argument("--imgsz", type=int, default=640)
     p.add_argument("--conf", type=float, default=0.25)
@@ -35,8 +35,12 @@ def main():
                 break
             tracks = trk.update(frame)
             n += 1
+            img_h, img_w = frame.shape[:2]
             for t in tracks:
-                f.write(t.to_mot() + "\n")
+                line = t.to_mot(img_w=img_w, img_h=img_h)
+                if line is None:
+                    continue
+                f.write(line + "\n")
                 if a.show:
                     x1, y1, x2, y2 = map(int, t.xyxy)
                     cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)

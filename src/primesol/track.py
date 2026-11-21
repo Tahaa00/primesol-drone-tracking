@@ -1,11 +1,11 @@
-"""Detection + tracking via Ultralytics trackers (BoT-SORT / ByteTrack)."""
+"""YOLOv8 detection + tracking via Ultralytics trackers (BoT-SORT / ByteTrack)."""
 from ultralytics import YOLO
 from .types import Track
 from .reid import ReIDGallery
 
 
 class Tracker:
-    def __init__(self, weights: str = "yolo11n.pt", tracker: str = "configs/botsort_drone.yaml",
+    def __init__(self, weights: str = "yolov8s.pt", tracker: str = "configs/botsort_drone.yaml",
                  conf: float = 0.25, imgsz: int = 640, device=None, reid: ReIDGallery | None = None):
         self.model = YOLO(weights)
         self.tracker, self.conf, self.imgsz, self.device = tracker, conf, imgsz, device
