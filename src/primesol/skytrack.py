@@ -99,12 +99,17 @@ class TrackerConfig:
     # Delay first output until an ID has this much measured support (hits/fps).
     # Release its buffered measurements on promotion; zero preserves output.
     output_min_support_s: float = 0.0
+    # During same-border re-entry, a still-clipped box gives a lower bound
+    # on its extent perpendicular to the border.
+    clipped_reentry_size: bool = False
 
     @property
     def appearance_enabled(self):
         return bool(self.appearance_weight or self.appearance_tiebreak is not None)
 
     def __post_init__(self):
+        if not isinstance(self.clipped_reentry_size, bool):
+            raise ValueError("clipped_reentry_size must be bool")
         if not isinstance(self.active_velocity_evidence, bool):
             raise ValueError("active_velocity_evidence must be bool")
         if not np.isfinite(self.output_min_support_s) or self.output_min_support_s < 0:
@@ -553,6 +558,12 @@ class SkyTracker:
                       else np.abs(np.log(candidate.full_size / lost_size)))
         else:
             ratios = np.abs(np.log(candidate.size / lost.size))
+            if (cfg.clipped_reentry_size and candidate.full_size is None
+                    and len(candidate.last_edges) == 1
+                    and candidate.last_edges == candidate.entry_edges == lost.exit_edges):
+                axis = 0 if candidate.last_edges & {"left", "right"} else 1
+                if candidate.size[axis] < lost.size[axis]:
+                    ratios[axis] = 0.0
         # Size uncertainty grows with sqrt(seconds lost); unchanged at growth=0.
         size_gate = cfg.size_ratio_gate * (1 + cfg.reentry_gate_growth * np.sqrt(gap))
         if cfg.reentry_size_gate_mode == "growing":

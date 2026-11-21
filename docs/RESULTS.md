@@ -1042,3 +1042,7 @@ Output-support sweep, Apple M4 CPU replay of the calibrated run1 Pi caches (thre
 | 1.5 | 45 | 0.9006 | 0.8178 | 0 | 6 | 0.9006 | 26 | 629 | 6/11 | 0.951/0.944/0.860 |
 
 Below 0.75 s only false boxes return (misses constant at 579); above it real drone boxes are dropped (misses +29 / +50) while IDF1 and switches improve. 0.75 s has the best MOTA and detection F1. These clips were used to design the feature, so the 1.0/1.5 gains are not independent evidence; keep 0.75. Output support adds no delay to the scored file: held boxes are written with their own frame numbers.
+
+## 2026-11-21 · Same-edge clipped-box replay
+
+Apple M3 Pro, arm64 CPU, saved calibrated run-1 Pi detections on 2,599 frames. Compared the frozen p90 combo with configs/reentry_clipped_border.json using the same 0.75 s confirmation. Pooled IDF1 0.891092 → 0.899805, MOTA 0.825313 → 0.825591, switches 3 → 2, same-ID returns 6/11 → 7/11. Misses 579, extras 46, track fragmentations 60 and mixed predicted IDs 0 in each. Only 29 ID entries changed. Replaying historical cal500 detections and four additional unlabeled clips gave identical per-clip prediction files between tracker versions. Practice clips informed the experiment. Independent labeled validation and end-to-end Pi FPS are pending.

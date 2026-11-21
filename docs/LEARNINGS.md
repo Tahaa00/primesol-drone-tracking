@@ -130,3 +130,5 @@ Dated one-liners. Append, never rewrite. Format: `- YYYY-MM-DD (who): lesson`
 - 2026-11-21 (Almoez): With output support or backfill on, `SkyTracker.step()` can return Tracks for earlier frames (each with its own `frame`), so anything that draws "this step's tracks" on the current image puts late-released boxes on the wrong frame. Draw videos from the finished MOT by frame number (`scripts/render_mot_video.py`). OpenCV's pip wheel on macOS and the Pi's OpenCV 4.10 both write H.264 (`avc1`).
 
 - 2026-11-21 (Tahaa00): With asynchronous inference, sample receipt before queuing the decoded frame. When some boxes await confirmation, a frame’s final answer can arrive several frames later or at EOF. An already-final frame can keep its own answer time even if an earlier unresolved frame delays writing it.
+
+- 2026-11-21 · At easy frame 436, a returning right-edge box had measured width 15.47 px vs 104.77 px before departure; its 6.77× width ratio rejected the old ID even though the 2.05× height ratio passed.
