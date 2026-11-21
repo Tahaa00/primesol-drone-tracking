@@ -8,6 +8,8 @@ Every number names its hardware. FPS is **end-to-end** (decode → detect → tr
 | 2026-11-21 | v8s_mac best.pt + ByteTrack (configs/bytetrack_drone.yaml), imgsz 832, conf 0.1, 3 practice videos overall | MacBook, Apple MPS | 67.5 | not measured | 0.373 | 0.658 | 51 | `scripts/baseline_eval.py`; 72 pred IDs vs 6 GT IDs; P 0.907 R 0.749 |
 | 2026-11-21 | same + BoT-SORT (configs/botsort_drone.yaml), imgsz 832 | MacBook, Apple MPS | 48.0 | not measured | 0.487 | 0.724 | 36 | 63 pred IDs vs 6; P 0.879 R 0.851 |
 | 2026-11-21 | same + ByteTrack, imgsz 1024 | MacBook, Apple MPS | 52.8 | not measured | 0.363 | 0.668 | 51 | 81 pred IDs vs 6; no gain over 832 |
+| 2026-11-21 | ID layer on **gt boxes** (perfect detections), camera correction **on**, `backfill=True`, default `TrackerConfig` | Raspberry Pi 5 CPU (Hailo not used) | not measured (ID layer alone 100.7–113.5 fps on one core) | n/a (gt boxes) | 0.768 | 0.992 | 12 | `scripts/bench_idlayer_gt.py --backfill`; CameraMotion 8.0–9.2 ms/frame mean (p95 14.5–16.5), tracker 0.70–0.79 ms; 10 pred IDs vs 6 |
+| 2026-11-21 | same, camera correction **off** (`--no-stab`, identity transform) | Raspberry Pi 5 CPU (Hailo not used) | not measured (ID layer alone >1000 fps on one core) | n/a (gt boxes) | 0.872 | 0.996 | 7 | tracker 0.78–0.91 ms/frame; medium 0.999 / 0 IDSW vs 0.725 / 5 with correction; 10 pred IDs vs 6 |
 
 ## 2026-11-21 CNN branch-filter smoke
 
@@ -154,3 +156,27 @@ Leave-one-video-out on the post-review code (96 configs × 3 videos): mean held-
 Extra no-GT videos (4): predicted IDs 3/1/1/3 (8 total, pre-review 8; untuned 15), re-entries 12, frames with output 6,412. Tracker-only latency 0.156 / 0.229 ms/frame mean/p95 on practice; cached stabilizer 2.07 / 3.34 ms. End-to-end FPS, mAP@50 and Pi numbers not measured here. `python3 -m pytest -q`: **142 passed**.
 
 Limits: three practice videos, all previously seen; cached T matrices come from the pre-fix stabilizer (F6/F7 checked by unit tests only, caches not regenerated); no appearance cue, so long-gap re-entry with two lost IDs can pick the wrong one; a perfect-overlap "bounce" of two identical boxes is ambiguous by motion alone.
+
+## ID-recovery layer on the Pi, ground-truth boxes: camera correction on vs off (2026-11-21, Almoez)
+
+Raspberry Pi 5 Model B Rev 1.1, CPU only (Hailo not used), Debian 13, Python 3.13.5, OpenCV 4.10.0, NumPy 2.2.4, SciPy 1.18.1. Every `gt.txt` box is fed to `SkyTracker` as a detection with score 0.9, so detector misses and false alarms are excluded; any ID error comes from the stabiliser or the tracker. Default `TrackerConfig` (0.5 / 24 / 3), `backfill=True`. Run with `scripts/bench_idlayer_gt.py`, scored with `scripts/baseline_eval.py --score-dir` (IoU 0.5).
+
+| Video | Camera correction on: IDF1 / MOTA / IDSW / IDs | Camera correction off: IDF1 / MOTA / IDSW / IDs |
+|---|---|---|
+| Easy | 0.915 / 0.993 / 3 / 3 | 0.915 / 0.993 / 3 / 3 |
+| Medium | 0.725 / 0.983 / 5 / 3 | **0.999 / 0.999 / 0 / 2** |
+| Hard | 0.726 / 0.995 / 4 / 4 | 0.806 / 0.996 / 4 / 5 |
+| Pooled | 0.768 / 0.992 / 12 / 10 | **0.872 / 0.996 / 7 / 10** |
+
+Per-frame cost on the Pi CPU (mean, p95 in brackets):
+
+| Stage | Easy | Medium | Hard |
+|---|---|---|---|
+| Decode 1080p (OpenCV) | 6.6 ms | 6.3 ms | 6.8 ms |
+| CameraMotion | 9.1 ms (16.5) | 9.2 ms (16.4) | 8.0 ms (14.5) |
+| SkyTracker | 0.79 ms | 0.70 ms | 0.78 ms |
+
+- Camera correction is about 5× slower on the Pi than on the Mac (Mac arm64 CPU, same script: 1.7–1.9 ms) and caps the ID layer at about 100–113 fps on one core.
+- `backfill=True` vs `False` (same Pi runs): missed boxes drop from 18 / 30 / 46 to 3 / 8 / 7 (easy / medium / hard) with camera correction on, and from 18 / 13 / 44 to 3 / 1 / 5 with it off; ID switches are unchanged.
+- Cross-check on the Mac (OpenCV 5.1.0, camera correction on, no backfill): medium IDF1 0.576 / 3 IDSW / 4 IDs vs 0.718 / 5 / 3 on the Pi. The same code gives different ID decisions on the two machines.
+- Limits: perfect boxes only; real detections may change the picture, so camera correction should be re-checked on cached real detections before changing the default. Even with correction off, easy gets 3 IDs for 2 drones and hard 5 for 2: the remaining errors are re-entry decisions. During these runs the Pi reached 77.9 °C and reported `throttled=0xe0000` (soft temperature limit and throttling occurred); timings were stable across repeated runs.

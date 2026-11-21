@@ -24,6 +24,7 @@ Lead (only one who merges): **Taha**
 
 | ID-layer leave-one-video-out check | Taha | agent/id-layer | done; ready for lead review | User-authorized scope: scripts/loo_idlayer.py, .agent/loo_results.md; evaluator scoring imports only if needed; STATUS, RESULTS, LEARNINGS and presentation log. No tracker/stabilizer/test changes. 96 configs, 288 replays in 76.712 s; 105 tests passed; report .agent/loo_results.md; no commit. |
 | ID-layer review + fixes + PR | Taha | agent/id-layer | PR open, awaiting review | 8 review bugs fixed; practice IDF1 0.721 / IDSW 4 / 9 IDs; LOO held-out 0.819; 142 tests. |
+| Pi ID-layer benchmark on gt boxes (camera correction on vs off) | Almoez | task/pi-idlayer-bench | PR open | Scope: scripts/bench_idlayer_gt.py, tasks/pi-idlayer-bench.md, STATUS, RESULTS, LEARNINGS, PRESENTATION_LOG. Pi 5 CPU: CameraMotion 8.0–9.2 ms/frame, tracker 0.7–0.9 ms; perfect boxes pooled IDF1 0.872 with correction off vs 0.768 on. No tracker or stabiliser code changed. |
 
 CNN Colab notebook `notebooks/train_cnn_colab.ipynb` added; full mining/training/eval pending on Colab GPU; no training on Mac.
 

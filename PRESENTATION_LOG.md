@@ -1,3 +1,10 @@
+## 2026-11-21 14:52 · Pi check: tracker is fast, camera correction costs IDs and time · Almoez (AI: Claude Opus 5.5)
+- **What:** ran the ID-recovery layer on the Raspberry Pi 5 CPU with perfect boxes (the gt answers) to time it and to compare camera correction on vs off.
+- **Why it matters:** shows where the Pi spends time while we track and monitor, and that today's camera correction lowers ID consistency before any detector error is involved.
+- **Proof:** Pi 5 CPU: CameraMotion 8.0–9.2 ms/frame, tracker 0.70–0.91 ms; pooled IDF1 0.872 (correction off) vs 0.768 (on), medium 0.999 vs 0.725 (docs/RESULTS.md). Tests: 180 passed, 2 failed only because Ultralytics was not installed (Mac arm64, Python 3.12).
+- **Slide idea:** "IDF1 with perfect detections: camera correction on vs off" beside "ms per frame on the Pi".
+- **Honest limits:** perfect boxes only, not real detections; no end-to-end FPS with the Hailo; the Pi hit its soft temperature limit (77.9 °C) during the runs.
+
 ## 2026-11-21 14:30 · Drone IDs survive close passes; reviewed and checked for overfitting · Taha (AI: Codex gpt-6.1-sol + Antigravity, reviewed by Claude)
 - **What:** sky-coordinate tracker with joint re-entry matching; cross-model review fixed 8 bugs (incl. two crossing drones being merged into one box); leave-one-video-out tuning check.
 - **Why it matters:** a drone that leaves and comes back keeps its ID, and two drones crossing both stay visible. That is what the CTOs will test with 5-10 drones.
