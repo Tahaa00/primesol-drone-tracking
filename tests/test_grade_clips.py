@@ -1,3 +1,6 @@
+import csv
+import json
+
 import cv2
 import numpy as np
 
@@ -183,3 +186,112 @@ def test_main_runs_on_short_single_id_clips_without_nan_text(tmp_path):
     text = (out / "grades.csv").read_text(encoding="utf-8")
     assert len(text.splitlines()) == 3 and "nan" not in text.lower()
     assert (out / "report.html").is_file()
+
+
+def _scene_grade(tmp_path, conditions, track):
+    video = tmp_path / "clip.mp4"
+    (tmp_path / "conditions.json").write_text(json.dumps(conditions), encoding="utf-8")
+    analysis = _fake(1)
+    analysis["scene"] = g.scene_metrics(g.read_conditions(video), {1: track}, 30, 10, (1080, 1920))
+    return g.grade_clip(analysis, {"real": _fake(2)})
+
+
+def test_occlusion_combines_metadata_and_penalizes_each_failure(tmp_path):
+    def grade(end=8, occluder=4, partial=0.5):
+        conditions = {"drones": {"1": {
+            "hidden_intervals": [{"from_frame": 4, "to_frame": end, "occluder_id": occluder}],
+            "visibility": [partial, 0.2, 0.8, 0.0],
+        }}}
+        track = [(2, 100, 100, 20, 20), (end, 100, 100, 20, 20)]
+        return _scene_grade(tmp_path, conditions, track)
+
+    good, why, raw = grade()
+    assert good["occlusion_realism"] == 100
+    assert raw["partial_share"] == 3 / 8  # Frame 4 is in both sources.
+    assert raw["full_hidden_s"] == 0.5
+    assert "38%" in why["occlusion_realism"]
+    assert grade(partial=1.0)[0]["occlusion_realism"] < 100
+    long, _, raw = grade(end=19)
+    assert raw["full_hidden_s"] == 1.6 and long["occlusion_realism"] < 100
+    unlisted, _, raw = grade(occluder=None)
+    assert raw["unexplained_hidden_frames"] == 5 and unlisted["occlusion_realism"] < 100
+
+
+def test_visibility_only_catches_interior_gap_and_excludes_offscreen_frame(tmp_path):
+    conditions = {"drones": [{"id": 1, "visibility": [
+        1, {"visible_fraction": 0.0, "occluder_id": 4}, 0.2,
+        {"visible_fraction": 0.0, "in_frame": False}, 1,
+    ]}]}
+    track = [(0, 100, 100, 20, 20), (4, 100, 100, 20, 20)]
+    sc, _, raw = _scene_grade(tmp_path, conditions, track)
+    assert raw["partial_share"] == 0.5
+    assert raw["full_hidden_s"] == 0.1
+    assert raw["unexplained_hidden_frames"] == 1  # Partial frame below the label threshold.
+    assert sc["occlusion_realism"] < 100
+
+
+def test_hidden_intervals_work_without_a_visibility_log(tmp_path):
+    conditions = {"drones": {"1": {"hidden_intervals": [
+        {"from_frame": 2, "to_frame": 8, "occluder_id": 3},
+        {"from_frame": 9, "to_frame": 16, "occluder_id": 4},
+    ]}}}
+    track = [(0, 100, 100, 20, 20), (16, 100, 100, 20, 20)]
+    scores, _, raw = _scene_grade(tmp_path, conditions, track)
+    assert raw["full_hidden_s"] == 1.5
+    assert raw["unexplained_hidden_frames"] == 0
+    assert raw["partial_share"] == 0
+    assert np.isclose(scores["occlusion_realism"], 200 / 3)
+
+
+def test_projection_uses_median_relative_error_and_matching_depth(tmp_path):
+    conditions = {"drones": {"1": {"wingspan_m": 0.5, "z_m": [25, 50, 100, 25, None],
+                                   "visibility": [1, 1, 1, 0.5]}}}
+    expected = [1663 * 0.5 / z for z in (25, 50, 100)]
+
+    def grade(scale):
+        widths = [expected[0] * scale, expected[1] * scale, expected[2] * 2, 2, 2]
+        return _scene_grade(tmp_path, conditions, [(f, 100, 100, w, 10) for f, w in enumerate(widths)])
+
+    scores, why, raw = grade(1.1)
+    assert scores["projection_consistency"] == 100
+    assert np.isclose(raw["projection_error"], 0.10)
+    assert "10.0%" in why["projection_consistency"]
+    assert np.isclose(grade(0.6)[0]["projection_consistency"], 25)
+
+
+def test_legacy_conditions_keep_scene_scores_blank_and_training_weights_unchanged(tmp_path):
+    scores, why, _ = _scene_grade(tmp_path, {"hidden_runs": [{"id": 1, "from_frame": 1, "to_frame": 8}]}, [])
+    for key in g.SCENE_SUBS:
+        assert g.csv_value(scores[key]) == ""
+        assert key not in why
+    old_weights = {k: v for k, v in g.TRAIN_W.items() if k != "occlusion_realism"}
+    assert g.weighted(scores, g.TRAIN_W) == g.weighted(scores, old_weights)
+    assert np.isclose(g.weighted({"background": 100, "occlusion_realism": 0}, g.TRAIN_W), 50)
+
+
+def test_main_reports_scene_scores_and_reasons(tmp_path):
+    import pytest
+
+    run = tmp_path / "run"
+    scene = run / "clips" / "scene"
+    if not _write_clip(scene, noise=False, n=8):
+        pytest.skip("no mp4 writer")
+    visibility = [1.0] * 8
+    visibility[3:6] = [0.8, {"visible_fraction": 0, "occluder_id": 1}, 0.8]
+    (scene / "conditions.json").write_text(json.dumps({"drones": {"1": {
+        "visibility": visibility, "wingspan_m": 0.5, "z_m": [1663 * (320 / 1920) * 0.5 / 30] * 8,
+    }}}), encoding="utf-8")
+    real = tmp_path / "real"
+    _write_clip(real, noise=False, n=8)
+    (real / "gt").mkdir()
+    (real / "clip.mp4").rename(real / "video.mp4")
+    (real / "gt.txt").rename(real / "gt" / "gt.txt")
+    out = tmp_path / "grades"
+    assert g.main([str(run), "--real", str(real), "--out", str(out)]) == 0
+    with (out / "grades.csv").open(encoding="utf-8", newline="") as fh:
+        real_row, scene_row = csv.DictReader(fh)
+    report = (out / "report.html").read_text(encoding="utf-8")
+    for key in g.SCENE_SUBS:
+        assert real_row[key] == ""
+        assert float(scene_row[key]) == 100
+        assert scene_row[f"{key}_reason"] in report

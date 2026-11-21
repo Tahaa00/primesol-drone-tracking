@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 15:20 · Clip grader now scores occlusion realism and projection consistency · Marc-Antoine (AI: Codex draft, Claude Sonnet review)
+- **What:** `grade_clips.py` gets an occlusion-realism sub-score (weight 0.10) and a projection-consistency diagnostic (100 at 10 % box-width error or less); both stay blank when scene metadata is missing.
+- **Why it matters:** judges can see that hiding behind obstacles and drone size vs distance are checked, not just looks, for tracking and monitoring.
+- **Proof:** 18 grader tests pass; full suite 135 passed (153 s) before the commit; old grades unchanged without metadata (weights renormalise).
+- **Slide idea:** grade table with the two new columns and their reason sentences.
+- **Honest limits:** focal length is fixed at 1663 px for 1920 px width; no real-clip calibration of the new score yet.
 ## 2026-11-21 15:00 · Procedural 3D drone models and a Blender test scene with exact labels · Marc-Antoine (AI: Codex drafts, Claude Fable review subagent, Blender 5.2)
 - **What:** `synth3d/` builds three drone models (Mavic-style, FPV X-frame, hexacopter) from code, renders turntables, and renders a short test clip with pixel-exact boxes for tracking and monitoring.
 - **Why it matters:** real-looking drones from any angle with perfect labels, without scraping licensed assets (models are our own, CC0).

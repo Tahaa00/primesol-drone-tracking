@@ -16,7 +16,8 @@ Sub-scores: looks_real (incl. box size vs real), clean_edges, light_match,
 difficulty (bell centred on the real clips' measured detector confidence),
 motion_consistency, plausible_flight, background (black borders, detector hits
 on unlabelled background), tracker_stress (the last is "how hard", 100 = as hard
-as the hardest real clip). Totals: training_value, tracker_stress_value.
+as the hardest real clip). Scene metadata also gives occlusion_realism and
+projection_consistency (a diagnostic). Totals: training_value, tracker_stress_value.
 DINOv2 needs a download: not used. looks_real uses HOG + colour + gradient
 descriptors and the distance to the nearest real drone crops instead.
 """
@@ -37,10 +38,12 @@ import cv2
 import numpy as np
 
 SUBS = ["looks_real", "clean_edges", "light_match", "difficulty",
-        "motion_consistency", "plausible_flight", "background", "tracker_stress"]
+        "motion_consistency", "plausible_flight", "background", "tracker_stress",
+        "occlusion_realism", "projection_consistency"]
+SCENE_SUBS = ("occlusion_realism", "projection_consistency")
 TRAIN_W = {"looks_real": .25, "clean_edges": .15, "light_match": .15,
            "motion_consistency": .15, "plausible_flight": .10, "difficulty": .20,
-           "background": .10}  # weights are normalised by their sum
+           "background": .10, "occlusion_realism": .10}  # available weights are normalised by their sum
 DIFF_WIDTH = 0.25   # width of the difficulty bell in detector confidence
 MIN_CAM_RESP = 0.1  # phase-correlation response below this = camera shift not trusted (real clips: p10 >= 0.39)
 STRESS_W = {"tracker_stress": .5, "difficulty": .3, "motion_consistency": .2}
@@ -187,6 +190,121 @@ def stress_stats(tracks, cam, n_frames, fps, shape, lowc_share):
     sh = [math.hypot(*c) for c in cam[1:]] if cam is not None and len(cam) > 1 else [0.0]
     return {"crossings": cross / minutes, "shake": float(np.sqrt(np.mean(np.square(sh)))),
             "lowc": lowc_share, "exits": events / minutes}
+
+
+# ------------------------------------------------------------ scene model
+def read_conditions(video):
+    try:
+        data = json.loads(Path(video).with_name("conditions.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def finite_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def at_frame_edge(box, shape):
+    _, x, y, w, h = box
+    height, width = shape
+    return x <= 2 or y <= 2 or x + w >= width - 2 or y + h >= height - 2
+
+
+def scene_metrics(conditions, tracks, n_frames, fps, shape):
+    """Read per-drone scene metadata, keyed by GT ID or listed with an `id`.
+
+    `hidden_intervals` use inclusive, 1-based `from_frame`/`to_frame` and
+    `occluder_id`. Dense `visibility` and `z_m` arrays start at video frame 1.
+    Visibility entries are fractions or records with `visible_fraction`,
+    optional `occluder_id`, and optional `in_frame` (false for exits).
+    Null samples are unknown. `z_m` is depth along the camera's optical axis.
+    """
+    drones = conditions.get("drones")
+    if isinstance(drones, list):
+        drones = {str(d.get("id")): d for d in drones if isinstance(d, dict)}
+    if not isinstance(drones, dict):
+        return {}
+
+    measured = False
+    partial_count = full_count = unexplained = longest = 0
+    errors = []
+    focal_px = 1663 * shape[1] / 1920
+    for drone_id, drone in drones.items():
+        if not isinstance(drone, dict) or not drone_id.isdecimal():
+            continue
+        track = tracks.get(int(drone_id), [])
+        intervals = drone.get("hidden_intervals")
+        hidden = {}
+        if isinstance(intervals, list):
+            for interval in intervals:
+                if not isinstance(interval, dict):
+                    continue
+                start, end = interval.get("from_frame"), interval.get("to_frame")
+                if type(start) is not int or type(end) is not int or not 1 <= start <= end <= n_frames:
+                    continue
+                has_occluder = interval.get("occluder_id") is not None
+                for frame in range(start - 1, end):
+                    hidden[frame] = hidden.get(frame, False) or has_occluder
+
+        visibility, attributed, outside = {}, set(), set()
+        samples = drone.get("visibility")
+        if isinstance(samples, list):
+            for frame, sample in enumerate(samples[:n_frames]):
+                if isinstance(sample, dict):
+                    if sample.get("in_frame") is False:
+                        outside.add(frame)
+                        continue
+                    if sample.get("occluder_id") is not None:
+                        attributed.add(frame)
+                    sample = sample.get("visible_fraction")
+                if finite_number(sample) and 0 <= sample <= 1:
+                    visibility[frame] = sample
+
+        full = {f for f in hidden if f not in visibility or visibility[f] == 0} - outside
+        full.update(f for f, v in visibility.items() if v == 0)
+        partial_count += sum(0.2 <= v <= 0.8 for v in visibility.values())
+        full_count += len(full)
+        run, previous = 0, -2
+        for frame in sorted(full):
+            run = run + 1 if frame == previous + 1 else 1
+            longest = max(longest, run)
+            previous = frame
+
+        if hidden or visibility or outside or intervals == []:
+            measured = True
+            # GT gaps can be partial occlusion below the label threshold. Use
+            # them for attribution, but use metadata for full-hidden duration.
+            gaps = set()
+            for before, after in zip(track, track[1:]):
+                if after[0] > before[0] + 1 and not any(at_frame_edge(b, shape) for b in (before, after)):
+                    gaps.update(range(before[0] + 1, after[0]))
+            explained = attributed | {f for f, listed in hidden.items() if listed}
+            unexplained += len((full | gaps) - explained - outside)
+
+        wingspan, depth = drone.get("wingspan_m"), drone.get("z_m")
+        if not finite_number(wingspan) or wingspan <= 0 or not isinstance(depth, list):
+            continue
+        for box in track:
+            frame, _, _, width, _ = box
+            if frame < 0 or frame >= len(depth) or at_frame_edge(box, shape):
+                continue
+            if frame in hidden or frame in outside or visibility.get(frame, 1) < 1:
+                continue  # GT boxes cover only the visible part of a drone
+            z = depth[frame]
+            if finite_number(z) and z > 0:
+                expected = focal_px * wingspan / z
+                if finite_number(expected) and expected > 0:
+                    errors.append(abs(width - expected) / expected)
+
+    result = {}
+    if measured:
+        result.update(full_hidden_s=longest / fps, unexplained_hidden_frames=unexplained)
+        if partial_count + full_count:
+            result["partial_share"] = partial_count / (partial_count + full_count)
+    if errors:
+        result["projection_error"] = float(np.median(errors))
+    return result
 
 
 # ------------------------------------------------------- per-crop features
@@ -510,7 +628,8 @@ def analyze_clip(video, gt, weights=None, device="0", seed=0):
     rel = [math.sqrt(r[3] * r[4]) / diag for t in tracks.values() for r in t]
     return {"rel_sizes": rel, "border": float(np.mean(borders)) if borders else 0.0, "tracks": tracks, "crops": crops, "edges": edges, "lights": lights, "descs": descs,
             "flow": flow_errs, "flight_units": fu, "flight_tot": ftot, "drop_units": du, "drop_n": dgaps,
-            "det": det, "cam": cam_arr, "n_frames": n_frames, "fps": fps, "shape": shape}
+            "det": det, "cam": cam_arr, "n_frames": n_frames, "fps": fps, "shape": shape,
+            "scene": scene_metrics(read_conditions(video), tracks, n_frames, fps, shape)}
 
 
 # ----------------------------------------------------------------- grading
@@ -689,6 +808,27 @@ def grade_clip(a, real, use_det=True, exclude=None):
         reasons["plausible_flight"] = w_[1]
     else:
         sc["plausible_flight"] = float("nan")
+
+    sc.update(dict.fromkeys(SCENE_SUBS, float("nan")))
+    scene = a.get("scene", {})
+    raw.update(scene)
+    if "full_hidden_s" in scene:
+        duration = scene["full_hidden_s"]
+        unexplained = scene["unexplained_hidden_frames"]
+        partial = scene.get("partial_share")
+        parts = [100 * min(1, 1.5 / duration) if duration else 100,
+                 100 / (1 + unexplained)]
+        detail = (f"The longest full occlusion lasted {duration:.2f} s. "
+                  f"{unexplained} disappearance frames had no listed occluder.")
+        if partial is not None:
+            parts.append(100 * min(1, partial / 0.3))
+            detail = f"{partial:.0%} of recorded partial or full occlusion frames were partial. " + detail
+        sc["occlusion_realism"] = float(np.mean(parts))
+        reasons["occlusion_realism"] = detail
+    if "projection_error" in scene:
+        error = scene["projection_error"]
+        sc["projection_consistency"] = 100.0 if error <= 0.1 + 1e-12 else 10 / error
+        reasons["projection_consistency"] = f"Median box-width error against camera projection was {error:.1%}."
     return sc, reasons, raw
 
 
@@ -776,9 +916,11 @@ def write_report(rows, path):
          "DINOv2 needs a download: not used (descriptor distance instead).</p>"]
     for r in rows:
         sub = " ".join(f"<span class='{'bad' if np.isfinite(r[k]) and r[k] < 50 else ''}'>{k} {fmt(r[k])}</span>" for k in SUBS)
+        scene_reasons = "".join(f"<div>{html.escape(r[k + '_reason'])}</div>" for k in SCENE_SUBS
+                                if r.get(k + "_reason") and r[k + "_reason"] != r["reason"])
         h.append(f"<div class='c'><b>{html.escape(r['clip'])}</b>{' (REAL)' if r['is_real'] else ''} - training_value {fmt(r['training_value'])}, "
                  f"tracker_stress_value {fmt(r['tracker_stress_value'])}<div class='s'>{sub}</div>"
-                 f"<div>Why: {html.escape(r['reason'])}</div><img src='data:image/jpeg;base64,{r['_strip']}'></div>")
+                 f"<div>Why: {html.escape(r['reason'])}</div>{scene_reasons}<img src='data:image/jpeg;base64,{r['_strip']}'></div>")
     h.append("</body></html>")
     Path(path).write_text("\n".join(h), encoding="utf-8")
 
@@ -832,6 +974,7 @@ def main(argv=None):
         r["training_value"] = weighted(sc, TRAIN_W)
         r["tracker_stress_value"] = weighted(sc, STRESS_W)
         r["reason"] = reason_for(sc, why)
+        r.update({f"{k}_reason": why.get(k, "") for k in SCENE_SUBS})
         r.update({f"raw_{k}": v for k, v in {**raw, **{f"stress_{k}": v for k, v in st.items()}}.items()})
         r["_strip"] = strip_jpg(a)
         return r
@@ -846,7 +989,8 @@ def main(argv=None):
             print("  skipped:", e)
             continue
         rows.append(make_row(n, a, False))
-    cols = ["clip", "is_real"] + SUBS + ["training_value", "tracker_stress_value", "reason"]
+    cols = (["clip", "is_real"] + SUBS + ["training_value", "tracker_stress_value", "reason"]
+            + [f"{k}_reason" for k in SCENE_SUBS])
     extra = sorted({k for r in rows for k in r if k.startswith("raw_")})
     with open(out / "grades.csv", "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=cols + extra, extrasaction="ignore")
