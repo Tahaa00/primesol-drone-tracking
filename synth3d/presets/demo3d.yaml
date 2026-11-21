@@ -1,0 +1,29 @@
+# Optional asset directory. When blank, use SYNTH3D_ASSETS or built-in geometry.
+assets_root: null
+# Named camera in the fixed base village.
+camera: cam_street
+# Airframe model weights. Model geometry is scaled to wingspan_m.
+model: {x500: 3, cf2: 1, mavic: 3, fpv: 2, hex: 1}
+# Inclusive number of tracks. Crossings use at least two.
+n_drones: [1, 3]
+# Horizontal tip-to-tip mesh width in metres.
+wingspan_m: [0.35, 0.80]
+# Approximate clear-air projected span in pixels at the output resolution.
+size_px: [14, 36]
+# Optional fixed camera depth in metres. Overrides size_px when set.
+distance_m: null
+# Approximate flight speed in metres per second for the preset paths.
+speed_mps: [3, 9]
+# Scenario weights.
+path_mode: {free: 2, pass_behind_tree: 3, pass_behind_house: 3, cross: 2, exit_return: 3}
+# Independent chances of spawning each unlabeled hard negative, or use a list.
+distractors: {bird: 0.3, aircraft: 0.1, insect: 0.1}
+# Clip duration in seconds and output frame rate.
+seconds: 4
+fps: 30
+# Even dimensions for H.264 yuv420p video.
+width: 1280
+height: 720
+# Beauty engine and render samples. ID masks always use EEVEE.
+engine: EEVEE
+samples: 16

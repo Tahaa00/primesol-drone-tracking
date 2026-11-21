@@ -1,0 +1,16 @@
+scene: base_village
+camera: cam_street
+scenario: pass_behind_house
+seconds: 4
+fps: 30
+drones:
+  - id: 1
+    model: x500
+    wingspan_m: 0.85
+    path:
+      - {at: 0, pos: [0.28, 0.66], dist_m: 28}
+      - {at: 0.45, pos: [0.285, 0.66], dist_m: 28}
+      - {at: 1.35, behind: house_2, dist_m: 28}
+      - {at: 2.15, behind: house_2, dist_m: 28}
+      - {at: 3.25, pos: [0.707, 0.755], dist_m: 28}
+      - {at: 4, pos: [0.71, 0.755], dist_m: 20}
