@@ -86,9 +86,15 @@ Current-main tracker validation (Taha, task/main-tracker-validation): root owns 
 
 Current-main fixed-cache check complete: all3 predictions byte-identical for motionweight0/default2, pooledIDF1 .780364 and7switches on existing832 caches; no Hailo/Pi claim. Host406tests passed4skipped. Report docs/MAIN_TRACKER_VALIDATION.md. Actual-Pi current-main validation remains separately owned E2E after frozenF1.
 
+
 Actual Pi main-tracker adoption A/B (Taha, task/pi-main-motion-results): six fixed-control cal500 runs complete in separate copied stage. Scope docs/PI_MAIN_MOTION_AB.md, tasks/pi-main-motion-ab.md, README and required RESULTS/LEARNINGS/PRESENTATION_LOG/STATUS; source/defaults read-only. Only tracker module substituted, motion0 versus default2, original F1 stage unchanged. Root owns any later default-only deployment gate change.
 
 Pi motion hardware report complete and reconciled with main3106254;411hosttests passed6skipped, docs-only diff. Parent independently verified all score fields and all3 motion0 byte comparisons. Root owns the subsequent default-only change; original F1 stage remains untouched.
+
+Motion deployment gate (Taha, task/motion-deployment-gate): root owns default-only restoration to motionweight0 after fixed actual-Hailo all-three A/B showed pooledIDF1 .800330→.778664 with2. Scope: src/primesol/skytrack.py default field only; scripts/bench_crossing_motion.py and tests/test_motion_history.py explicit opt-in so experimental coverage remains intact; tasks/motion-deployment-gate.md and required README/DECISIONS/RESULTS/LEARNINGS/STATUS/PRESENTATION_LOG/CROSSING_MOTION docs. No motion/re-entry math or threshold fitting. E2E owns separate hardware report; originalF1Pi stage unchanged.
+
+
+Motion deployment gate complete: TrackerConfigdefault0 restored without changing math; feature benchmark/tests explicitly use2. Host413passed4skip, crossingCLIsmoke2→0switches and all3defaultcachedMOTs byte-identical to explicit0. Raw actualPi evidence remains docs/PI_MAIN_MOTION_AB.md. Runtime-fix integration and final integratedPi check remain separate; originalF1stage unchanged.
 
 Runtime correction scope extended by lead: scripts/pi/bench_pi.py equivalent -fps_mode replacement; existing four benchmark tests reproduce removed -vsync on FFmpeg9. No hardware measurements or baseline claims changed.
 

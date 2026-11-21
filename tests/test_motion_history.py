@@ -14,12 +14,12 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import primesol.skytrack as sky
 from primesol.skytrack import SkyTracker, TrackerConfig, TrackState
 import bench_kalman_hungarian as audit
-from bench_crossing_motion import run_trial
+from bench_crossing_motion import MotionHistoryTracker, run_trial
 
 
 def history_track(fps=30, velocity=(80., -20.)):
     velocity = np.array(velocity)
-    tracker = SkyTracker(fps, 1920, 1080)
+    tracker = MotionHistoryTracker(fps, 1920, 1080)
     n = int(np.ceil(.6 * fps))
     origin = np.array([300., 400.])
     observations = [{"time_s": i / fps, "centre": origin + velocity * i / fps,
@@ -122,7 +122,7 @@ def test_history_never_reopens_a_failed_position_gate():
 
 
 def test_overlapping_measurements_are_emitted_but_not_trusted_for_history():
-    tracker = SkyTracker(30, 1000, 600, TrackerConfig(confirm_s=0))
+    tracker = MotionHistoryTracker(30, 1000, 600, TrackerConfig(confirm_s=0))
     def boxes(x1, x2):
         return np.array([[x1-10, 190, x1+10, 210, .9],
                          [x2-10, 190, x2+10, 210, .9]])
@@ -135,7 +135,7 @@ def test_overlapping_measurements_are_emitted_but_not_trusted_for_history():
 
 
 def test_one_measurement_near_two_predictions_is_not_reliable_motion():
-    tracker = SkyTracker(30, 1000, 600, TrackerConfig(confirm_s=0))
+    tracker = MotionHistoryTracker(30, 1000, 600, TrackerConfig(confirm_s=0))
     tracker.step(np.array([[190, 190, 210, 210, .9], [215, 190, 235, 210, .9]]),
                  np.eye(3)[:2])
     output = tracker.step(np.array([[203, 190, 223, 210, .9]]), np.eye(3)[:2])
@@ -143,7 +143,8 @@ def test_one_measurement_near_two_predictions_is_not_reliable_motion():
     assert not observed.history[-1]["motion_reliable"]
 
 
-def test_reproduced_noisy_crossing_keeps_both_original_ids():
+def test_reproduced_noisy_crossing_keeps_both_original_ids(monkeypatch):
+    monkeypatch.setattr(audit, "SkyTracker", MotionHistoryTracker)
     result = audit.sequence_trial("crossing", 30., 8)
     assert result["initial_id_retention"] == 1
     assert result["num_switches"] == 0
@@ -153,7 +154,7 @@ def test_reproduced_noisy_crossing_keeps_both_original_ids():
 @pytest.mark.parametrize("scenario", ["right_angle_turn", "stop_restart", "abrupt_turn"])
 @pytest.mark.parametrize("fps", [9.4, 18.25, 30.])
 def test_isolated_turns_and_stops_keep_identity(scenario, fps):
-    row = run_trial(SkyTracker, scenario, fps, 8)
+    row = run_trial(MotionHistoryTracker, scenario, fps, 8)
     assert row["initial_id_retention"] == 1
     assert row["num_switches"] == 0
     assert row["ids_created"] == 2

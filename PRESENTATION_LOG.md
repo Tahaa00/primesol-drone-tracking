@@ -1,8 +1,22 @@
+## 2026-11-21 16:38 · Checked the final pipeline with motion history off · Taha
+- **What:** Integrated the restored deployment default and linked the README to its measured Pi comparison.
+- **Why it matters:** The demo setup and its documentation now agree on the setting used for the stable-ID baseline.
+- **Proof:** All 438 tests passed on Mac arm64 with FFmpeg 7.1 and again with 9.0 after integrating the default change.
+- **Slide idea:** Pair the saved Pi score with the revision and setting used for that recording.
+- **Limit:** These integration tests ran on the host. The saved hardware measurements used their recorded revisions.
+
 ## 2026-11-21 16:36 · Verified the saved Pi comparison alongside runtime fixes · Taha
 - **What:** Integrated the hardware report and independently re-scored all six recordings from its saved output.
 - **Why it matters:** The historical Pi comparison and the host cleanup tests answer different questions about the demo.
 - **Proof:** Pooled IDF1 reproduced at 0.800330 and 0.778664 for the two recorded settings. The combined Mac arm64 suite passed all 438 tests with FFmpeg 7.1.
 - **Slide idea:** Show identity scores beside the three clip names and identify the source revision.
+
+## 2026-11-21 16:35 · Preserved explicit experimental reproduction · Taha (AI: Codex GPT-6)
+- **What:** Made historical cached-replay commands explicitly select both motion weights after the default changed.
+- **Why it matters:** Re-running a comparison must still test its two stated settings.
+- **Proof:** Independent source review and all 37 existing motion-history tests passed; benchmark explicitly enables weight2.
+- **Slide idea:** Show the controlled baseline and optional experiment as two explicit settings.
+- **Honest limits:** Documentation correction; no new accuracy or hardware measurement.
 
 ## 2026-11-21 16:34 · Kept previous results when video cleanup fails · Taha
 - **What:** The pipeline closes its decoder and writer before publishing the recording and six-column output. A locked scratch file preserves the original error.
@@ -10,6 +24,13 @@
 - **Proof:** Two failure cases reproduced before the caller fix and passed after it. All 438 host tests passed with FFmpeg 7.1 and again with 9.0 on Mac arm64.
 - **Slide idea:** Show the previous recording and the error reported by an interrupted run.
 - **Limit:** Hardware timeout recovery was exercised with a simulated device.
+
+## 2026-11-21 16:34 · Kept experimental motion matching opt-in · Taha (AI: Codex GPT-6)
+- **What:** Restored the validated zero-weight deployment default and explicitly enabled motion history in its existing feature benchmark and tests.
+- **Why it matters:** Actual deployed detections favor the baseline for overall identity continuity, despite one fewer switch with the experiment.
+- **Proof:** Pi pooled IDF1 0.800330 versus 0.778664; 413 host tests passed, four skipped; default cached outputs match explicit zero byte for byte.
+- **Slide idea:** Show both accuracy and switch counts, with the feature available for independent experiments.
+- **Honest limits:** Three reused practice clips; complete integrated-runtime Pi validation remains separate.
 
 ## 2026-11-21 16:32 · Reconciled hardware gate with CNN export records · Taha (AI: Codex GPT-6)
 - **What:** Kept the isolated Pi motion comparison alongside the newly merged training/export report without changing either source implementation.

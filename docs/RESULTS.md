@@ -474,6 +474,9 @@ Actual six complete runs compare match_motion_weight0 versus existing default2 a
 
 Complete-loop FPS easy/medium/hard:weight0 **83.08/83.06/73.48**,weight2 **82.13/83.04/73.79**. Queued frame-read→write p95ms:weight0 **49.14/49.18/78.12**,weight2 **50.70/49.65/77.44**. All outputs six-column finite/integer IDs/positive/in-bounds/no duplicate frame-ID; full frame counts retained, model/video/source/config hashes saved. Sampled flags0xe0000, final75.7C/currentbitsclear; finite sequential checks, no sustained or mAP claim. This validates the isolated tracker substitution only, not the whole current-main pipeline nor independent generalization; new runtime-cleanup integration still needs separate validation. Original F1 stage and selected global500/CNNoff backup remain unchanged.
 
+## 2026-11-21 — Motion deployment gate preserves baseline
+Darwin arm64 CPU existing suite413passed4skipped after restoring defaultmotionweight0 and making the existing feature benchmark/tests explicitly select2. New default reproduces all3 previous explicit0 cached832MOTs byte for byte. Small existing crossing CLI smoke (30FPS,seed8,one scenario) still exercises opt-in2 and gives2→0switches; this is a smoke, not a new synthetic generalization study. Source change is the default field only; actual Pi evidence remains the separate six-run tracker substitution in docs/PI_MAIN_MOTION_AB.md, not an integrated-runtime hardware claim.
+
 ## 2026-11-21 — PR23 runtime failure correctness
 
 Hardware: Mac Darwin arm64 CPU, Python 3.13; no Hailo device execution or training.
