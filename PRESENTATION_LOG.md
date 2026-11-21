@@ -2,7 +2,7 @@
 - **What:** the pipeline can now write `detection.txt` exactly as Fara asked: our boxes plus the time each frame arrived and the time we knew the answer.
 - **Why it matters:** Sunday's live test scores this file, including our latency; every frame gets a line, empty frames are marked, no video is saved.
 - **Proof:** 5 new format tests (frames 1..N, 8 columns, `-1` empty rows, honest late-release times); full suite 655 passed / 1 skipped, 5 failures identical on unchanged main (newer Ultralytics/timing in the cloud runner). Pi run: not measured.
-- **Slide idea:** three lines of detection.txt with the latency column highlighted ("answer 13 ms after the frame arrived").
+- **Slide idea:** three lines of detection.txt with the two time columns highlighted and the measured Pi latency once we have it.
 - **Honest limits:** frames whose rows wait for the 0.75 s confirmation report that wait as latency.
 
 ## 2026-11-21 21:33 · Headless Pi pipeline, videos drawn from the output · Almoez (AI: Claude Opus 5.5)
