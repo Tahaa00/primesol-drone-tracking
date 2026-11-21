@@ -39,9 +39,17 @@ class CloudReentryTerm(_ReentryTerm):
     on_frame pd_map overrides it for that frame. ``ctx.t_s`` identifies the cost
     frame; ctx.pd_map describes the already-applied frame observation, and is
     never applied again during matching. Call on_frame before asking for costs.
+
+    Costs are bounded log odds relative to a new identity: equal old/new
+    support contributes zero, strong old support contributes a negative cost.
+    The new-ID contribution is zero in this relative convention. The tracker
+    retains its own physical gates, birth cost and reuse margin.
     """
 
-    def __init__(self, fps, img_w, img_h, cfg=None, seed=0):
+    def __init__(self, fps, img_w, img_h, cfg=None, seed=0, *, max_adjustment=1.0):
+        if not np.isfinite(max_adjustment) or max_adjustment < 0:
+            raise ValueError("max_adjustment must be finite and nonnegative")
+        self.max_adjustment = float(max_adjustment)
         self.cloud = PossibilityCloud(fps, img_w, img_h, cfg, seed)
         self._pd_map = None
         self._t = None
@@ -102,16 +110,31 @@ class CloudReentryTerm(_ReentryTerm):
             self._score([_candidate(candidate)])
         return self._cache[key]
 
+    def probability_cost(self, old_probability, new_probability):
+        """Finite log(P(new)/P(old)), capped before any experiment weight.
+
+        Both zero means neither alternative has support and is neutral. A
+        probability floor is numerical protection, never an identity veto.
+        """
+        old, new = float(old_probability), float(new_probability)
+        if not np.isfinite([old, new]).all() or not 0 <= old <= 1 or not 0 <= new <= 1:
+            raise ValueError("old/new probabilities must be finite and in [0,1]")
+        floor = np.finfo(float).tiny
+        relative = math.log(max(new, floor)) - math.log(max(old, floor))
+        return float(np.clip(relative, -self.max_adjustment, self.max_adjustment))
+
     def cost(self, lost_track, candidate, ctx):
         row = self._row(candidate, ctx)
         track_id = getattr(lost_track, "id", getattr(lost_track, "track_id", lost_track))
         if track_id not in self._ids:
-            return float("inf")
+            return 0.0  # Missing optional evidence must not veto the baseline.
         probability = float(row[self._ids.index(track_id)])
-        return -float(np.log(probability)) if probability >= 1e-6 else float("inf")
+        return self.probability_cost(probability, row[-1])
 
     def new_cost(self, candidate):
-        return -float(np.log(max(float(self._row(candidate)[-1]), np.finfo(float).tiny)))
+        """New-ID contribution in the relative convention used by cost()."""
+        self._row(candidate)  # Preserve candidate validation and memoization.
+        return 0.0
 
     def ghosts(self):
         """Sky ghosts for the radar mini-map (independent of the current camera)."""

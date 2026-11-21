@@ -30,13 +30,13 @@ def test_adapter_end_to_end_drop_and_cost_gate():
     ctx = SimpleNamespace(t_s=0.25, pd_map=None)
     cand = candidate(cx=630)
     cost = a.cost(SimpleNamespace(id=3), cand, ctx)
-    assert 0 <= cost < a.new_cost(cand)
-    assert np.isinf(a.cost(SimpleNamespace(id=3), candidate(cx=-10000), ctx))
+    assert -a.max_adjustment <= cost < a.new_cost(cand)
+    assert a.cost(SimpleNamespace(id=3), candidate(cx=-10000), ctx) == a.max_adjustment
     assert a.ghosts()[3]["xy"].shape == (256, 2)
     assert a.ghosts()[3]["mass"] < 1
     a.on_drop(3, "reacquired")
     assert a.ghosts() == {}
-    assert np.isinf(a.cost(SimpleNamespace(track_id=3), cand, ctx))
+    assert a.cost(SimpleNamespace(track_id=3), cand, ctx) == 0
     assert a.new_cost(cand) == 0
     a.on_drop(3, "expired")
 
@@ -145,8 +145,9 @@ def test_cost_matches_core_posterior_and_empty_cases():
     a.on_lost(8, 320, 240, 0, 0, 20, 10, 0)
     ctx = SimpleNamespace(t_s=0, pd_map=None)
     _, p = a.cloud.posterior([[320, 240, 20, 10]])
-    assert a.cost(SimpleNamespace(id=8), candidate(), ctx) == pytest.approx(-np.log(p[0, 0]))
-    assert a.new_cost(candidate()) == pytest.approx(-np.log(p[0, 1]))
+    expected = np.clip(np.log(p[0, 1]) - np.log(p[0, 0]), -1, 1)
+    assert a.cost(SimpleNamespace(id=8), candidate(), ctx) == pytest.approx(expected)
+    assert a.new_cost(candidate()) == 0
     with pytest.raises(ValueError):
         a.cost(SimpleNamespace(id=8), candidate(), SimpleNamespace(t_s=1))
 
@@ -185,7 +186,7 @@ def test_lost_invalidates_candidate_cache():
     a.on_frame(0, T, False, [], 640, 480)
     assert a.new_cost(candidate()) == 0
     a.on_lost(1, 320, 240, 0, 0, 20, 10, 0)
-    assert a.new_cost(candidate()) > 0
+    assert a.cost(1, candidate(), SimpleNamespace(t_s=0)) < 0
 
 
 def test_rounding_is_only_for_keys_and_preserves_small_positive_sizes():

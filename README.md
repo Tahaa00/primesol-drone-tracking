@@ -79,11 +79,12 @@ with a teammate's checkpoint.
 
 ## Possibility-cloud measurement and offline demo
 
-[scripts/eval_cloud.py](scripts/eval_cloud.py) reuses detection/camera caches and the existing scorer. It accepts the ID-layer evaluator's inputs and defaults to cloud off, as does the offline demo renderer. Use `--cloud` for an experiment. An explicit `--cloud-weight` or `--pd-maps DIR` also selects the cloud for compatibility with saved experiments. `--no-cloud` overrides either setting. The evaluator writes six-column MOT, per-sequence decision CSVs and `results.json`. Both offline cloud tools replay the cached camera transforms for comparability with the original cloud experiments. The cloud adds a lost-ID cost to the existing tracker; its new-ID posterior is diagnostic. Use `--no-gt` for unlabelled caches.
+[scripts/eval_cloud.py](scripts/eval_cloud.py) reuses detection/camera caches and the existing scorer. It accepts the ID-layer evaluator's inputs and defaults to cloud off, as does the offline demo renderer. Use `--cloud` for an experiment. An explicit `--cloud-weight` or `--pd-maps DIR` also selects the cloud for compatibility with saved experiments. `--no-cloud` overrides either setting. The evaluator writes six-column MOT, per-sequence decision CSVs and `results.json`. Both offline cloud tools replay the cached camera transforms for comparability with the original cloud experiments. The cloud now contributes bounded old-versus-new log odds: equal support is neutral, and the relative new-ID contribution is zero. Use `--no-gt` for unlabelled caches.
 
 [scripts/cache_pd_maps.py](scripts/cache_pd_maps.py) skips preview videos and accepts `--cache-dir DIR` to validate source FPS, dimensions and frame counts against detection caches. Maps include frame alignment metadata and stay outside the repository. [scripts/render_cloud_demo.py](scripts/render_cloud_demo.py) takes `--video`, `--cache`, `--pd-maps` and `--out` for an offline 720p overlay with ID/confidence boxes, weighted lost-ID ghosts, one-second re-entry labels and a sky-coordinate radar. Drawing is outside tracker timing.
 
-[tests/test_eval_cloud.py](tests/test_eval_cloud.py) covers weighting, per-frame normalized PD delivery, alignment rejection, decision truth and baseline equivalence. Measured ablations are recorded in [docs/RESULTS.md](docs/RESULTS.md); the detailed [evaluation report](docs/CLOUD_EVALUATION.md) records CSV evidence and calibration. Large raw artifacts remain local and are not bundled with the PR. Current measurements show worse identity recovery with cloud enabled; keep the no-cloud default.
+[tests/test_eval_cloud.py](tests/test_eval_cloud.py) covers weighting, per-frame normalized PD delivery, alignment rejection, decision truth and baseline equivalence. Historical cloud measurements are recorded in [docs/RESULTS.md](docs/RESULTS.md) and the [original evaluation report](docs/CLOUD_EVALUATION.md). The [scoring follow-up](docs/CLOUD_SCORING.md), [paired results](docs/cloud_scoring_results.json), [recovery comparison runner](scripts/bench_cloud_recovery.py), [scoring regressions](tests/test_cloud_scoring.py), and [task](tasks/cloud-scoring.md) evaluate whether the corrected feature adds value. Cloud remains off by default pending real-input validation. The new comparison runner accepts detection caches plus matching GT files without requiring source videos, and defaults to camera correction off.
+
 ## CNN branch filter
 
 A small post-YOLO checker gives each box a drone probability using three aligned grayscale frames. Runtime: [branchfilter.py](src/primesol/branchfilter.py); training-only network: [cnn_model.py](src/primesol/cnn_model.py). The [task](tasks/cnn-filter.md) lists the scope and acceptance checks. Synthetic regressions: [test_branchfilter.py](tests/test_branchfilter.py).
@@ -139,8 +140,9 @@ lower-confidence boxes are scored at most 20 per frame, highest confidence first
 and retained at the card threshold. Unscored capped boxes are rejected. Detector
 confidence remains the tracker's measurement score. No threshold is tuned on practice data.
 
-Cloud is experimental: `--cloud` enables the existing lost-ID adapter, whose current
-practice evaluation worsens IDF1. It is disabled by default. No detector/CNN model
+Cloud is experimental: `--cloud` enables the lost-ID adapter. Its original
+practice evaluation worsened IDF1; corrected scoring still needs real-input
+validation. It is disabled by default. No detector/CNN model
 or drone count is assumed. This command currently uses Ultralytics inference;
 Pi Hailo inference is available through the optional `--hef` adapter below; hardware validation is reported separately.
 

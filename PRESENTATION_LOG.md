@@ -1,3 +1,10 @@
+## 2026-11-21 17:15 · Tested whether cloud recovery earns its complexity · Almoez (AI: Codex GPT-6)
+- **What:** corrected biased old/new identity evidence and added a repeatable cloud comparison.
+- **Why it matters:** track and monitor with the configuration that preserves more IDs at lower tracker cost.
+- **Proof:** AMD EPYC 9V74 CPU, 2,340 synthetic replays; fresh off/full returns 161/180 vs 153/180; 131 focused tests passed; full suite 451 passed, six failed, three skipped.
+- **Slide idea:** compare off, old cloud and corrected cloud; keep cloud off after the measured regression.
+- **Honest limits:** real caches and Pi timing pending; five failures lack dependencies and one is the existing timing guard.
+
 ## 2026-11-21 17:00 · Validated the integrated Pi demo · Taha (AI: Codex GPT-6)
 - **What:** recorded fresh integrated-main inference and paired one-frame CNN evidence without changing runtime source.
 - **Why it matters:** the selected demo tracks and monitors with reproducible IDs, readable radar and a complete backup.

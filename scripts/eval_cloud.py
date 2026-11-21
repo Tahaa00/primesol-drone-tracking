@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Replay cached detections with an optional weighted possibility-cloud term.
 
-The cloud adds lambda * -log(P(lost ID)); SkyTracker's own costs, gates and
-birth cost remain unchanged. P(new) is diagnostic, not an extra birth cost.
+The cloud adds lambda * clip(log(P(new)/P(lost ID)), -1, 1). SkyTracker's
+own costs, physical gates and birth cost remain unchanged; the cloud's new-ID
+contribution is zero because old-ID evidence is expressed relative to it.
 Decision inspection, GT matching, I/O and rendering are outside tracker timing.
 """
 import argparse
@@ -32,7 +33,7 @@ class WeightedCloudTerm(CloudReentryTerm):
         self.weight = float(weight)
 
     def cost(self, lost_track, candidate, ctx):
-        # A zero-weight term must not retain the adapter's infinity gate.
+        # A zero-weight experiment exactly preserves baseline costs.
         return self.weight * super().cost(lost_track, candidate, ctx) if self.weight else 0.0
 
 
@@ -162,8 +163,9 @@ class DecisionTracker(SkyTracker):
             top3 = sorted(((k, p) for k, p in probs.items() if k != 'new'), key=lambda kv: -kv[1])[:2]
             if probs:
                 top3.append(('new', probs['new']))
-            added = {k: finite_json(self.term.weight * -np.log(p)) if p >= 1e-6 and self.term.weight else
-                     (0.0 if not self.term.weight else 'inf') for k, p in probs.items() if k != 'new'} if self.term else {}
+            added = {str(k): finite_json(self.term.weight * self.term.probability_cost(
+                        probs[str(k)], probs['new'])) if str(k) in probs and self.term.weight else 0.0
+                     for k in lost_ids} if self.term else {}
             row = {'frame': ctx.frame, 'chosen_id': chosen, 'decision': kind,
                    'lost_ids': json.dumps(lost_ids), 'gt_id': identity, 'gt_iou': iou,
                    'origin_gt_id': previous_origins.get(chosen), 'correct': correct,
