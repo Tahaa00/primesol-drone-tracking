@@ -1,3 +1,10 @@
+## 2026-11-21 18:58 · Reduced short-gap ID swaps · Almoez (AI: Codex GPT-6)
+- **What:** added an optional uncertainty penalty and exact-cache switch diagnostics while preserving the demo settings.
+- **Why it matters:** tracking and monitoring can test ID continuity improvements without replacing the proven configuration.
+- **Proof:** AMD EPYC 9V74 CPU: fresh synthetic switches754→516, mean IDF1 .764000→.782362; 583 tests passed, six unchanged baseline failures; docs/VISIBLE_ID_RETENTION.md.
+- **Slide idea:** show the stationary short-gap swap before and after beside the dense-crossing regressions.
+- **Honest limits:** seven fresh cases lose IDF1; real cal500 and Pi checks remain pending; the option stays off.
+
 ## 2026-11-21 18:50 · Edge-aware returns validated on the real Pi: same results, same speed · Almoez (AI: Claude Opus 5.5)
 - **What:** ran the full pipeline with the new edge-aware tracker on the Raspberry Pi 5 + Hailo-8: three headless repeats per practice clip plus the 720p radar recording.
 - **Why it matters:** the live demo now keeps 7 of 11 returning drones on their old ID (was 4), while we track and monitor at unchanged speed.

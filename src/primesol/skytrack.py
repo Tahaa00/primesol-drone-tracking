@@ -88,12 +88,16 @@ class TrackerConfig:
     reentry_size_gate_max: float = 6.0  # absolute ratio cap in growing mode only
     birth_guard: str = "off"  # on: movement-gated birth + short LOST reuse
     birth_guard_motion_boxes: float = 0.1  # measured displacement / box size
+    # Opt-in until paired real-cache/Pi validation; append to preserve positional config.
+    match_uncertainty_penalty: bool = False
 
     @property
     def appearance_enabled(self):
         return bool(self.appearance_weight or self.appearance_tiebreak is not None)
 
     def __post_init__(self):
+        if not isinstance(self.match_uncertainty_penalty, bool):
+            raise ValueError("match_uncertainty_penalty must be bool")
         if self.continuity not in {"off", "on"}:
             raise ValueError("continuity must be off or on")
         if (not isinstance(self.continuity_reuse_frames, int)
@@ -382,9 +386,8 @@ class SkyTracker:
         scale = sigma * np.sqrt(1 + 1 / len(times) + (now - times.mean()) ** 2 / time_variance)
         return prediction, scale, strength
 
-    def _match(self, tracks, indices, centres, sizes):
-        if not tracks or not len(indices):
-            return [], list(tracks), list(indices)
+    def _match_costs(self, tracks, indices, centres, sizes):
+        """Exact association costs/gates for nonempty inputs, also used by diagnostics."""
         indices = np.asarray(indices, dtype=int)
         means = np.array([t.x[:2] for t in tracks])
         variances = np.array([np.diag(t.P)[:2] for t in tracks])
@@ -407,6 +410,19 @@ class SkyTracker:
                                                 for t, m in zip(tracks, missed)])[:, None], axis=0)
             tentative = np.array([t.status == "tentative" for t in tracks])
             valid &= ~(tentative[:, None] & protected[None, :])
+        if self.cfg.match_uncertainty_penalty and len(tracks) > 1:
+            # Mahalanobis distance alone rewards a diffuse prediction: a track
+            # with a missed detection can take a well-localised neighbour's box.
+            # Compare Gaussian uncertainty volumes only among admissible rivals
+            # for this detection. Unique matches and equal volumes are unchanged.
+            # The peak-density deficit is bounded by one, fitting the existing
+            # dummy cost's margin without introducing a new rejection gate.
+            columns = np.flatnonzero(valid.sum(axis=0) > 1)
+            if len(columns):
+                volume = 0.5 * np.log(variances[:, None, :] + noise[None, columns, None]).sum(axis=2)
+                best = np.min(np.where(valid[:, columns], volume, np.inf), axis=0)
+                deficit = -np.expm1(np.minimum(0., best[None, :] - volume))
+                costs[:, columns] += np.where(valid[:, columns], deficit, 0.)
         motion_penalty = np.zeros(len(tracks))
         if self.cfg.match_motion_weight:
             # Use history only when measurements compete. A unique, gated match
@@ -420,13 +436,20 @@ class SkyTracker:
                 error = np.linalg.norm(centres[indices] - prediction, axis=1) / scale
                 motion_penalty[row] = self.cfg.match_motion_weight * strength
                 costs[row] += motion_penalty[row] * np.minimum(error, 4.) / 4.
-        # A dummy per track allows unmatched rows without infeasible assignments.
-        augmented = np.full((len(tracks), len(indices) + len(tracks)), np.inf)
-        augmented[:, :len(indices)] = np.where(valid, costs, np.inf)
         penalty = self.cfg.match_gate + 2 * self.cfg.match_size_weight * np.log(self.cfg.size_ratio_gate) + 1
         if self.cfg.continuity == "on":
             penalty = float(gates.max()) + 2 * self.cfg.match_size_weight * np.log(self.cfg.size_ratio_gate) + 1
-        augmented[np.arange(len(tracks)), len(indices) + np.arange(len(tracks))] = penalty + motion_penalty
+        return costs, valid, penalty + motion_penalty
+
+    def _match(self, tracks, indices, centres, sizes):
+        if not tracks or not len(indices):
+            return [], list(tracks), list(indices)
+        indices = np.asarray(indices, dtype=int)
+        costs, valid, unmatched_costs = self._match_costs(tracks, indices, centres, sizes)
+        # A dummy per track allows unmatched rows without infeasible assignments.
+        augmented = np.full((len(tracks), len(indices) + len(tracks)), np.inf)
+        augmented[:, :len(indices)] = np.where(valid, costs, np.inf)
+        augmented[np.arange(len(tracks)), len(indices) + np.arange(len(tracks))] = unmatched_costs
         rows, cols = linear_sum_assignment(augmented)
         pairs = [(int(r), int(c)) for r, c in zip(rows, cols) if c < len(indices)]
         used_rows, used_cols = {r for r, _ in pairs}, {c for _, c in pairs}
