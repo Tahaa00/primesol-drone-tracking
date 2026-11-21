@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "method": "logistic_logit",
+  "a": 0.5337354401885797,
+  "b": 1.6375361354529359,
+  "calibration_images": 500,
+  "matched_pairs": 555,
+  "fit_mae": 0.04178964632012988,
+  "fit_data": "train calibration images; box IoU >=0.5, no GT",
+  "hef_sha256": "eb779871650d6dd7a5918d4397057c604c9ff9ab61d9db64ff04c6315ac555c5",
+  "prediction_sha256": {
+    "hef": "b11fb00fe84902462cca489923dfcd0b5b355e891fad6b931cfc243efc5feafb",
+    "onnx": "b111a1b24d97191e6ccd092df695da5968d115e458232da521b9f3d923329245"
+  }
+}

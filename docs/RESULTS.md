@@ -885,3 +885,34 @@ Fresh full existing-HEF runs, publication-branch defaults, four async slots, Ope
 | supplied case2 BoT-SORT / pooled, Linux x86_64/A100 detector | not measured | .509 | .806 | 25 | not measured | .900 | 0/11 |
 
 Cal500 is a historical baseline; x86 reference differs in geometry/runtime/thresholds/tracker, not a controlled tracker comparison. No mAP@50 or blind generalization measurement. Apple M3 Pro host suite:599passed,7skipped; DFC parsing/execution of the newly generated range command remains pending external compile. Existing Ultralytics export AGPL-3.0; no new repo dependency/model/dataset. All exact frame-level inputs/outputs and actual compile log/HAR are external under diagnosis_c; fresh caches READY/manifest, captures, scores, returns and source/HEF hashes under pi/cache_run1_fix and sibling evidence. Pi idle, lock free, left powered on.
+
+## Run1 train-calibration score remap — 2026-11-21
+
+Apple M3 Pro CPU replay; raw detections captured on Raspberry Pi 5 + Hailo-8/HailoRT4.23. **Practice clips are tuned on; scores are not blind.** Tracker source/defaults unchanged from this branch (motion0/camera off/CNN off/cloud off). Historical cal500 is the fixed .800330/4-of-11 reference, not a rerun using another branch's new defaults. Supplied x86 SkyTracker is the original case2 camera-off output on Linux x86_64 with A100 detector cache, not a controlled rectangular-HEF comparison.
+
+Fitted only on all500 original training calibration JPEGs, not the60 practice diagnosis frames or practice GT. Actual Pi HEF/host ONNX inference used identical 576x1024 RGB uint8 preparation (ONNX NCHW /255), NMS .05/.6/max50; one-to-one IoU>=.5 box matching yields555 score pairs. Least-squares monotonic `sigmoid(0.5337354401885797*logit(s)+1.6375361354529359)` has paired training MAE .0417896463. Match-only fitting is not correctness probability calibration; it can bias low-score extrapolation. The fitted .05 score maps to about .5165, admitting nearly all native-NMS survivors through .5. No practice-driven remap choice/search was performed. JSON is bound to run1 HEF SHA256 eb779871650d6dd7a5918d4397057c604c9ff9ab61d9db64ff04c6315ac555c5 and default off.
+
+The .82/.35 multiplier below is **practice-derived diagnostic only, not deployable evidence**, clipped to[0,1]. Detection F1 in this table scores emitted MOT boxes (including tracker confirmation); raw .05 boxes remain unchanged (original raw F1 .896191). Returns use unchanged scripts/case2 defaults: minimum gap15, before30/return60 frame windows, IoU.5; every GT return remains in the denominator. IDs are observed output counts, summed by sequence, never assumed.
+
+| Configuration / clip | IDF1 | MOTA | IDsw | IDs | MOT det F1 | Returns |
+|---|---:|---:|---:|---:|---:|---:|
+| train-fitted remap / easy | 0.890714 | 0.933742 | 3 | 4 | 0.967783 | 0/1 |
+| train-fitted remap / medium | 0.647482 | 0.842377 | 1 | 5 | 0.920863 | 1/1 |
+| train-fitted remap / hard | 0.843447 | 0.738285 | 2 | 5 | 0.855085 | 5/9 |
+| train-fitted remap / pooled | 0.809999 | 0.805007 | 6 | 14 | 0.896593 | 6/11 |
+| historical cal500 / easy | 0.903306 | 0.955828 | 3 | 3 | 0.979414 | 0/1 |
+| historical cal500 / medium | 0.797732 | 0.886305 | 1 | 4 | 0.945180 | 1/1 |
+| historical cal500 / hard | 0.760902 | 0.612662 | 5 | 5 | 0.810877 | 3/9 |
+| historical cal500 / pooled | 0.800330 | 0.749374 | 9 | 12 | 0.877338 | 4/11 |
+| practice multiplier DIAGNOSTIC / easy | 0.933420 | 0.874847 | 0 | 2 | 0.933420 | 1/1 |
+| practice multiplier DIAGNOSTIC / medium | 0.921254 | 0.854005 | 0 | 2 | 0.921254 | 0/1 |
+| practice multiplier DIAGNOSTIC / hard | 0.700571 | 0.717846 | 4 | 2 | 0.839429 | 4/9 |
+| practice multiplier DIAGNOSTIC / pooled | 0.804701 | 0.782754 | 4 | 6 | 0.879852 | 5/11 |
+| supplied x86 run1 SkyTracker / easy | 0.894504 | 0.933742 | 3 | 3 | 0.967783 | 0/1 |
+| supplied x86 run1 SkyTracker / medium | 0.642393 | 0.855297 | 2 | 4 | 0.928479 | 1/1 |
+| supplied x86 run1 SkyTracker / hard | 0.719825 | 0.735294 | 3 | 5 | 0.855816 | 4/9 |
+| supplied x86 run1 SkyTracker / pooled | 0.743034 | 0.806120 | 8 | 12 | 0.898423 | 5/11 |
+
+Raspberry Pi5 + Hailo8/HailoRT4.23 actual full-clip headless E2E (decode + four-slot inference/remap + unchanged tracker + MOT write, no rendering), one pass per clip with detection-cache capture: easy 82.785 FPS (511 frames/6.172643s), medium 82.386 FPS (713 frames/8.654364s), hard 71.420 FPS (1375 frames/19.252349s); pooled 76.263 FPS (2599 frames/34.079356s). All three live MOT files are byte-identical to remapped host replay. Finish temperatures temp=71.9'C,temp=77.4'C,temp=82.3'C. Pi idle, shared lock free, left powered on. Cached inference timings are not E2E throughput; no render throughput or independent generalization measured.
+
+Host regression: 601 passed,7 skipped on Apple M3 Pro CPU. Calibration unit coverage verifies monotonicity, bounds, score gating, unchanged geometry/class, HEF hash rejection, positive slope and known-curve fitting. No new dependency/model/data added; existing Ultralytics export remains AGPL-3.0. External score_d evidence retains paired predictions, config, transformed caches, scoring/returns JSON, live timings and byte comparison. Original raw cache retained unchanged. This is a no-recompile trial, not independent validation or automatic promotion over cal500.

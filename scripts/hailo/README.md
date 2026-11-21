@@ -140,3 +140,26 @@ medium; easy/hard headless runs measured **83.28/73.99 FPS**. See
 ## Run1 confidence repair candidate
 
 The compiler now constrains resolved sigmoid class heads to `[0,1]` before NMS, following Hailo’s few-class guidance. Keep RGB uint8 input and the single /255 normalization. This affects fresh optimization only, never an already quantized HAR or HEF. The exact controlled recompile command, measured evidence, source checksum and limits are in [RUN1_HEF_DIAGNOSIS.md](../../docs/RUN1_HEF_DIAGNOSIS.md). The older run1 notebook pins pre-change compiler source; do not use it unchanged for this rebuild. Recovery has not been measured; retain cal500.
+
+### Optional run1 detector score calibration (no recompile)
+
+`--hef-score-calibration configs/run1_score_calibration.json` on `scripts/run_pipeline.py`
+is explicit/default off and validates the HEF SHA256 before inference. It remaps
+scores in the detector, in both synchronous and async modes, then applies the
+requested detector cutoff; tracker source and defaults are unchanged. Native HEF
+NMS still discards scores below its compiled .05 floor, which cannot be recovered.
+
+For reproduction, use the same 500 **training calibration** JPEGs on host and Pi:
+
+```bash
+# Host (ONNX Runtime installed); Pi uses --hef instead, under its shared lock.
+python scripts/hailo/capture_score_calibration.py --onnx best_576x1024.onnx --calib-dir calib --out onnx_calib.json
+python scripts/hailo/capture_score_calibration.py --hef drone_run1_576x1024.hef --calib-dir calib --out hef_calib.json
+python scripts/hailo/fit_score_calibration.py --hef-predictions hef_calib.json --onnx-predictions onnx_calib.json --hef drone_run1_576x1024.hef --out run1_score_calibration.json
+```
+
+The fitter matches boxes one-to-one at IoU >=.5, without GT, then minimizes score
+squared error with `sigmoid(a*logit(HEFscore)+b)`, positive `a`. This fits ONNX score
+parity, not a calibrated probability of correctness. Match selection and limited
+low-score calibration support can bias extrapolation. Practice evaluation is not
+blind. Measured results and limits are in `docs/RESULTS.md`.

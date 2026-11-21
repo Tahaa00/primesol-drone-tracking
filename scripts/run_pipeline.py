@@ -289,6 +289,7 @@ def main(argv=None):
     choice.add_argument('--weights', help='Local YOLO checkpoint; never trained here')
     choice.add_argument('--hef', help='Pi Hailo HEF with RGB NHWC input and native by-class NMS')
     parser.add_argument('--hailo-inflight', type=int, default=4, help='Bounded ordered Hailo async requests, 1..16; default 4')
+    parser.add_argument('--hef-score-calibration', help='Optional HEF-hash-bound detector score JSON; default off')
     parser.add_argument('--hailo-sync', action='store_true', help='Diagnostic serial Hailo inference')
     parser.add_argument('--decoder', choices=['auto','opencv','ffmpeg'], default='auto', help='auto preserves OpenCV decoding; FFmpeg is an explicit comparison option')
     parser.add_argument('--hailo-class', type=int, action='append', help='Optional HEF class index, repeatable; all classes by default')
@@ -309,6 +310,8 @@ def main(argv=None):
         parser.error('max-frames must be nonnegative, imgsz positive and hailo-inflight within [1,16], demo-height nonnegative')
     try:
         runner, threshold = None, None
+        if args.hef_score_calibration and not args.hef:
+            raise ValueError('--hef-score-calibration requires --hef')
         if args.hailo_class is not None and not args.hef:
             raise ValueError('--hailo-class requires --hef')
         if args.cnn_card and not args.cnn_model:
@@ -326,7 +329,7 @@ def main(argv=None):
             detector = None
             if args.hef:
                 from primesol.hailo_detect import HailoDetector
-                detector = resources.enter_context(HailoDetector(args.hef, classes=args.hailo_class, inflight=0 if args.hailo_sync else args.hailo_inflight))
+                detector = resources.enter_context(HailoDetector(args.hef, score_calibration=args.hef_score_calibration, classes=args.hailo_class, inflight=0 if args.hailo_sync else args.hailo_inflight))
             summary = run_pipeline(args.source, args.out, model=model, cache=args.cache, detector=detector, cnn=runner,
                                    cnn_threshold=threshold, cloud_enabled=args.cloud, demo=args.demo,
                                    device=args.device, imgsz=args.imgsz, max_frames=args.max_frames, decoder=args.decoder, demo_height=args.demo_height, camera_correction=args.camera_correction, dump_detections=args.dump_detections)

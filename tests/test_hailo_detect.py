@@ -299,3 +299,31 @@ def test_fence_budget_is_shared_and_allows_native_double_timeout(monkeypatch):
     assert timeouts==[5000]
     assert elapsed[0]==10
     assert all(slot['job'] is not None for slot in detector._slots)
+
+
+def test_hef_bound_calibration_monotonic_filter_and_default(tmp_path):
+    import hashlib
+    import json
+    from primesol.hailo_detect import ScoreCalibration
+    hef=tmp_path/'model.hef';hef.write_bytes(b'one HEF')
+    config={'version':1,'method':'logistic_logit','a':1.,'b':2.,
+            'hef_sha256':hashlib.sha256(hef.read_bytes()).hexdigest()}
+    path=tmp_path/'scores.json';path.write_text(json.dumps(config))
+    remap=ScoreCalibration(path,hef)
+    x=np.linspace(0,1,100)
+    assert np.all(np.diff(remap(x)) >= 0) and np.all((remap(x)>=0)&(remap(x)<=1))
+    raw=[[np.array([[.1,.1,.3,.3,.35],[.4,.4,.6,.6,.01]])]]
+    plain=HailoDetector(hef)
+    calibrated=HailoDetector(hef,score_calibration=path)
+    assert len(plain._decode(raw,(100,100),(100,100),.5,1))==0
+    result=calibrated._decode(raw,(100,100),(100,100),.5,1)
+    assert len(result)==1 and result[0,4] > .5
+    np.testing.assert_allclose(result[0,:4],[10,10,30,30],atol=1e-5)
+    assert result[0,5]==0
+    hef.write_bytes(b'another HEF')
+    with pytest.raises(ValueError,match='SHA256 mismatch'):
+        HailoDetector(hef,score_calibration=path)
+    config['hef_sha256']=hashlib.sha256(hef.read_bytes()).hexdigest()
+    config['a']=-1;path.write_text(json.dumps(config))
+    with pytest.raises(ValueError,match='monotonic'):
+        ScoreCalibration(path,hef)

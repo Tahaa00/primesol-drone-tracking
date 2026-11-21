@@ -1,3 +1,10 @@
+## 2026-11-21 19:54 · Repair run1 detector confidence without recompiling · Tahaa00 (AI: Codex GPT-6)
+- **What:** added an optional HEF-bound score remap fitted on training calibration images, preserving tracker defaults.
+- **Why it matters:** track and monitor with stronger identity evidence while retaining the existing compiled model.
+- **Proof:** Apple M3 Pro CPU replay of Pi5/Hailo8 detections: IDF1 .809999, returns6/11; 601 tests passed,7 skipped; actual Pi5/Hailo8 pooled76.263FPS.
+- **Slide idea:** compare run1 before/after against historical cal500 and show paired-score calibration.
+- **Honest limits:** practice scores are not blind; multiplier is diagnostic only; range01 compile remains separate.
+
 ## 2026-11-21 19:41 · Located confidence loss before tracking · Tahaa00 (AI: Codex GPT-6)
 - **What:** compared matching float and Pi detections, added a class-range compiler safeguard and documented the exact fresh rebuild.
 - **Why it matters:** track and monitor needs confidence strong enough to confirm stable IDs; retain the proven cal500 deployment.

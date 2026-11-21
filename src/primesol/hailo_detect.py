@@ -6,6 +6,8 @@ Torch, model download or Hailo runtime installation occurs here.
 """
 from contextlib import ExitStack
 from pathlib import Path
+import hashlib
+import json
 import queue
 import sys
 import time
@@ -80,6 +82,28 @@ def decode_nms(output, source, target, threshold, class_count, selected_classes=
     return np.concatenate(chunks).astype(np.float32) if chunks else np.empty((0,6), np.float32)
 
 
+class ScoreCalibration:
+    """Explicit, HEF-hash-bound monotone logistic remap; never loaded implicitly."""
+
+    def __init__(self, path, hef):
+        self.config = json.loads(Path(path).read_text())
+        c = self.config
+        with Path(hef).open('rb') as source:
+            digest = hashlib.file_digest(source, 'sha256').hexdigest()
+        if c.get('hef_sha256') != digest:
+            raise ValueError('Score calibration HEF SHA256 mismatch')
+        if c.get('method') != 'logistic_logit' or c.get('version') != 1:
+            raise ValueError('Unsupported score calibration format')
+        self.a, self.b = float(c['a']), float(c['b'])
+        if not np.isfinite([self.a, self.b]).all() or self.a <= 0:
+            raise ValueError('Score calibration must be finite and monotonic')
+
+    def __call__(self, scores):
+        x = np.clip(np.asarray(scores, dtype=np.float64), 1e-7, 1-1e-7)
+        z = np.clip(self.a * (np.log(x)-np.log1p(-x)) + self.b, -700, 700)
+        return 1 / (1 + np.exp(-z))
+
+
 class HailoDetector:
     """Context-managed synchronous or ordered asynchronous detector.
 
@@ -89,11 +113,12 @@ class HailoDetector:
     """
     backend = 'hailo'
 
-    def __init__(self, hef, *, classes=None, runtime=None, inflight=0):
+    def __init__(self, hef, *, classes=None, runtime=None, inflight=0, score_calibration=None):
         if not isinstance(inflight,int) or not 0 <= inflight <= 16:
             raise ValueError('Hailo inflight must be an integer within [0,16]')
         self.inflight = inflight
         self.path = str(hef)
+        self.score_calibration = ScoreCalibration(score_calibration, hef) if score_calibration else None
         self.selected_classes = None if classes is None else tuple(classes)
         self._runtime = runtime
         self._stack = None
@@ -174,6 +199,15 @@ class HailoDetector:
                 exc.add_note(str(cleanup))
             raise
 
+    def _decode(self, output, source, target, threshold, class_count, selected_classes=None):
+        if self.score_calibration is None:
+            return decode_nms(output, source, target, threshold, class_count, selected_classes)
+        if not np.isfinite(threshold) or not 0 <= threshold <= 1:
+            raise ValueError('Detection threshold must be finite and within [0,1]')
+        rows = decode_nms(output, source, target, 0, class_count, selected_classes)
+        rows[:, 4] = self.score_calibration(rows[:, 4])
+        return rows[rows[:, 4] >= threshold]
+
     def detect(self, frame, threshold=.05):
         if self._pipeline is None:
             raise RuntimeError('Open HailoDetector as a context manager before detecting')
@@ -181,7 +215,7 @@ class HailoDetector:
         outputs = self._pipeline.infer({self.input_name: data})
         if self.output_name not in outputs:
             raise ValueError('Hailo inference did not return the configured NMS output')
-        return decode_nms(outputs[self.output_name], (frame.shape[1],frame.shape[0]),
+        return self._decode(outputs[self.output_name], (frame.shape[1],frame.shape[0]),
                           self.target, threshold, self.class_count, self.selected_classes)
 
     def stream(self, frames, threshold=.05):
@@ -241,7 +275,7 @@ class HailoDetector:
                 slot['job'] = None
                 raw = [slot['binding'].output(self.output_name).get_buffer()]
                 before = time.perf_counter()
-                frame.detections = decode_nms(raw,(frame.image.shape[1],frame.image.shape[0]),
+                frame.detections = self._decode(raw,(frame.image.shape[1],frame.image.shape[0]),
                                              self.target,threshold,self.class_count,self.selected_classes)
                 frame.detector_ms = (finished-started + time.perf_counter()-before)*1000
                 yield frame
@@ -307,6 +341,7 @@ class HailoDetector:
                 'input_height': self.target[1], 'hef_classes': self.class_count,
                 'selected_classes': self.selected_classes,
                 'inference': 'asynchronous' if self.inflight else 'synchronous', 'inflight': self.inflight,
+                'score_calibration': self.score_calibration.config if self.score_calibration else None,
                 'input_color': 'RGB', 'input_type': 'uint8', 'nms': 'HEF by-class'}
 
     def close(self):
