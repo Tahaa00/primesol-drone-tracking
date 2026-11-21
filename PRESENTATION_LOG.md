@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 14:40 · Non-drone distractors (birds, planes, insects, balloons) in synthetic clips · Marc-Antoine (AI: Claude Sonnet 5.5, Codex draft, Claude Fable review subagent)
+- **What:** `synth/distractors.py` adds five kinds of unlabelled look-alikes flying in the same 3D scene, so the detector learns what is not a drone.
+- **Why it matters:** false alarms are what hurt a track-and-monitor system; training against look-alikes targets exactly the precision drop we saw.
+- **Proof:** 32 tests pass (17 before review); mix over 4,000 draws bird 47.5 %, insect 19.1 %, debris 16.5 %, aircraft 14.1 %, balloon/kite 2.8 %; bird size 12-41 px; same seed gives identical frames; review fixed mirrored drawing behind the camera.
+- **Slide idea:** frame with a labelled drone and a bird next to it, only the drone boxed.
+- **Honest limits:** insects move ~4,500 px/s (median) at 1080p, which looks like flicker, not a trackable object; not yet used by the generator; effect on precision not measured.
 ## 2026-11-21 14:30 · Drones now fly smooth 3D paths and hide behind trees on purpose · Marc-Antoine (AI: Claude Sonnet 5.5, Claude Fable fix subagent, Codex review)
 - **What:** `synth/path3d.py` plans drone flights in metres (free, leave-and-return, pass behind an obstacle) with one camera model; an independent Codex review found 3 bugs, fixed here.
 - **Why it matters:** "lost behind a tree, found again with the same ID" can now be made on demand with exact labels, the recovery case fara scores when it tracks and monitors.
