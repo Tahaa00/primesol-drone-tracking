@@ -302,3 +302,21 @@ Modern FFmpeg uses `-fps_mode passthrough`. OpenCV remains the default decoder;
 no model preprocessing, inference scores or tracking parameters change here.
 
 Final integrated actual-Pi evidence: [PI_INTEGRATED_VALIDATION.md](docs/PI_INTEGRATED_VALIDATION.md). Exact-main9ea all-three inference preserves the selected MOT bytes; full hard720 backup records at36.809FPS. The paired [one-frame CNN report](docs/CNN_F1_PI_AB.md) records why CNN remains off. Scope: [final validation task](tasks/pi-final-validation.md).
+
+Exact deployed-detection capture: `run_pipeline.py --dump-detections inputs.npz`
+saves the ordered five tracker input fields (xyxy and confidence), transforms,
+blind flags, empty frames and source geometry/FPS without rounding. It captures
+after optional CNN gating; classes are not consumed by SkyTracker. Replay with
+`scripts/eval_idlayer.py --cache-dir CACHE --no-gt --out REPLAY`.
+Dump publication follows successful video/resource close, like MOT output.
+This opt-in dump buffers the sequence in memory and is intended for finite clips.
+
+Return diagnosis: [scripts/diagnose_reentries.py](scripts/diagnose_reentries.py)
+uses `--cache-dir`, `--videos`, `--predictions` and `--out diagnosis.csv`; optional
+`--debug-log evidence.json` records real confirmation costs and observations.
+It asserts instrumented replay matches the supplied MOT bytes. It uses camera
+correction off, default tracker settings and the standard 15/30/60-frame, IoU0.5
+event protocol; it performs no tuning.
+Task: [tasks/reentry-cal500-cache.md](tasks/reentry-cal500-cache.md).
+Coverage: [tests/test_reentry_diagnosis.py](tests/test_reentry_diagnosis.py) and
+[tests/test_pipeline.py](tests/test_pipeline.py).

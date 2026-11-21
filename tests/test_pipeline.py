@@ -290,3 +290,42 @@ def test_camera_off_does_not_run_stabilizer(tmp_path,monkeypatch):
     summary=run_pipeline(fixture_video(tmp_path),tmp_path/'tracks.txt',model=Model())
     assert summary['camera_correction']=='off'
     assert summary['stage_ms']['stabilize']['mean']==0
+
+
+def test_detection_dump_preserves_order_precision_empty_frames_and_replays(tmp_path):
+    from eval_idlayer import load_cache
+
+    class Detector:
+        def __init__(self):
+            self.frame = 0
+            self.expected = []
+        def detect(self, image, threshold):
+            self.frame += 1
+            rows = (np.empty((0, 6)) if self.frame == 7 else
+                    np.array([[40.123456789, 40., 55., 55., .900000001, 3.],
+                              [100., 40., 115., 55., .8123456789, 2.]]))
+            self.expected.append(rows[:, :5].copy())
+            return rows
+        def metadata(self):
+            return {'backend': 'test'}
+
+    detector = Detector()
+    dump, mot, replay = tmp_path/'dump.npz', tmp_path/'mot.txt', tmp_path/'replay.txt'
+    run_pipeline(fixture_video(tmp_path), mot, detector=detector, dump_detections=dump)
+    data = load_cache(dump)
+    assert data['n_frames'] == 12
+    for frame, expected in enumerate(detector.expected, 1):
+        actual = np.column_stack((data['boxes'], data['scores']))[data['frame_index'] == frame]
+        np.testing.assert_array_equal(actual, expected)
+    replay_cache(dump, replay, TrackerConfig())
+    assert replay.read_bytes() == mot.read_bytes()
+
+
+def test_failed_pipeline_does_not_publish_detection_dump(tmp_path):
+    source, cache = fixture_video(tmp_path), fixture_cache(tmp_path, n=11)
+    dump = tmp_path/'dump.npz'
+    dump.write_bytes(b'previous cache')
+    with pytest.raises(ValueError, match='longer'):
+        run_pipeline(source, tmp_path/'mot.txt', cache=cache, dump_detections=dump)
+    assert dump.read_bytes() == b'previous cache'
+    assert not list(tmp_path.glob('*.partial'))
