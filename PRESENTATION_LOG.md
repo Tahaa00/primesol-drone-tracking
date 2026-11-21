@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 21:00 · One recipe sheet drives still pictures and training videos · Marc-Antoine (AI: Claude Sonnet 5.5 + Codex gpt-6.2-sol tests + Claude Opus review)
+- **What:** a CSV row (environment, drones, size, path, hazards, seed) now makes 12 still pictures with labels, a scored contact sheet next to 12 real frames, and the same row also makes 2d or 3d training clips (`synth/stills.py`, `synth/recipe.py`).
+- **Why it matters:** the team can change one cell, see in seconds how close the synthetic data is to the real clips, then render videos from the same row; `recipe.json` records row and seed for every clip (tracking and monitoring data we can reproduce).
+- **Proof:** 36 pictures in 109 s wall on 8 workers (3.0 s/picture while other jobs used the CPU; 1.1 s/picture measured earlier on a quiet PC; 4.2-9.6 CPU-s/picture). Scores vs real frames: base_forest 68.5, city_busy 65.8, dusk_far 49.7. 209 tests pass. A 2-clip 2d video run from base_forest worked (`base_forest_s1_0000`, `_0001`).
+- **Slide idea:** contact sheet synthetic vs real for one row, with the score table.
+- **Honest limits:** target of 1 s/picture is missed (path planning alone is about 2.7 s/picture); forest hide-behind-tree works for only part of the pictures; some pictures keep no label; the 2d video generator has no dusk grade, veil, noise or steered-crossing knob and 3d has few hazards (listed in `recipe.json`); the small-drone row scores low on size because real drones are larger.
 ## 2026-11-21 19:40 · Fixed the last clip that had a drone planned but never in view · Marc-Antoine (AI: Codex gpt-6.2-sol, Claude Sonnet 5.5 review)
 - **What:** each planned drone is now checked with the camera projection (at least 60 frames in view at 30 px or wider); a path that fails is replaced by a straight foreground crossing, with a final per-clip guard.
 - **Why it matters:** a clip with no visible drone gives no labels for tracking and monitoring; v3 had 1 of 8 clips like that.

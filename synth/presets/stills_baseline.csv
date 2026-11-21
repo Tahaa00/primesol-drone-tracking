@@ -1,0 +1,4 @@
+name,environment,drones,size_px,path,hazards,pictures,seed
+base_forest,forest,1,40-80,behind_tree,none,12,1
+city_busy,city,3,20-60,free+crossing,birds;plane,12,2
+dusk_far,sunset,2,15-30,exit_return,dusk;haze;motion_blur,12,3

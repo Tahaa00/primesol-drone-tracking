@@ -112,3 +112,33 @@ More background: `docs/synth-generator.md`.
 | ffmpeg missing | Not a problem: the clip is written with OpenCV instead (slower, bigger files). |
 | Out of memory / PC freezes | Use fewer workers (`--workers 1` or 2) or fewer clips at once. |
 | `check_labels` says PROBLEM | Read the reason on that line; delete the clip folder and make it again. |
+
+## Still-picture baseline and recipe sheet
+
+One table (`synth/presets/stills_baseline.csv`, opens in Excel) drives quick still pictures and the training videos.
+Fill in a row, render, look at the scored sheet, change one cell, render again, compare.
+
+```
+python -m synth.stills --sheet synth/presets/stills_baseline.csv --assets DIR --real PRACTICE_CLIPS_DIR [--rows a,b] [--out runs/synth/stills/NAME] [--compare OLD_RUN]
+python -m synth.recipe --sheet synth/presets/stills_baseline.csv --rows base_forest --videos [--pipeline 2d|3d|both] [--clips N] --out runs/synth/recipe/NAME [--dry-run]
+```
+`--assets` and `--real` can also come from the env vars `SYNTH_ASSETS` and `SYNTH_REAL_DIR`. A still run writes, per row,
+`images/ labels/ meta/` (picture, YOLO label, json of the sampled values), `sheet.jpg` (synthetic frames with boxes and a
+label strip next to 12 real frames with gt boxes), plus `scores.csv` and `index.html` (0-100 against the real frames;
+`--compare` adds the score change against an earlier run). `recipe.json` records which row and seed made each video.
+
+| Column | Meaning |
+|---|---|
+| `name` | Row name; also the clip-name prefix of the videos. |
+| `environment` | Photo category: forest, city, mountains, sunset, snow, overcast. |
+| `drones` | Number of drones per picture / clip. |
+| `size_px` | Drone width in px as a range (`40-80`), or a distance in metres with an `m` (`30-60m`). |
+| `path` | `free`, `behind_tree`, `exit_return`, `crossing`; join with `+` (`free+crossing`). `behind_tree` only uses photos with an obstacle a drone can hide behind. |
+| `hazards` | `;` list of: `birds`, `plane`, `insects` (distractor negatives), `haze` (haze + glare + veil), `dusk` (dim, warm grade, plane strobe), `rain`, `shake`, `motion_blur`, `compression` (low JPEG quality), `noise` (high ISO). `none` for nothing. |
+| `pictures` | How many stills per row. |
+| `seed` | Same seed and same row give the same pictures. |
+| `clips`, `seconds`, `fps`, `pipeline` | Optional, for videos only (defaults 4, 12, 30, `2d`); `pipeline` is `2d`, `3d` or `both`. |
+
+Limits: the 2d video generator has no dusk colour grade, haze veil, ISO-noise or steered-crossing knob, and synth3d only
+has `dusk`, `shake` and the sky/tree settings; `recipe.json` lists what each pipeline did not apply. The size score of a
+row that asks for small drones is compared with the real practice drones and so is low by design.
