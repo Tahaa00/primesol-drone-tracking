@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 18:25 · Detailed 3D forest world as a fixed base for drone shots · Marc-Antoine (AI: Codex gpt-6.2-sol, Claude Sonnet/Fable/Opus 5.5, Gemini via agy)
+- **What:** one Blender 5.2 world, built headless by script: 200 x 200 m Central-European forest (beech, spruce, pine, birch, oak, snags, ferns, bilberry, logs, rocks, hunting stand, hut), 6 ground cameras at 1.6 m, weather presets (noon, overcast, dusk, golden hour, fog, rain) and a manifest with every object's occlusion class (opaque / see-through / ground).
+- **Why it matters:** gives repeatable forest scenes where drones hide behind trunks or show through leaf gaps, with exact per-object ID masks, for tracking and monitoring tests and false-alarm checks.
+- **Proof:** build 69.7 s, 3153 objects, 22.2 M triangles drawn (1.45 M unique), RGB 1920x1080 16 samples 6.35 s/frame mean over 6 cameras, ID pass ~3.2 s/frame, VRAM peak 2259 MiB (RTX 3050 Ti laptop); crown sky fraction beech 22 %, birch 18-20 %, spruce 23-25 %, pine 37-38 %; 187 tests pass. Sheets: `runs/synth3d/world/forest/contact.jpg`, `env_contact.jpg`.
+- **Slide idea:** 6-camera contact sheet next to its ID-mask sheet, then the 6 weather presets.
+- **Honest limits:** not yet plugged into `synth3d/shot.py` (no rendered drone clip from this world yet); tree models are one CC0 model per species with jitter; hunting stand is not against open sky; assets (tevy.dev CC0) stay outside git.
 ## 2026-11-21 21:00 · One recipe sheet drives still pictures and training videos · Marc-Antoine (AI: Claude Sonnet 5.5 + Codex gpt-6.2-sol tests + Claude Opus review)
 - **What:** a CSV row (environment, drones, size, path, hazards, seed) now makes 12 still pictures with labels, a scored contact sheet next to 12 real frames, and the same row also makes 2d or 3d training clips (`synth/stills.py`, `synth/recipe.py`).
 - **Why it matters:** the team can change one cell, see in seconds how close the synthetic data is to the real clips, then render videos from the same row; `recipe.json` records row and seed for every clip (tracking and monitoring data we can reproduce).
