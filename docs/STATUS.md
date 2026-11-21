@@ -2,10 +2,14 @@
 
 Claim a task here **before** you start. One owner per task. Update when done or blocked.
 
+Pi continuation (Taha, task/hailo-pi): completed custom HEF compile and device benchmark; source/records include compiler scripts, CPU/API Colab launchers, compile-only recovery, notebook and required docs. DFC 3.34 produced a 9,768,821-byte HEF (header 2) that parses and runs on installed HailoRT/firmware 4.23 without upgrades. Pi full benchmark with custom detector + placeholder tracker: 115.76 FPS at inflight 4, 36.68/45.17 ms p50/p95; 683 measured frames, 1,152 valid six-column MOT rows. Inflight 2: 85.96 FPS; infer-only inflight 4: 128.95 FPS. Quantized accuracy and full CNN/SkyTracker pipeline remain separate validation. Pi slot passed to end-to-end worker; do not shut down while other SSH users remain connected. Evidence/recovery: scripts/hailo/HANDOFF.md.
+
 Cloud integration continuation (Taha, `agent/possibility-cloud`): done, ready for lead review. User-authorized scope: `scripts/cache_pd_maps.py`, new `scripts/eval_cloud.py`, `scripts/render_cloud_demo.py`, `tests/test_eval_cloud.py`, `.agent/cloud_results.md`, `.agent/codex-int.txt`, README index and required STATUS/RESULTS/LEARNINGS/presentation records. Protected tracker, stabilizer and existing evaluators remain read-only. Measured A/B/C pooled IDF1 0.721/0.633/0.633; cloud worsens recovery, no lambda search triggered. 202 tests passed; hard demo and CSV evidence complete. Continuation scope also includes publishing docs/CLOUD_EVALUATION.md, verifying existing measurements and producing a no-cloud radar backup. Original cloud commit pushed; git pull now succeeds; 202 tests passed; fresh A/B/C replay reproduced metric/count results; baseline_eval.py independently rescored A. Preparing review PR and no-cloud radar backup.
 
 | Task | Owner | Branch | State | Notes |
 |---|---|---|---|---|
+| Pi benchmark + placeholder tracker | Taha | task/hailo-pi | done (Pi device validated) | Scope: scripts/pi/bench_pi.py, src/primesol/simple_track.py, tests/test_simple_track.py, tasks/hailo-pi.md, .agent/report_bench.md; required STATUS, RESULTS, LEARNINGS, PRESENTATION_LOG and README updates. |
+| Async Pi benchmark | Taha | task/hailo-pi | done (Pi sweep measured) | Scope: scripts/pi/bench_pi.py, tests/test_simple_track.py, .agent/report_async.md; STATUS, RESULTS, LEARNINGS, PRESENTATION_LOG and README records. |
 | T0 repo skeleton | Taha | main | done | |
 | T1 dataset + Colab fine-tune YOLOv8s (and YOLO11s for option B) | Waleed | task/finetune-v4 | in progress | YOLOv8s run on Colab A100 from `notebooks/train_yolo_colab_v4.ipynb` (merges Taha's `task/train-detector` trainer); explained in `docs/TRAINING.md`. YOLO11s not started. |
 | Dataset search (extra public drone datasets) | Waleed | task/data-search | in progress | Writes `docs/research/DATASETS.md` only (+ STATUS, PRESENTATION_LOG). Datasets are listed and linked, never committed. |
@@ -13,7 +17,7 @@ Cloud integration continuation (Taha, `agent/possibility-cloud`): done, ready fo
 | T3 re-ID gallery for re-entry | | task/reid | open | |
 | T4 MOT eval (IDF1, MOTA, IDsw) | | task/eval | open | |
 | T5 offline demo fallback (video + cached tracks) | | task/demo-fallback | open | |
-| T6 ONNX → Hailo-8 (.hef) export + FPS bench | | task/export | open | |
+| T6 ONNX → Hailo-8 (.hef) export + FPS bench | Taha | task/hailo-pi | complete; PR ready for lead review | DFC 3.34 custom HEF runs on existing HailoRT 4.23; CPU NMS verified. Pi custom detector + placeholder tracker: 115.76 FPS, p50/p95 36.68/45.17 ms. Quantized accuracy/full pipeline remain separate validation. |
 | Benchmark YOLOv8s vs YOLO11s on Hailo (FPS + mAP50 on held-out data) | | | open | Decides detector option A vs B |
 | MOT / Hailo stack contracts | Taha | agent/fix-mot-hailo | in review (PR) | Scope: types, detector/tracker, run/export/eval scripts, tests/test_mot_format.py, README, AGENTS, DECISIONS, STATUS, RESULTS, LEARNINGS. |
 | MOT six-column default | Taha | agent/mot-6col | in review (PR) | Scope: types, run_tracker, eval_mot, tests/test_mot_format.py, README, AGENTS, DECISIONS, STATUS. Exactly 6 columns, no confidence, no `--cols` flag. |

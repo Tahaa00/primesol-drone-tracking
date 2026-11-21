@@ -1,6 +1,6 @@
 # RESULTS
 
-Every number names its hardware. FPS is **end-to-end** (decode → detect → track → draw).
+Every number names its hardware. FPS is **end-to-end** for full runs (decode → detect → track → MOT write); chip-only and infer-only rates are labeled separately.
 
 | Date | Run / config | Hardware | FPS e2e | mAP@50 | IDF1 | MOTA | ID switches | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -8,6 +8,18 @@ Every number names its hardware. FPS is **end-to-end** (decode → detect → tr
 | 2026-11-21 | Cloud integration B: same + global lambda 1, no PD maps | Darwin 25.6.0 arm64 CPU, Python 3.13.15 | not measured | not measured | 0.633149 | 0.779416 | 10 | 20 IDs; reuses 4/8 (4 unknown); tracker+cloud mean/p95 0.433/0.895 ms/frame. Worse than A. |
 | 2026-11-21 | Cloud integration C: same + global lambda 1, aligned texture PD maps | Darwin 25.6.0 arm64 CPU, Python 3.13.15 | not measured | not measured | 0.633149 | 0.779416 | 10 | 18 IDs; reuses 4/10 (6 unknown); tracker+cloud mean/p95 0.429/0.788 ms/frame. Worse than A; conditional lambda search not run. |
 | | planned YOLOv8s + ByteTrack, ONNX → Hailo-8 (.hef) | Raspberry Pi 5 + AI HAT+ (Hailo-8) | not measured | not measured | not measured | not measured | not measured | Device runtime integration and benchmark pending. |
+| 2026-11-21 | Pi benchmark host validation: py_compile; 27 pytest checks passed; synthetic-video/fake-device pipeline smoke passed | Mac arm64, Python 3.13 (no Hailo device) | not measured | not measured | not measured | not measured | not measured | Includes 3 NumPy tracker tests; fake-device checks are correctness only, not Pi performance. ffmpeg binary unavailable locally. |
+| 2026-11-21 | Async benchmark host validation: 44 pytest checks passed, 4 ffmpeg checks skipped; Python 3.13 py_compile passed | Mac arm64, Python 3.13.15; fake Hailo device | not measured | not measured | not measured | not measured | not measured | Ordered delivery at inflight 1/4/8; pool reuse, callback error/deadline, thread/process OpenCV video, EOF, early shutdown, sync and CLI configuration checked. No ffmpeg binary or real device locally. |
+| 2026-11-21 | Stock yolov8s_h8.hef, 640×640; hailortcli chip-only baseline (reported by Taha) | Raspberry Pi 5 + Hailo-8, HailoRT 4.23 | not measured | not measured | not measured | not measured | not measured | Chip-only 310 FPS / 6.66 ms, as reported; timing scopes not independently verified. |
+| 2026-11-21 | Stock yolov8s_h8.hef; sync InferVStreams infer-only baseline (reported by Taha) | Raspberry Pi 5 + Hailo-8, HailoRT 4.23, Python 3.13 | not measured | not measured | not measured | not measured | not measured | Infer-only 99.8 FPS; p50 9.8 ms. |
+| 2026-11-21 | Stock yolov8s_h8.hef; sync full + ffmpeg decode-scale baseline (reported by Taha) | Raspberry Pi 5 + Hailo-8, HailoRT 4.23, Python 3.13 | 72.3 | not measured | not measured | not measured | not measured | Latency p50/p95 13.2/38.2 ms; mean decode/infer/postproc/track 13.4/11.0/0.55/1.25 ms; decode alone 5.6 ms. No draw. |
+| 2026-11-21 | Stock yolov8s_h8.hef; async InferModel infer-only, inflight 1/2/4/8 | Raspberry Pi 5 + Hailo-8, HailoRT 4.23, Python 3.13 | not measured | not measured | not measured | not measured | not measured | Infer-only 95.4 / 195.7 / 302.9 / 307.2 FPS; p50 9.9 / 10.2 / 13.2 / 25.8 ms (sync 93.9 FPS). Excludes NMS conversion. |
+| 2026-11-21 | Stock yolov8s_h8.hef; async full, ffmpeg decode-scale, inflight 2 | Raspberry Pi 5 + Hailo-8, HailoRT 4.23, Python 3.13 | 124.5 | not measured | not measured | not measured | not measured | p50/p95 21.7/26.8 ms; CPU ~250% of 400%. 1080p practice clip, 683 measured frames. COCO model, not drone. |
+| 2026-11-21 | Stock yolov8s_h8.hef; async full, ffmpeg decode-scale, inflight 4 | Raspberry Pi 5 + Hailo-8, HailoRT 4.23, Python 3.13 | 135.9 | not measured | not measured | not measured | not measured | p50/p95 31.1/40.5 ms; CPU ~295% of 400% (CPU-bound). inflight 8: 133.0 FPS, p50 60 ms. --decode-proc 1–3% slower. |
+
+- 2026-11-21: Compiler validation on Mac arm64, Python 3.10.20: 35 tests passed (repository tests plus 8 temporary compiler checks, including SDK stubs); syntax also checked with Python 3.14.6. No DFC execution, HEF validation, device FPS, mAP@50, IDF1, MOTA or ID-switch measurements. NMS default engine unverified.
+
+- 2026-11-21 continuation: Raspberry Pi 5 + Hailo-8, firmware/HailoRT 4.23, Python 3.13.5, stock COCO YOLOv8s 640×640, async inflight 2, ffmpeg decode-scale, placeholder tracker: 683 measured frames after 30 warmup, 124.61 FPS end-to-end; latency p50/p95/max 21.71/26.40/33.38 ms. 637 six-column MOT rows, no errors. Script checksums matched branch. Custom drone HEF and full CNN/ID-layer performance remain unmeasured; missing DFC 3.33 wheel and x86 compiler session prevent compilation; existing 576×1024 and 736×1280 ONNX exports subsequently found and validated structurally. Evidence retained under ignored runs/pi-continuation/.
 | 2026-11-21 | v8s_mac best.pt + ByteTrack (configs/bytetrack_drone.yaml), imgsz 832, conf 0.1, 3 practice videos overall | MacBook, Apple MPS | 67.5 | not measured | 0.373 | 0.658 | 51 | `scripts/baseline_eval.py`; 72 pred IDs vs 6 GT IDs; P 0.907 R 0.749 |
 | 2026-11-21 | same + BoT-SORT (configs/botsort_drone.yaml), imgsz 832 | MacBook, Apple MPS | 48.0 | not measured | 0.487 | 0.724 | 36 | 63 pred IDs vs 6; P 0.879 R 0.851 |
 | 2026-11-21 | same + ByteTrack, imgsz 1024 | MacBook, Apple MPS | 52.8 | not measured | 0.363 | 0.668 | 51 | 81 pred IDs vs 6; no gain over 832 |
@@ -160,6 +172,16 @@ Leave-one-video-out on the post-review code (96 configs × 3 videos): mean held-
 Extra no-GT videos (4): predicted IDs 3/1/1/3 (8 total, pre-review 8; untuned 15), re-entries 12, frames with output 6,412. Tracker-only latency 0.156 / 0.229 ms/frame mean/p95 on practice; cached stabilizer 2.07 / 3.34 ms. End-to-end FPS, mAP@50 and Pi numbers not measured here. `python3 -m pytest -q`: **142 passed**.
 
 Limits: three practice videos, all previously seen; cached T matrices come from the pre-fix stabilizer (F6/F7 checked by unit tests only, caches not regenerated); no appearance cue, so long-gap re-entry with two lost IDs can pick the wrong one; a perfect-overlap "bounce" of two identical boxes is ambiguous by motion alone.
+
+- 2026-11-21 DFC 3.34 execution: dedicated Colab x86_64 CPU (2 cores, 12.67 GB RAM), isolated Python 3.10.22. Compiler installed/imported; custom 576×1024 ONNX translation 8.09 s, parsed HAR 44,974,080 bytes. Prepared 500 train JPEGs as 884,736,000-byte RGB uint8 array; CPU optimization level 0 consumes 64 calibration entries. SDK logs confirm default YOLOv8 NMS runs on CPU. Quantization running; HEF and Pi custom-model performance not measured yet. Separate CNN GPU runtime preserved.
+
+## Custom detector HEF compiled and benchmarked — 2026-11-21
+
+- Compile host: dedicated x86_64 Colab CPU (2 cores, 12.67 GB RAM), Python 3.10.22, DFC 3.34. ONNX translation 8.09 s; quantization 218.11 s. Compile-only retry reused quantized HAR: mapping 2m33s, kernel compile 54s, total retry wall time 264.19 s. Prepared 500 train images; optimization level 0 consumed 64; no detector retraining.
+- Artifact: yolov8s_drone_576x1024.hef, 9,768,821 bytes; SHA256 916108405558d7438a8e6015f11cd2f3f18bfc9f598703a6a94f96dd9005cd5f. Header version 2; single HAILO8 context; UINT8 NHWC 576×1024×3 input, FLOAT32 by-class NMS output, one class/max 50. Default YOLOv8 NMS runs on CPU. Existing Pi HailoRT/firmware 4.23 parsed and executed it; no upgrade.
+- Raspberry Pi 5 + Hailo-8, Python 3.13.5, 1080p practice medium clip, ffmpeg decode-scale, custom model score 0.05, placeholder SimpleTracker, no draw: inflight 2 full **85.96 FPS**, p50/p95/max **33.02/37.38/56.22 ms**; inflight 4 full **115.76 FPS**, **36.68/45.17/52.25 ms**. Each run: 683 measured frames after 30 warmup, 1,152 valid six-column MOT rows; no JSON errors. Full FPS includes decode, inference, CPU NMS conversion, placeholder tracking and MOT write.
+- Same Pi, infer-only inflight 4: 1,000 measured frames after 30 warmup, **128.95 FPS**, p50/p95/max **30.92/30.94/31.00 ms**; generated input to ordered completion, excludes NMS conversion/tracking.
+- Raw JSON/MOT/parse/compile log evidence retained in ignored runs/pi-custom334/. Quantized accuracy (mAP@50, IDF1, MOTA, ID switches) and full CNN/SkyTracker/cloud throughput are **not measured** by these runs. Host checks: 203 passed, 6 skipped; two focused persistence checks passed.
 
 ## 2026-11-21 — One-command pipeline and baseline radar backup
 
