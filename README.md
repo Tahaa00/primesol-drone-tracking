@@ -300,3 +300,5 @@ closes stdout before terminate, waits3seconds, then attempts kill and waits anot
 3seconds; the stderr reader has a bounded stop and preserves the original error.
 Modern FFmpeg uses `-fps_mode passthrough`. OpenCV remains the default decoder;
 no model preprocessing, inference scores or tracking parameters change here.
+
+Final integrated actual-Pi evidence: [PI_INTEGRATED_VALIDATION.md](docs/PI_INTEGRATED_VALIDATION.md). Exact-main9ea all-three inference preserves the selected MOT bytes; full hard720 backup records at36.809FPS. The paired [one-frame CNN report](docs/CNN_F1_PI_AB.md) records why CNN remains off. Scope: [final validation task](tasks/pi-final-validation.md).

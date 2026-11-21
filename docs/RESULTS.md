@@ -516,3 +516,9 @@ Hardware: the same NVIDIA L4 Colab, PyTorch 2.14.1+cu130, OpenCV 4.14.0. The sep
 Both static ONNX exports, card hashes, repeated-current-frame smoke and uint8 repeated-channel calibration were verified. Fresh CUDA-YOLO/CPU-CNN evaluation across 2,599 practice frames is separate from the older Mac cache stream: A TP3230/FP1020/F1 .8234544, G TP3249/FP1302/F1 .7976921, B1 TP3257/FP1427/F1 .7868100. Different .1 versus .05 admission rules prevent treating this as a causal tracking comparison; no threshold tuning occurred.
 
 All model artifacts and the fresh 17-file evaluation were verified in real Drive; final sync at 15:43:48 UTC reported running=False, error=None, 107 verified uploads/updates. A real isolated API restore subsequently returned completed frames [3,1] and ready=True without training, uploads or background threads. Details: [CNN Colab results](CNN_COLAB_RESULTS.md). The [paired F1 Pi report](CNN_F1_PI_AB.md) owns hardware controls and scoring: 500-HEF IDF1 .800330033 off versus .800440105 on, one fewer false positive but identical 405 misses / 9 switches / 12 IDs. Retain CNN off globally; both hardware reports use the explicitly pinned older tracker.
+
+## 2026-11-21 — Final actual-Pi validation and F1 ablation
+
+Pi5/Hailo8 runtime4.23, cal500/CNNoff/cameraOFF/cloudOFF/OpenCV/async4, exact source9ea743d: easy/medium/hard headless82.299/83.275/75.601FPS; full hard720 record36.809FPS. All four MOT files byte-match old500OFF; pooled IDF1.800330033/MOTA.749374131/9switches/12IDs. Full1375frame720p30 backup locally decoded and visually checked. [Integrated provenance](PI_INTEGRATED_VALIDATION.md). Detector mAP not measured.
+
+Six older-frozen-source F1 actual-Pi runs: 64 OFF/ON pooledIDF1.738427525/.738355218;500 .800330033/.800440105.500 loses exactly one FP (487→486), misses405/switches9/IDs12 unchanged; ON60.871–71.980FPS. Retain CNNoff globally. [F1 provenance and full metrics](CNN_F1_PI_AB.md); no blind generalization claim.

@@ -1,3 +1,10 @@
+## 2026-11-21 17:00 · Validated the integrated Pi demo · Taha (AI: Codex GPT-6)
+- **What:** recorded fresh integrated-main inference and paired one-frame CNN evidence without changing runtime source.
+- **Why it matters:** the selected demo tracks and monitors with reproducible IDs, readable radar and a complete backup.
+- **Proof:** Pi headless75.601–83.275FPS; full hard720 recording36.809FPS; all MOT bytes preserved; host430 tests passed, eight skipped.
+- **Slide idea:** show the full1375frame backup beside pooledIDF1.800330 and the rejected CNN tradeoff.
+- **Honest limits:** reused practice clips; native failed-fence teardown and blind generalization remain unmeasured.
+
 ## 2026-11-21 16:52 · Completed one-frame CNN ablation · Taha (AI: Codex GPT-6)
 - **What:** completed the second 20-epoch L4 Colab run, verified both model exports and backed up the full evaluation.
 - **Why it matters:** the demo configuration follows measured stable-ID results rather than patch-filter accuracy alone.
