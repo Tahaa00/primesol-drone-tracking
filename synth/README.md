@@ -5,11 +5,11 @@ The generator makes fake-but-realistic drone videos: real drone cut-outs are pas
 ## Quick start (Windows)
 
 1. Double-click `START_SYNTH.bat` in the repo root.
-2. Choose **5** once. Type the folder with the practice clips (each sub-folder has `video.mp4` and `gt\gt.txt`) and the folder with the fara images (or press Enter to skip). Takes a few minutes. The paths are remembered in `synth\local_settings.txt` (not committed).
-3. Choose **6** once to download free background photos (see "Backgrounds" below).
+2. Choose **6** once. Type the folder with the practice clips (each sub-folder has `video.mp4` and `gt\gt.txt`) and the folder with the fara images (or press Enter to skip). Takes a few minutes. The paths are remembered in `synth\local_settings.txt` (not committed).
+3. Choose **7** once to download free background photos (see "Backgrounds" below).
 4. Choose **1**. Press Enter for the defaults (preset `fara_like`, 5 clips, drone count from the preset). Then choose **4** to check the labels. Or choose **2** to make 8 watchable demo clips in one go (labels are checked automatically).
 
-Menu: 1 make clips, 2 make demo clips, 3 live preview window (space = pause, n = step, q = quit), 4 check labels, 5 build assets, 6 download background photos, 7 quit.
+Menu: 1 make clips, 2 make demo clips, 3 live preview window (space = pause, n = step, q = quit), 4 check labels, 5 grade clips, 6 build assets, 7 download background photos, 8 quit.
 
 ## What you get
 
@@ -46,9 +46,29 @@ Useful settings: `shake_px`, `drift_px`, `roll_deg`, `pan_events_per_min`, `pan_
 
 In the menu, "How many drones?" does the `n_drones` one for you.
 
+## Grade your clips
+
+Choose **5** after making clips. It scores every clip of the last output from 0 to 100 and opens `grades\report.html` (also `grades.csv`). The worst clips are on top, each with a strip of 6 drone crops (green box = label) and one sentence saying why it scored low (for example "drone edges show a bright halo", "drone much blurrier than real ones", "box jumps 3 times").
+
+100 means "the same as the real practice clips". The grader measures the same numbers on the real clips first, and a score drops the further a synthetic clip is from the real ones. The real clips are graded too, so you can see what a good score looks like (they land around 60 to 100).
+
+| Score | What it checks |
+| --- | --- |
+| looks_real | drone crops compared to real drone crops (shape, texture, colour). DINOv2 needs a download, so it is not used |
+| clean_edges | halo, hard edge or colour fringe around the drone |
+| light_match | contrast, brightness and sharpness against real drones of the same size |
+| difficulty | how well the trained detector finds the drone (not too easy, not impossible; needs the venv Python and the `.pt` weights) |
+| motion_consistency | does the picture inside the box move with the box; boxes that blink out |
+| plausible_flight | jumps in position or size, wild acceleration (camera motion removed) |
+| tracker_stress | how hard for a tracker: crossings, camera shake, low contrast, drones leaving and coming back (100 = as hard as the hardest real clip) |
+
+Two totals: `training_value` (is it good training data) and `tracker_stress_value` (is it a good tracker test). The first time, the menu asks once for the Python with torch + ultralytics and for the weights file, and remembers them in `synth\local_settings.txt`. Without them the detector score is skipped and the totals use the rest.
+
+Command line: `python -m synth.grade_clips runs\synth\RUN --real PRACTICE_FOLDER --weights best.pt --out runs\synth\RUN\grades`.
+
 ## Backgrounds
 
-Choose **6** in the menu once (or run `python -m synth.fetch_backgrounds --out datasets\synth_assets\bg_photo --per-category 5`). It downloads 35 photos from Wikimedia Commons, CC0 (public domain) only. The licence and link of every photo are in `datasets/synth_assets/bg_photo/SOURCES.md`. The photos are not committed to git.
+Choose **7** in the menu once (or run `python -m synth.fetch_backgrounds --out datasets\synth_assets\bg_photo --per-category 5`). It downloads 35 photos from Wikimedia Commons, CC0 (public domain) only. The licence and link of every photo are in `datasets/synth_assets/bg_photo/SOURCES.md`. The photos are not committed to git.
 
 ## Command line (optional)
 
@@ -65,7 +85,7 @@ More background: `docs/synth-generator.md`.
 | --- | --- |
 | "Python was not found" | Install Python 3.11 from python.org and tick "Add python.exe to PATH". |
 | "Some Python packages are missing" | Run `pip install opencv-python numpy pyyaml`. |
-| "No assets found" | Choose 5 in the menu once (needs the practice clips folder). |
+| "No assets found" | Choose 6 in the menu once (needs the practice clips folder). |
 | "Unknown preset" | Use one of the names listed in the message (`fara_like`, `moving_camera`, `demo`, `stress`, `n_drones`). |
 | Commons says "429 Too Many Requests" | Wait a minute and run the download again. |
 | ffmpeg missing | Not a problem: the clip is written with OpenCV instead (slower, bigger files). |

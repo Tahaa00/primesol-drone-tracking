@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 10:22 · Clip grader: a score per synthetic clip · Marc-Antoine (AI: Claude Opus 5.5, Claude Sonnet subagents, research via Gemini checked by the coordinator)
+- **What:** `python -m synth.grade_clips` (or START_SYNTH.bat option 5) gives every synthetic clip 7 sub-scores (looks real, clean edges, light match, detector difficulty, motion matches labels, plausible flight, tracker stress), two totals (training value, tracker stress value) and an HTML report with a crop strip and one plain reason per clip, worst first.
+- **Why it matters:** we keep only synthetic clips that look like fara's footage and drop broken ones before they mislead training or our tracker tests.
+- **Proof:** calibrated on the 3 real practice clips (leave-one-out): real scores 59–100 on looks real, 78–92 clean edges, 82–94 motion, 84–95 flight. Of 21 synthetic clips, the two flagged by eye rank 2nd and 4th worst. 144 s for 24 clips on an RTX 3050 Ti. Tests pass.
+- **Slide idea:** report.html screenshot: worst clip on top with "drone looks pasted, detector never finds it".
+- **Honest limits:** no DINOv2 (not downloaded), so "looks real" uses hand-made features; a broken background is only caught indirectly; only 3 real clips for calibration; the top-20/bottom-20 training test is not measured.
 ## 2026-11-21 10:03 · Generator: new landscapes as 2.5D scenes, handheld camera, drones flying nearer/farther · Marc-Antoine (AI: Claude Opus 5.5, Claude Sonnet subagents)
 - **What:** 35 free (CC0) forest/city/mountain/sky/snow photos become moving 2.5D scenes (near ground moves more than far sky), a handheld camera model (drift, jitter, roll, quick pans), drones that fly towards and away from the camera, new presets `moving_camera` and `demo`, and a "Make demo clips" button in START_SYNTH.bat.
 - **Why it matters:** fara's test camera may move and the backgrounds will differ from our practice clips; now we can stress the tracker on scenes it has never seen, with exact labels.

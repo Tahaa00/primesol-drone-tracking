@@ -24,12 +24,16 @@ set "ASSETS=datasets\synth_assets"
 set "PRACTICE="
 set "IMAGES="
 set "LASTOUT="
+set "PYCUDA="
+set "WEIGHTS="
 if exist "%SETTINGS%" (
   for /f "usebackq tokens=1,* delims==" %%A in ("%SETTINGS%") do (
     if /i "%%A"=="ASSETS" set "ASSETS=%%B"
     if /i "%%A"=="PRACTICE" set "PRACTICE=%%B"
     if /i "%%A"=="IMAGES" set "IMAGES=%%B"
     if /i "%%A"=="LASTOUT" set "LASTOUT=%%B"
+    if /i "%%A"=="PYCUDA" set "PYCUDA=%%B"
+    if /i "%%A"=="WEIGHTS" set "WEIGHTS=%%B"
   )
 )
 
@@ -45,22 +49,24 @@ echo   1) Make clips
 echo   2) Make demo clips (8 clips, forest/city/mountains, shaky camera)
 echo   3) Preview one clip live (window)
 echo   4) Check labels of the last output
-echo   5) Build assets (do this once)
-echo   6) Download free background photos (once)
-echo   7) Quit
+echo   5) Grade clips (score how good the last output is)
+echo   6) Build assets (do this once)
+echo   7) Download free background photos (once)
+echo   8) Quit
 echo.
 set "CHOICE="
-set /p "CHOICE=Choose 1-7: "
+set /p "CHOICE=Choose 1-8: "
 if "%CHOICE%"=="1" goto :make
 if "%CHOICE%"=="2" goto :demo
 if "%CHOICE%"=="3" goto :preview
 if "%CHOICE%"=="4" goto :check
-if "%CHOICE%"=="5" goto :assets
-if "%CHOICE%"=="6" goto :photos
-if "%CHOICE%"=="7" goto :end
+if "%CHOICE%"=="5" goto :grade
+if "%CHOICE%"=="6" goto :assets
+if "%CHOICE%"=="7" goto :photos
+if "%CHOICE%"=="8" goto :end
 set /a BAD+=1
 if %BAD% GEQ 5 goto :end
-echo Please type a number from 1 to 7.
+echo Please type a number from 1 to 8.
 goto :menu
 
 :need_assets
@@ -68,7 +74,7 @@ if exist "%ASSETS%\crops.json" exit /b 0
 echo.
 echo No assets found in "%ASSETS%".
 echo The generator needs cut-outs and backgrounds built from the practice clips first.
-echo Choose 5 in the menu (only needed once), then try again.
+echo Choose 6 in the menu (only needed once), then try again.
 exit /b 1
 
 :make
@@ -128,7 +134,7 @@ echo.
 echo Downloading free (CC0) background photos from Wikimedia Commons into "%ASSETS%\bg_photo" ...
 python -m synth.fetch_backgrounds --out "%ASSETS%\bg_photo" --per-category 5
 if errorlevel 1 (
-  echo Download failed, see the message above. If it says 429, wait a minute and choose 6 again.
+  echo Download failed, see the message above. If it says 429, wait a minute and choose 7 again.
 ) else (
   echo Photos are ready. Licences and links: "%ASSETS%\bg_photo\SOURCES.md"
 )
@@ -157,6 +163,53 @@ if not exist "%LASTOUT%\clips" (
 )
 python -m synth.check_labels "%LASTOUT%"
 if not errorlevel 1 echo All good. Contact sheet: %LASTOUT%\labels_contact_sheet.jpg
+goto :menu
+
+:grade
+if "%LASTOUT%"=="" (
+  echo No output yet. Choose 1 or 2 first.
+  goto :menu
+)
+if not exist "%LASTOUT%\clips" (
+  echo The last output "%LASTOUT%" was not found. Choose 1 first.
+  goto :menu
+)
+if "%PRACTICE%"=="" (
+  set /p "PRACTICE=Folder with the practice clips (each sub-folder has video.mp4 and gt\gt.txt): "
+  set "PRACTICE=!PRACTICE:"=!"
+  call :save
+)
+if "%PYCUDA%"=="" (
+  echo The detector score needs a Python with torch + ultralytics installed.
+  set /p "PYCUDA=Full path to that python.exe (Enter = skip the detector score): "
+  if "!PYCUDA!"=="" set "PYCUDA=-"
+  set "PYCUDA=!PYCUDA:"=!"
+  call :save
+)
+set "GPY=python"
+set "GARGS="
+if not "%PYCUDA%"=="-" if exist "%PYCUDA%" (
+  set "GPY=%PYCUDA%"
+  if "%WEIGHTS%"=="" (
+    set /p "WEIGHTS=Detector weights file (.pt, Enter = skip the detector score): "
+    if "!WEIGHTS!"=="" set "WEIGHTS=-"
+    set "WEIGHTS=!WEIGHTS:"=!"
+    call :save
+  )
+  if not "!WEIGHTS!"=="-" if exist "!WEIGHTS!" set GARGS=--weights "!WEIGHTS!"
+)
+if "!GARGS!"=="" echo Detector score skipped (no Python with ultralytics or no weights).
+echo.
+echo Grading "%LASTOUT%" ... (about 10 seconds per clip)
+"!GPY!" -m synth.grade_clips "%LASTOUT%" --real "%PRACTICE%" !GARGS! --out "%LASTOUT%\grades"
+if errorlevel 1 (
+  echo.
+  echo Grading failed, see the message above. See synth\README.md, section "Grade your clips".
+  goto :menu
+)
+echo.
+echo Opening the report: "%LASTOUT%\grades\report.html"
+start "" "%LASTOUT%\grades\report.html"
 goto :menu
 
 :assets
@@ -222,6 +275,8 @@ exit /b 0
   echo PRACTICE=%PRACTICE%
   echo IMAGES=%IMAGES%
   echo LASTOUT=%LASTOUT%
+  echo PYCUDA=%PYCUDA%
+  echo WEIGHTS=%WEIGHTS%
 ) > "%SETTINGS%"
 exit /b 0
 
