@@ -16,6 +16,14 @@ available through `eval_idlayer.py --config` for independent experiments; the
 The [deployment gate task](tasks/motion-deployment-gate.md) records the limited change;
 [actual Pi evidence](docs/PI_MAIN_MOTION_AB.md) retains the IDF1/switch tradeoff.
 
+Visible-ID short-gap matching: [report and limits](docs/VISIBLE_ID_RETENTION.md),
+[paired synthetic benchmark](scripts/bench_visible_ids.py),
+[real-cache switch diagnosis](scripts/diagnose_visible_ids.py),
+[regression tests](tests/test_visible_ids.py), [raw evidence](docs/visible_id_results.json)
+and [task](tasks/visible-id-retention.md). The bounded uncertainty penalty remains
+opt-in (`match_uncertainty_penalty=true` in evaluator config); real cal500/Pi
+adoption is pending, and the live demo defaults are unchanged.
+
 Fara output is exactly `frame,id,left,top,width,height` (six columns, nothing else: no confidence, no extra fields, no option to add them); organisers confirmed only these six are read. Output uses 1-based frames and two decimal places for boxes. Boxes are clipped to each frame; empty boxes are omitted. Track count is unrestricted.
 
 Export: `python scripts/export.py --weights weights/best.pt --imgsz 576,1024`.

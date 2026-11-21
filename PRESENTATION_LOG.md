@@ -1,3 +1,10 @@
+## 2026-11-21 19:28 · Kept hardware evidence reviewable · Tahaa00 (AI: Codex GPT-6)
+- **What:** reconciled the benchmark records with the latest main branch while preserving the measured runtime source.
+- **Why it matters:** judges can compare track and monitor evidence without confusing later tracker features with this hardware run.
+- **Proof:** Darwin arm64 CPU: 598 tests passed, 7 skipped; docs/RESULTS.md.
+- **Slide idea:** show the pinned runtime revision beside the paired Pi results.
+- **Honest limits:** this documentation reconciliation adds no Pi measurement.
+
 ## 2026-11-21 19:26 · Measured run-1 detector on hardware · Tahaa00 (AI: Codex GPT-6)
 - **What:** compared run-1 with cal500 on the Pi using frozen deployed tracking defaults and exact detection replay.
 - **Why it matters:** track and monitor needs reliable observations; cal500 remains the stronger demonstrated detector.
@@ -11,6 +18,20 @@
 - **Proof:** Darwin arm64 CPU: 0/11 returns, pooled IDF1 .509437, MOTA .806954; 487 tests passed, 7 skipped; notebooks/compile_hailo_334_run1.ipynb.
 - **Slide idea:** show saved BoT-SORT return counts beside the planned Pi hardware check.
 - **Honest limits:** reused practice clips are not blind; new HEF/Pi speed and accuracy not measured.
+## 2026-11-21 19:20 · Kept ID tests compatible with demo updates · Almoez (AI: Codex GPT-6)
+- **What:** integrated current demo utilities and resolved the shared presentation-log conflict.
+- **Why it matters:** the optional tracking improvement can be reviewed alongside the team's current demo.
+- **Proof:** AMD EPYC 9V74 CPU: 593 tests passed, four skipped; eight failures also occur on unchanged main (557 passed); tracker and benchmark hashes unchanged.
+- **Slide idea:** pair the short-gap comparison with the current demo view.
+- **Honest limits:** four Ultralytics imports, three Torch imports and the existing cloud timing check fail in this environment; real cal500/Pi adoption remains pending.
+
+## 2026-11-21 18:58 · Reduced short-gap ID swaps · Almoez (AI: Codex GPT-6)
+- **What:** added an optional uncertainty penalty and exact-cache switch diagnostics while preserving the demo settings.
+- **Why it matters:** tracking and monitoring can test ID continuity improvements without replacing the proven configuration.
+- **Proof:** AMD EPYC 9V74 CPU: fresh synthetic switches754→516, mean IDF1 .764000→.782362; 583 tests passed, six unchanged baseline failures; docs/VISIBLE_ID_RETENTION.md.
+- **Slide idea:** show the stationary short-gap swap before and after beside the dense-crossing regressions.
+- **Honest limits:** seven fresh cases lose IDF1; real cal500 and Pi checks remain pending; the option stays off.
+
 ## 2026-11-21 18:50 · Built the side-by-side demo view · Taha (AI: Antigravity Gemini 4)
 - **What:** offline split-screen render of plain YOLO + BoT-SORT vs our ID-recovery pipeline on the same cached detections, with on-screen re-entry/veto reasons and a sky radar where lost drones keep a fading predicted dot and uncertainty circle.
 - **Why it matters:** judges see ID stability and the reason behind each re-entry decision instead of a number on a slide.
