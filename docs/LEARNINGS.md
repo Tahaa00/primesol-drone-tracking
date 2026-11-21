@@ -132,3 +132,5 @@ Dated one-liners. Append, never rewrite. Format: `- YYYY-MM-DD (who): lesson`
 - 2026-11-21 (Tahaa00): With asynchronous inference, sample receipt before queuing the decoded frame. When some boxes await confirmation, a frame’s final answer can arrive several frames later or at EOF. An already-final frame can keep its own answer time even if an earlier unresolved frame delays writing it.
 
 - 2026-11-21 · At easy frame 436, a returning right-edge box had measured width 15.47 px vs 104.77 px before departure; its 6.77× width ratio rejected the old ID even though the 2.05× height ratio passed.
+
+- 2026-11-22 (Taha): cache_run1_fix stores raw scores: frozen HEF-bound calibration is required before replay reproduces combo .891092. Atomic EOF publication and unflushed writes delay file visibility even after decisions are final; strict realtime needs direct append/flush as well as suppressing historical observations. On this Mac sandbox, OPENCV_VIDEOIO_PRIORITY_AVFOUNDATION=0 avoids two existing unavailable-hardware encoder failures without renderer changes.

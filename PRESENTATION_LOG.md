@@ -1,3 +1,10 @@
+## 2026-11-22 00:45 · Each frame gets an immediate answer · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
+- **What:** added opt-in causal output that suppresses unconfirmed boxes and flushes each frame immediately.
+- **Why it matters:** tracking and monitoring no longer waits for later frames to finalize earlier answers.
+- **Proof:** Apple M3 Pro: IDF1 .882213, 30 real-cache prefix checks, 750 tests passed; report .agent/realtime_report.md.
+- **Slide idea:** compare delayed .891092 accuracy with immediate .882213 output and show the Pi latency measurement command.
+- **Honest limits:** reused practice data; Pi end-to-end latency not measured; failed runs leave a partial result.
+
 ## 2026-11-21 22:50 · A short test video still gets a result file · Waleed (AI: Claude Opus 5.5)
 - **What:** if a video ends earlier than its header says, the first run now still writes detection.txt for every frame it read (with a warning) instead of stopping with no file; a re-run never replaces an earlier complete result.
 - **Why it matters:** on Sunday a missing file scores zero for that clip; phone videos can have approximate frame counts.
@@ -36,102 +43,102 @@
 - **Slide idea:** the medium clip video with ID 1 / ID 3 boxes and the frame counter, beside "IDF1 0.944, 0 ID switches, 82.5 FPS on the Pi".
 - **Honest limits:** one clip, one timing run; sweep on practice clips used in design.
 
-## 2026-11-21 20:48 · Combo measured on the real Pi · Tahaa00 (AI: Codex GPT-6)
+## 2026-11-21 20:48 · Combo measured on the real Pi · Tahaa00 (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** paired Pi runs of bridge-only vs combo (bridge + velocity evidence + 0.75 s output support).
 - **Why it matters:** the accuracy gain holds on the actual edge hardware at full speed.
 - **Proof:** Pi 5 + Hailo-8 pooled IDF1 0.872→0.891, MOTA 0.805→0.825, switches 5→3, 77.6 FPS; Pi MOTs byte-identical to Mac replay.
 - **Slide idea:** 0.810 → 0.872 → 0.891 staircase with FPS held at ~77.
 - **Honest limits:** reused practice clips; LOVO 0.881; one timing pair.
 
-## 2026-11-21 20:38 · Combined identity improvements · Taha (AI: Codex GPT-6)
+## 2026-11-21 20:38 · Combined identity improvements · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** preserved both tracking options through the merge and exposed them in the pipeline with defaults off.
 - **Why it matters:** track and monitor fast drones with fewer identity changes and short false alarms.
 - **Proof:** Apple M3 Pro calibrated-cache pooled IDF1 .872192→.891092, switches5→3, returns6/11 unchanged;644 tests passed,7 skipped;28 byte checks.
 - **Slide idea:** compare three clips and show pooled accuracy beside held-out selection results.
 - **Honest limits:** reused practice; LOVO IDF1 .880974; short true sightings may be suppressed; no new Pi timing.
 
-## 2026-11-21 20:30 · Preserve IDs during fast flight · Tahaa00 (AI: Codex GPT-6)
+## 2026-11-21 20:30 · Preserve IDs during fast flight · Tahaa00 (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** added an optional measured-speed rule and diagnosed every easy identity switch and fragment.
 - **Why it matters:** track and monitor fast drones with fewer false identity changes.
 - **Proof:** Darwin arm64 CPU cache replay: easy IDF1 .890714→.933165, pooled switches5→3;625 tests passed/7 skipped.
 - **Slide idea:** show frames203/206 and240/243 with the old and retained IDs.
 - **Honest limits:** border return still fails; conservative LOVO gains nothing, so default stays OFF; Pi cost unmeasured.
-## 2026-11-21 20:34 · Suppressed short clutter identities · Tahaa00 (AI: Codex GPT-6)
+## 2026-11-21 20:34 · Suppressed short clutter identities · Tahaa00 (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** added optional measured-output confirmation that buffers early boxes and releases them only for sustained identities.
 - **Why it matters:** track and monitor with fewer false alarms while preserving measured drone coverage.
 - **Proof:** Apple M3 Pro replay of Pi5/Hailo8 caches:67 unmatched boxes removed, pooled IDF1 .872192→.880974;625 tests passed,7 skipped;14 default-output byte checks.
 - **Slide idea:** show hard short clutter tracks disappearing beside unchanged drone tracks and pooled accuracy.
 - **Honest limits:** initial output delay; brief real sightings may disappear; reused clips, no new Pi validation.
-## 2026-11-21 20:30 · Range fix measured on Pi · Tahaa00 (AI: Codex GPT-6)
+## 2026-11-21 20:30 · Range fix measured on Pi · Tahaa00 (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** tested the recompiled detector and selected calibrated run1 for a new flight capture.
 - **Why it matters:** measured stable-ID tracking and preserved the Pi's own evidence output.
 - **Proof:** Pi5/Hailo8 range01 IDF1 .407956, 0/11 returns; calibrated run1 .809999, 6/11; Apple M3 Pro 601 tests passed, 7 skipped.
 - **Slide idea:** compare confidence and practice ID scores, then show the new-flight raw output checksum.
 - **Honest limits:** practice clips are tuned on; new flight has no GT; range-only fix did not recover confidence.
 
-## 2026-11-21 20:23 · Verified optional recovery on hardware · Tahaa00 (AI: Codex GPT-6)
+## 2026-11-21 20:23 · Verified optional recovery on hardware · Tahaa00 (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** added the optional motion bridge pipeline flag and measured paired real Pi runs.
 - **Why it matters:** track and monitor fast drones with hardware-verified identity continuity and speed.
 - **Proof:** Pi5/Hailo8 pooled IDF1 .810→.872, switches6→5, OFF/ON78.020/76.913FPS; Apple M3 Pro616 tests passed,7 skipped; .agent/report2.md.
 - **Slide idea:** show medium identity recovery beside matching Mac/Pi output hashes and live FPS.
 - **Honest limits:** reused clips, one pair per clip; historical uncalibrated reference differs; default OFF.
 
-## 2026-11-21 20:18 · Fast-gap identity recovery · Tahaa00 (AI: Codex GPT-6)
+## 2026-11-21 20:18 · Fast-gap identity recovery · Tahaa00 (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** diagnosed a fast drone taking an old clutter ID and added optional short-gap motion recovery.
 - **Why it matters:** track and monitor the same drone across missed detections with less identity confusion.
 - **Proof:** Darwin arm64 cached Pi5/Hailo8 replay: medium IDF1 .647→.921, pooled .810→.872; 613 tests passed,7 skipped; four extra outputs identical.
 - **Slide idea:** show frame366→388, the rejected correct ID, and the recovered continuous ID.
 - **Honest limits:** reused practice clips; LOVO medium selects baseline, no independent accuracy gain or new Pi timing; default OFF.
 
-## 2026-11-21 19:55 · Make range01 compilation usable from a private repo · Tahaa00 (AI: Codex GPT-6)
+## 2026-11-21 19:55 · Make range01 compilation usable from a private repo · Tahaa00 (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** added a Colab notebook that checks an uploaded compiler and re-optimizes run1 from ONNX with the forced class range.
 - **Why it matters:** makes the next track and monitor accuracy trial reproducible without private GitHub download failures.
 - **Proof:** Apple M3 Pro CPU:8 cells parse,4 log-validation cases checked;601 tests passed,7 skipped.
 - **Slide idea:** show verified500 calibration and forced[0,1] log lines beside the saved Drive artifact.
 - **Honest limits:** notebook not executed in Colab; new HEF recovery and compile time are not measured.
 
-## 2026-11-21 19:54 · Repair run1 detector confidence without recompiling · Tahaa00 (AI: Codex GPT-6)
+## 2026-11-21 19:54 · Repair run1 detector confidence without recompiling · Tahaa00 (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** added an optional HEF-bound score remap fitted on training calibration images, preserving tracker defaults.
 - **Why it matters:** track and monitor with stronger identity evidence while retaining the existing compiled model.
 - **Proof:** Apple M3 Pro CPU replay of Pi5/Hailo8 detections: IDF1 .809999, returns6/11; 601 tests passed,7 skipped; actual Pi5/Hailo8 pooled76.263FPS.
 - **Slide idea:** compare run1 before/after against historical cal500 and show paired-score calibration.
 - **Honest limits:** practice scores are not blind; multiplier is diagnostic only; range01 compile remains separate.
 
-## 2026-11-21 19:41 · Located confidence loss before tracking · Tahaa00 (AI: Codex GPT-6)
+## 2026-11-21 19:41 · Located confidence loss before tracking · Tahaa00 (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** compared matching float and Pi detections, added a class-range compiler safeguard and documented the exact fresh rebuild.
 - **Why it matters:** track and monitor needs confidence strong enough to confirm stable IDs; retain the proven cal500 deployment.
 - **Proof:** Apple M3 Pro CPU: 599 tests passed, 7 skipped; Pi5/Hailo8: raw F1 .896191, tracking-box F1 .477037; docs/RUN1_HEF_DIAGNOSIS.md.
 - **Slide idea:** show nearly identical boxes beside .843 float and .388 native HEF confidence.
 - **Honest limits:** no new HEF compiled; compiler mitigation recovery remains unmeasured; practice clips are not blind.
 
-## 2026-11-21 19:28 · Kept hardware evidence reviewable · Tahaa00 (AI: Codex GPT-6)
+## 2026-11-21 19:28 · Kept hardware evidence reviewable · Tahaa00 (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** reconciled the benchmark records with the latest main branch while preserving the measured runtime source.
 - **Why it matters:** judges can compare track and monitor evidence without confusing later tracker features with this hardware run.
 - **Proof:** Darwin arm64 CPU: 598 tests passed, 7 skipped; docs/RESULTS.md.
 - **Slide idea:** show the pinned runtime revision beside the paired Pi results.
 - **Honest limits:** this documentation reconciliation adds no Pi measurement.
 
-## 2026-11-21 19:26 · Measured run-1 detector on hardware · Tahaa00 (AI: Codex GPT-6)
+## 2026-11-21 19:26 · Measured run-1 detector on hardware · Tahaa00 (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** compared run-1 with cal500 on the Pi using frozen deployed tracking defaults and exact detection replay.
 - **Why it matters:** track and monitor needs reliable observations; cal500 remains the stronger demonstrated detector.
 - **Proof:** Raspberry Pi 5 + Hailo-8/4.23: run1 IDF1 .407619,0/11 returns versus cal500 .800330,4/11; Darwin arm64 CPU562 tests passed,7 skipped.
 - **Slide idea:** show the paired practice score rows and the eleven failed-return causes in docs/RESULTS.md.
 - **Honest limits:** practice clips were tuned on; scores are not blind; hard timing includes a thermal soft limit; mAP not measured.
 
-## 2026-11-21 18:35 · Prepared run1 hardware benchmark · Tahaa00 (AI: Codex GPT-6)
+## 2026-11-21 18:35 · Prepared run1 hardware benchmark · Tahaa00 (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** prepared a CPU Colab compiler notebook and scored Waleed's saved BoT-SORT outputs.
 - **Why it matters:** track and monitor needs stable returning IDs as well as good boxes.
 - **Proof:** Darwin arm64 CPU: 0/11 returns, pooled IDF1 .509437, MOTA .806954; 487 tests passed, 7 skipped; notebooks/compile_hailo_334_run1.ipynb.
 - **Slide idea:** show saved BoT-SORT return counts beside the planned Pi hardware check.
 - **Honest limits:** reused practice clips are not blind; new HEF/Pi speed and accuracy not measured.
-## 2026-11-21 19:20 · Kept ID tests compatible with demo updates · Almoez (AI: Codex GPT-6)
+## 2026-11-21 19:20 · Kept ID tests compatible with demo updates · Almoez (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** integrated current demo utilities and resolved the shared presentation-log conflict.
 - **Why it matters:** the optional tracking improvement can be reviewed alongside the team's current demo.
 - **Proof:** AMD EPYC 9V74 CPU: 593 tests passed, four skipped; eight failures also occur on unchanged main (557 passed); tracker and benchmark hashes unchanged.
 - **Slide idea:** pair the short-gap comparison with the current demo view.
 - **Honest limits:** four Ultralytics imports, three Torch imports and the existing cloud timing check fail in this environment; real cal500/Pi adoption remains pending.
 
-## 2026-11-21 18:58 · Reduced short-gap ID swaps · Almoez (AI: Codex GPT-6)
+## 2026-11-21 18:58 · Reduced short-gap ID swaps · Almoez (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** added an optional uncertainty penalty and exact-cache switch diagnostics while preserving the demo settings.
 - **Why it matters:** tracking and monitoring can test ID continuity improvements without replacing the proven configuration.
 - **Proof:** AMD EPYC 9V74 CPU: fresh synthetic switches754→516, mean IDF1 .764000→.782362; 583 tests passed, six unchanged baseline failures; docs/VISIBLE_ID_RETENTION.md.
@@ -193,42 +200,42 @@
 - **Slide idea:** show the detector-quality ladder and persistent size-gate/short-appearance failures.
 - **Honest limits:** synthetic errors on reused practice data, not blind; no end-to-end throughput or mAP measured.
 
-## 2026-11-21 17:33 · Tested targeted return recovery · Taha (AI: Codex GPT-6)
+## 2026-11-21 17:33 · Tested targeted return recovery · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** tested three optional recovery rules and smaller appearance crops on cached detections.
 - **Why it matters:** tracking and monitoring retains the proven baseline when an extra counted return hides worse identity accuracy.
 - **Proof:** Apple M3 Pro CPU: 29 configs; frozen4/11 returns, IDF1 .800330; 112px forward24.892ms; 459 tests passed,6 skipped; docs/REENTRY_APPEARANCE.md.
 - **Slide idea:** show the scorer's extra return beside its global IDF1 loss and the retained baseline.
 - **Honest limits:** two reused capture groups, no Pi appearance timing; all additions remain opt-in.
 
-## 2026-11-21 17:19 · Tested appearance for returning IDs · Taha (AI: Codex GPT-6)
+## 2026-11-21 17:19 · Tested appearance for returning IDs · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** added an optional appearance cost and tested retention, hold and gating on cached detections.
 - **Why it matters:** tracking and monitoring keeps its proven baseline when extra evidence worsens identity consistency.
 - **Proof:** Apple M3 Pro CPU: cal500 baseline IDF1 .800330, 4/11 returns; shorter hold .779643, 5/11; 443 tests passed, six skipped; docs/REENTRY_APPEARANCE.md.
 - **Slide idea:** show the extra recovered return beside the lost identity accuracy and rejected adoption gate.
 - **Honest limits:** two reused capture groups; no added labelled videos or measured Pi appearance cost; defaults unchanged.
 
-## 2026-11-21 17:16 · Replayed the exact deployed detections · Tahaa00 (AI: Codex GPT-6)
+## 2026-11-21 17:16 · Replayed the exact deployed detections · Tahaa00 (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** captured the selected Pi detector inputs and explained every labeled return without training or tuning.
 - **Why it matters:** the team can reproduce track-and-monitor identity decisions and distinguish detector failures from identity reuse mistakes.
 - **Proof:** Pi 5 + Hailo-8 captured 2,599 frames; Mac arm64 replay matched all three deployed MOT files byte-for-byte; 439 tests passed, eight skipped.
 - **Slide idea:** show four successful returns beside the seven failures and their measured gates or competing costs.
 - **Honest limits:** reused practice clips; no additional identity-labeled held-out video found; dump memory grows with clip length.
 
-## 2026-11-21 17:15 · Tested whether cloud recovery earns its complexity · Almoez (AI: Codex GPT-6)
+## 2026-11-21 17:15 · Tested whether cloud recovery earns its complexity · Almoez (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** corrected biased old/new identity evidence and added a repeatable cloud comparison.
 - **Why it matters:** track and monitor with the configuration that preserves more IDs at lower tracker cost.
 - **Proof:** AMD EPYC 9V74 CPU, 2,340 synthetic replays; fresh off/full returns 161/180 vs 153/180; 131 focused tests passed; full suite 451 passed, six failed, three skipped.
 - **Slide idea:** compare off, old cloud and corrected cloud; keep cloud off after the measured regression.
 - **Honest limits:** real caches and Pi timing pending; five failures lack dependencies and one is the existing timing guard.
 
-## 2026-11-21 17:00 · Validated the integrated Pi demo · Taha (AI: Codex GPT-6)
+## 2026-11-21 17:00 · Validated the integrated Pi demo · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** recorded fresh integrated-main inference and paired one-frame CNN evidence without changing runtime source.
 - **Why it matters:** the selected demo tracks and monitors with reproducible IDs, readable radar and a complete backup.
 - **Proof:** Pi headless75.601–83.275FPS; full hard720 recording36.809FPS; all MOT bytes preserved; host430 tests passed, eight skipped.
 - **Slide idea:** show the full1375frame backup beside pooledIDF1.800330 and the rejected CNN tradeoff.
 - **Honest limits:** reused practice clips; native failed-fence teardown and blind generalization remain unmeasured.
 
-## 2026-11-21 16:52 · Completed one-frame CNN ablation · Taha (AI: Codex GPT-6)
+## 2026-11-21 16:52 · Completed one-frame CNN ablation · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** completed the second 20-epoch L4 Colab run, verified both model exports and backed up the full evaluation.
 - **Why it matters:** the demo configuration follows measured stable-ID results rather than patch-filter accuracy alone.
 - **Proof:** one-frame CPU export error 8.46e-6; final tree 432 tests passed, six skipped; real Pi kept nine switches with only one fewer false-positive row.
@@ -248,7 +255,7 @@
 - **Proof:** Pooled IDF1 reproduced at 0.800330 and 0.778664 for the two recorded settings. The combined Mac arm64 suite passed all 438 tests with FFmpeg 7.1.
 - **Slide idea:** Show identity scores beside the three clip names and identify the source revision.
 
-## 2026-11-21 16:35 · Preserved explicit experimental reproduction · Taha (AI: Codex GPT-6)
+## 2026-11-21 16:35 · Preserved explicit experimental reproduction · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** Made historical cached-replay commands explicitly select both motion weights after the default changed.
 - **Why it matters:** Re-running a comparison must still test its two stated settings.
 - **Proof:** Independent source review and all 37 existing motion-history tests passed; benchmark explicitly enables weight2.
@@ -262,21 +269,21 @@
 - **Slide idea:** Show the previous recording and the error reported by an interrupted run.
 - **Limit:** Hardware timeout recovery was exercised with a simulated device.
 
-## 2026-11-21 16:34 · Kept experimental motion matching opt-in · Taha (AI: Codex GPT-6)
+## 2026-11-21 16:34 · Kept experimental motion matching opt-in · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** Restored the validated zero-weight deployment default and explicitly enabled motion history in its existing feature benchmark and tests.
 - **Why it matters:** Actual deployed detections favor the baseline for overall identity continuity, despite one fewer switch with the experiment.
 - **Proof:** Pi pooled IDF1 0.800330 versus 0.778664; 413 host tests passed, four skipped; default cached outputs match explicit zero byte for byte.
 - **Slide idea:** Show both accuracy and switch counts, with the feature available for independent experiments.
 - **Honest limits:** Three reused practice clips; complete integrated-runtime Pi validation remains separate.
 
-## 2026-11-21 16:32 · Reconciled hardware gate with CNN export records · Taha (AI: Codex GPT-6)
+## 2026-11-21 16:32 · Reconciled hardware gate with CNN export records · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** Kept the isolated Pi motion comparison alongside the newly merged training/export report without changing either source implementation.
 - **Why it matters:** Hardware adoption evidence stays separate from classifier and export validation.
 - **Proof:** Combined host suite411 passed,6 skipped; only documentation differs from main3106254.
 - **Slide idea:** Show the fixed deployed-detector identity result with its pinned source and model versions.
 - **Honest limits:** Full-current-main runtime validation is still a separate step.
 
-## 2026-11-21 16:29 · Safer runtime failure recovery · Taha (AI: Codex GPT-6)
+## 2026-11-21 16:29 · Safer runtime failure recovery · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** Retained asynchronous buffers until confirmed completion and bounded decoder diagnostics and teardown.
 - **Why it matters:** A failed inference must preserve evidence and buffer ownership while the video demo reports a useful error.
 - **Proof:** Full host suite 312 passed, 2 skipped with both FFmpeg 7.1 and 9.0; failed-fence lifetime and exact lossless-pixel tests pass.
@@ -289,20 +296,20 @@
 - **Proof:** On Mac arm64, all 50 CNN and Colab resume tests passed. The combined suite passed 425 tests and reproduced the known decoder comparison failure.
 - **Slide idea:** Label each result with its recording, tracker revision and hardware.
 
-## 2026-11-21 16:29 · Checked motion history with actual Hailo detections · Taha (AI: Codex GPT-6)
+## 2026-11-21 16:29 · Checked motion history with actual Hailo detections · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** Compared the new tracker at two fixed motion settings in a copied Pi runtime while preserving the original comparison stage.
 - **Why it matters:** A synthetic crossing improvement must also preserve stable identities with the deployed detector.
 - **Proof:** Actual cal500 pooled IDF1 0.800330 at motion0 versus0.778664 at default2; switches9→8; six complete runs;404 host tests passed,6 skipped; docs/PI_MAIN_MOTION_AB.md.
 - **Slide idea:** Contrast the actual hardware identity tradeoff with the separate cached and synthetic evidence.
 - **Honest limits:** Three reused clips; isolated tracker substitution, not full-current-main validation or parameter tuning.
-## 2026-11-21 16:24 · Reconciled CNN and tracking evidence · Taha (AI: Codex GPT-6)
+## 2026-11-21 16:24 · Reconciled CNN and tracking evidence · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** retained both validated reports while clarifying the detector-cache provenance used for the CNN box check.
 - **Why it matters:** judges can distinguish real Pi inference from provided cached detections.
 - **Proof:** each evaluation cache records a matching detector SHA-256; full CNN tree previously passed 413 tests, four skipped.
 - **Slide idea:** label cache-based and actual-hardware results separately.
 - **Honest limits:** cache video linkage records size and modification time; one-frame training continues.
 
-## 2026-11-21 16:23 · Checked new motion history on real detection caches · Taha (AI: Codex GPT-6)
+## 2026-11-21 16:23 · Checked new motion history on real detection caches · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** Compared current-main defaults with motion history disabled on the same three recorded detection streams.
 - **Why it matters:** Synthetic crossing gains need checks against the detections used in our demonstration.
 - **Proof:** All three prediction files are byte-identical; pooled IDF1 0.780364, seven switches; 406 host tests passed, four skipped.
@@ -315,21 +322,21 @@
 - **Proof:** On Mac arm64 with FFmpeg 7.1, the combined suite passed 418 tests and reproduced the known decoder pixel comparison failure.
 - **Slide idea:** Identify the tracker revision beside the measured throughput.
 
-## 2026-11-21 16:21 · Verified CNN exports and safe Colab resume · Taha (AI: Codex GPT-6)
+## 2026-11-21 16:21 · Verified CNN exports and safe Colab resume · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** preserved the trained CNN checkpoint, fixed CPU export comparisons and restored completed models before fresh Colab runs.
 - **Why it matters:** reproducible checks prevent unnecessary retraining and keep the live demo on the measured stronger pipeline.
 - **Proof:** 413 tests passed, 4 skipped on Mac arm64 CPU; unchanged CNN export differs from its matching CPU reference by at most 5.54e-6.
 - **Slide idea:** show the export check and the real Pi result supporting CNN off.
 - **Honest limits:** one-frame ablation continues; three-frame patch recall is not tracking performance.
 
-## 2026-11-21 16:16 · Kept paired CNN results separate from new tracker code · Taha (AI: Codex GPT-6)
+## 2026-11-21 16:16 · Kept paired CNN results separate from new tracker code · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** Reconciled current-main documents while retaining the original model and runtime hashes for the Pi comparison.
 - **Why it matters:** New tracker changes cannot silently inherit an earlier hardware accuracy claim.
 - **Proof:** Combined host suite404 passed,6 skipped; only documentation differs from main22711dd.
 - **Slide idea:** Show the frozen paired configuration alongside the separately pending current-main validation.
 - **Honest limits:** Current-main motion history and interim practice-trained detector are not measured by this F3 result.
 
-## 2026-11-21 16:11 · Measured CNN effect on actual Pi identities · Taha (AI: Codex GPT-6)
+## 2026-11-21 16:11 · Measured CNN effect on actual Pi identities · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** Compared the same frozen F3 filter on both deployed HEFs across all three complete practice videos.
 - **Why it matters:** A classifier that rejects clutter must also preserve the evidence needed for stable drone IDs.
 - **Proof:** Actual Pi500HEF pooled IDF1 0.800330 off versus0.730255 on; six full runs, no caps;367 host tests passed,6 skipped; docs/CNN_PI_AB.md.
@@ -342,7 +349,7 @@
 - **Slide idea:** "same tracker, better boxes": hard-clip IDF1 before vs after the detector swap.
 - **Honest limits:** easy/medium clips were partly in the training data; the hard clip still gets 3 IDs for 2 drones; not exported to Hailo yet; Ultralytics is AGPL-3.0. Measured before merging PRs #21–#27 (tracking defaults, Kalman audit, Case 2 benchmark, crossing motion); not re-run after.
 
-## 2026-11-21 16:02 · Reduced noisy crossing ID swaps · Almoez (AI: Codex GPT-6)
+## 2026-11-21 16:02 · Reduced noisy crossing ID swaps · Almoez (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** used reliable recent speed and direction to help assign competing drone detections.
 - **Why it matters:** keeps track and monitor identities more consistent during close passes.
 - **Proof:** AMD EPYC 9V74 Linux CPU: 203 targeted passes; full suite 404 passed/3 failed/3 skipped; fresh crossing switches 8→0 across 30 synthetic runs.
@@ -355,39 +362,39 @@
 - **Proof:** The model card records the overlap. On Mac arm64, 373 tests passed and two saved prediction sets scored against the same 11 labeled returns.
 - **Slide idea:** Show the three clip names alongside the checkpoint's training split.
 
-## 2026-11-21 15:56 · Preserved calibration and Case 2 evidence together · Waleed (AI: Codex GPT-6)
+## 2026-11-21 15:56 · Preserved calibration and Case 2 evidence together · Waleed (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** integrated the new calibration records from main and kept the measured Case 2 comparison.
 - **Why it matters:** the team can trace detector calibration and returning-drone IDs to their respective runs.
 - **Proof:** Windows Intel Core i5-1145G7 CPU, 358 tests passed, 13 failed, and 2 skipped. The test outcomes match the previous verified branch run.
 - **Slide idea:** cite the appropriate measurement for each detector and tracker configuration.
 
-## 2026-11-21 15:54 · Rechecked the Case 2 benchmark on current main · Waleed (AI: Codex GPT-6)
+## 2026-11-21 15:54 · Rechecked the Case 2 benchmark on current main · Waleed (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** brought the team's latest tracking defaults into the benchmark branch and kept both presentation records.
 - **Why it matters:** teammates can review the benchmark alongside the latest tracker changes.
 - **Proof:** Windows Intel Core i5-1145G7 CPU, updated branch 358 tests passed, updated main 351 passed, and both had the same 13 failures and 2 skips.
 - **Slide idea:** use the shared quick-test detections to show which tracker retained the original ID.
 
-## 2026-11-21 15:50 · Measured how often returning drones keep their ID · Waleed (AI: Codex GPT-6)
+## 2026-11-21 15:50 · Measured how often returning drones keep their ID · Waleed (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** compared BoT-SORT and SkyTracker using the same YOLO detections and all labeled returns, with a reusable benchmark and teammate handoff.
 - **Why it matters:** shows whether the same drone can be tracked after leaving the picture.
 - **Proof:** Windows Intel Core i5-1145G7 CPU, quick-test practice videos: 1/11 IDs retained by BoT-SORT versus 5/11 and 6/11 by SkyTracker with camera correction off and on. Seven new tests passed. Full suite: 351 passed, 13 failed, 2 skipped, with the same failed tests on base main.
 - **Slide idea:** show the matched return counts beside one frame where SkyTracker kept the original ID.
 - **Honest limits:** practice footage and quick-test weights. Marc's and Waleed's final checkpoints and live Pi speed still need their own measurements.
 
-## 2026-11-21 15:51 · Clarified validation and timing boundaries · Taha (AI: Codex GPT-6)
+## 2026-11-21 15:51 · Clarified validation and timing boundaries · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** stated exactly what the compiler timers include and identified the HUD validation as a 150-frame prefix check.
 - **Why it matters:** keeps the measured track and monitor evidence precise.
 - **Proof:** existing timed output-stage logs and byte-identical prefix evidence; source behavior unchanged; current host suite 360 passed, 6 skipped.
 - **Slide idea:** keep timing labels and validation scope next to the results.
 
-## 2026-11-21 15:50 · Reconciled model validation with current tracking records · Taha (AI: Codex GPT-6)
+## 2026-11-21 15:50 · Reconciled model validation with current tracking records · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** retained the paired calibration results alongside the latest tracking-default review records.
 - **Why it matters:** keeps the measured model tradeoff and current track and monitor pipeline review consistent.
 - **Proof:** merged current-main host suite: 360 passed, 6 skipped; all original device evidence retained.
 - **Slide idea:** show the two detector variants with their full paired practice scores.
 - **Honest limits:** async hardware timings refer to the frozen staged source documented in the handoff.
 
-## 2026-11-21 15:46 · Completed 500-image calibration and measured all three clips · Taha (AI: Codex GPT-6)
+## 2026-11-21 15:46 · Completed 500-image calibration and measured all three clips · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** compiled the corrected 500-entry model, retained the original 64-entry model, and evaluated both on all three complete practice videos with identical pipeline controls.
 - **Why it matters:** gives track and monitor a measured hardware model choice with its tradeoffs visible.
 - **Proof:** Pi 5 + Hailo-8: 500/64 pooled IDF1 0.800330/0.738428, MOTA 0.749374/0.753547, nine switches each; new model 39.84 FPS including medium 720p radar encode. All 2,599 frames processed; host suite 353 passed, 6 skipped.
@@ -399,55 +406,55 @@
 - **Proof:** The CLI and direct replay produced identical files with a missing map directory. The combined Mac arm64 suite passed 366 tests.
 - **Slide idea:** Show the baseline run beside its recorded settings.
 
-## 2026-11-21 15:42 · Readable radar at recording size · Taha (AI: Codex GPT-6)
+## 2026-11-21 15:42 · Readable radar at recording size · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** Draw the HUD at encoded resolution while projecting original tracking coordinates into the rendering copy.
 - **Why it matters:** IDs and the radar legend stay readable in the720p presentation backup.
 - **Proof:** Actual Pi150-frame720p clip decoded fully; MOT bytes match the previous reference exactly;297 host tests passed.
 - **Slide idea:** Show the readable300×210px radar beside the source-coordinate tracking evidence.
 - **Honest limits:** Short visual validation; sustained figures remain the earlier measured runs.
 
-## 2026-11-21 15:31 · Kept compiler fixes with the real-time pipeline · Taha (AI: Codex GPT-6)
+## 2026-11-21 15:31 · Kept compiler fixes with the real-time pipeline · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** Reconciled the latest calibration-count fix with the ordered Pi pipeline and preserved both result records.
 - **Why it matters:** New calibration experiments can use the validated pipeline without losing the deployed model baseline.
 - **Proof:** Combined host suite:297 passed,7 skipped; compiler files exactly match current main.
 - **Slide idea:** Keep the original model baseline beside the separately labeled500-entry experiment.
 - **Honest limits:** All published pipeline measurements here still use the original64-entry HEF.
 
-## 2026-11-21 15:29 · Matched the tracker’s practice replay outputs · Taha (AI: Codex GPT-6)
+## 2026-11-21 15:29 · Matched the tracker’s practice replay outputs · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** The offline evaluation and demo commands keep the experimental cloud off by default.
 - **Why it matters:** The team can reproduce the IDs and boxes shown in a replay.
 - **Proof:** Both entry points produced identical tracking files across three practice clips in each camera mode on Mac arm64. The cloud-defaults branch passed 301 tests.
 - **Slide idea:** Show the same clip and its matching evaluation output side by side.
 - **Honest limits:** All six comparisons used cached detections.
 
-## 2026-11-21 15:28 · Kalman and matching stress tests · Almoez (AI: Codex GPT-6)
+## 2026-11-21 15:28 · Kalman and matching stress tests · Almoez (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** added independent filter/matching tests and reproducible synthetic tracking checks.
 - **Why it matters:** measures when we retain drone IDs and where close passes cause confusion.
 - **Proof:** Linux AMD EPYC CPU: 64 new tests passed; 100 exhaustive matching comparisons; 270 sequences, 31,230 frames.
 - **Slide idea:** show steady motion beside crowded crossings with IDF1 0.991 versus 0.326.
 - **Honest limits:** synthetic inputs only; full suite has 3 failures and 3 skips; no real-video or Pi accuracy claim.
 
-## 2026-11-21 15:28 · Complete Pi pipeline runs above video rate · Taha (AI: Codex GPT-6)
+## 2026-11-21 15:28 · Complete Pi pipeline runs above video rate · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** Added ordered async Hailo inference, explicit camera mode and a 720p radar backup without changing submitted coordinates.
 - **Why it matters:** The complete custom detector and identity pipeline can process recorded video faster than its 30 FPS source rate.
 - **Proof:** Pi actual default:73.9–83.6FPS across three clips; hard720p backup34.0FPS; pooled IDF1 0.738; sustained recording39.48FPS over126s;295 tests passed.
 - **Slide idea:** Play the hard-video backup beside measured throughput and the six-column identity evidence.
 - **Honest limits:** CNN/cloud off; original64-entry calibration HEF; three practice videos; soft temperature limit appeared in sustained tests.
 
-## 2026-11-21 15:17 · Confirmed the SDK uses all requested calibration images · Taha (AI: Codex GPT-6)
+## 2026-11-21 15:17 · Confirmed the SDK uses all requested calibration images · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** validated the calibration-count fix on the real CPU compiler while preserving the deployed 64-entry model.
 - **Why it matters:** makes calibration reproducible before comparing detector quality for track and monitor.
 - **Proof:** DFC 3.34 Statistics Collector reports 500 entries; combined current-main host suite: 289 passed, 6 skipped.
 - **Slide idea:** show the requested count and actual SDK count together, then keep model variants clearly labeled.
 - **Honest limits:** the 500-entry run is still executing; no new HEF or accuracy result is claimed.
 
-## 2026-11-21 15:14 · Compared detector backends and repaired calibration count · Taha (AI: Codex GPT-6)
+## 2026-11-21 15:14 · Compared detector backends and repaired calibration count · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** compared existing float ONNX and Pi HEF at matching detector controls, verified checkpoint parameters, and fixed the calibration CLI to forward the actual image count to the SDK.
 - **Why it matters:** prevents an unsupported quantization-loss claim and makes the requested calibration count real for track and monitor deployment.
 - **Proof:** full medium video: float/HEF IDF1 0.818478/0.830409; 127 shared parameter tensors match exactly. Two regressions reproduced before the fix; host suite 205 passed, 6 skipped.
 - **Slide idea:** matching-input float versus hardware result, with the older 832 configuration shown separately.
 - **Honest limits:** one reused practice video; mAP unmeasured; new explicit 500-entry calibration run not completed yet.
-## 2026-11-21 15:13 · Integrated the camera-correction benchmark · Taha (AI: Codex GPT-6)
+## 2026-11-21 15:13 · Integrated the camera-correction benchmark · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** Added the evaluator comparison to the shared Pi and pipeline results.
 - **Why it matters:** The team can reproduce the ground-truth-box comparison and identify which runs used camera correction.
 - **Proof:** All 293 combined tests passed on Mac with FFmpeg 7.1.
@@ -468,34 +475,34 @@
 - **Slide idea:** "IDF1 with perfect detections: camera correction on vs off" beside "ms per frame on the Pi".
 - **Honest limits:** perfect boxes only, not real detections; no end-to-end FPS with the Hailo; the Pi hit its soft temperature limit (77.9 °C) during the runs.
 
-## 2026-11-21 15:11 · Combined the Pi benchmark and pipeline results · Taha (AI: Codex GPT-6)
+## 2026-11-21 15:11 · Combined the Pi benchmark and pipeline results · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** Reconciled the compiler and tracking pipeline records.
 - **Why it matters:** The presentation can show how throughput changes when the complete tracker runs.
 - **Proof:** The combined Mac test suite passed 288 tests and skipped four.
 - **Slide idea:** Show the detector benchmark beside the full tracking measurement.
 
-## 2026-11-21 15:05 · Hailo detector reaches the complete tracking pipeline · Taha (AI: Codex GPT-6)
+## 2026-11-21 15:05 · Hailo detector reaches the complete tracking pipeline · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** Added an optional compiled Hailo detector to the existing video, stabilization, identity and radar command.
 - **Why it matters:** Measures the complete custom detector path rather than borrowing an accelerator-only benchmark.
 - **Proof:** Pi 5 + Hailo-8, full medium 713 frames: 17.776 FPS, IDF1 0.830409, MOTA 0.903101, 6 switches; Mac suite 266 passed, 2 skipped.
 - **Slide idea:** Show the real custom-HEF radar recording and separate throughput from identity accuracy.
 - **Honest limits:** Synchronous path is below 30 FPS; CNN/cloud off; async/decode optimization remains next.
 
-## 2026-11-21 14:25 · Reconciled cloud and pipeline review branches · Taha (AI: Codex GPT-6)
+## 2026-11-21 14:25 · Reconciled cloud and pipeline review branches · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** Kept the measured cloud tools alongside the one-command pipeline and retained their aligned PD cache validation.
 - **Why it matters:** Both review branches can land without dropping evaluation evidence or the baseline demo path.
 - **Proof:** Darwin arm64 CPU: combined suite 249 passed, 2 skipped; cloud source/adapter/PD utility exactly match the reviewed cloud branch.
 - **Slide idea:** Show the default no-cloud command and measured cloud comparison side by side.
 - **Honest limits:** Cloud remains experimental and disabled by default.
 
-## 2026-11-21 14:23 · One-command tracking and radar backup · Taha (AI: Codex GPT-6)
+## 2026-11-21 14:23 · One-command tracking and radar backup · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** Added a video-to-six-column tracking command with optional CNN/cloud and a recorded radar view.
 - **Why it matters:** Reproduce stable-ID tracking and keep an offline presentation backup ready.
 - **Proof:** Darwin arm64 CPU: 241 tests passed; cached practice IDF1 0.721, MOTA 0.781, 4 switches; full hard backup decoded 1,375 frames.
 - **Slide idea:** Show the drone ID box beside the sky radar, then the same six-column evidence file.
 - **Honest limits:** CNN/cloud are opt-in; cached replay is not detector FPS; Hailo backend is not integrated here.
 
-## 2026-11-21 14:30 · Verified cloud against merged CNN code · Taha (AI: Codex GPT-6)
+## 2026-11-21 14:30 · Verified cloud against merged CNN code · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** preserved the merged CNN work and independently repeated the cloud comparison.
 - **Why it matters:** keeps the stronger tracker as the demo choice while making experiments reproducible.
 - **Proof:** cached practice replay reproduces IDF1 0.720636 / 0.633149 / 0.633149 for A/B/C; baseline_eval.py independently scores A; merged suite: 243 passed, 2 skipped.
@@ -509,35 +516,35 @@
 - **Slide idea:** show the hard-video radar overlay beside the honest ablation and a correct return rejected by the cloud.
 - **Honest limits:** cloud currently worsens recovery; only three practice videos, no live or Pi speed measurement, and identity probabilities are not calibrated.
 
-## 2026-11-21 15:02 · Reconciled deployment status with measured device results · Taha (AI: Codex GPT-6)
+## 2026-11-21 15:02 · Reconciled deployment status with measured device results · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** updated the earlier pending-status notes to the completed custom HEF benchmark and retained artifact-specific compatibility limits.
 - **Why it matters:** keeps the team's deployment handoff consistent with the measured track and monitor demo.
 - **Proof:** Mac arm64 host suite: 203 passed, 6 skipped; Pi deployment evidence is recorded in docs/RESULTS.md.
 - **Slide idea:** use the completed custom detector deployment status beside its measured throughput.
 - **Honest limits:** compatibility is verified for this artifact; quantized accuracy and full pipeline validation remain separate.
 
-## 2026-11-21 15:00 · Ran our custom drone detector on the Pi · Taha (AI: Codex GPT-6)
+## 2026-11-21 15:00 · Ran our custom drone detector on the Pi · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** compiled the existing drone ONNX with DFC 3.34, recovered from a runtime setup failure using its saved checkpoint, and verified real Pi execution on existing HailoRT 4.23.
 - **Why it matters:** replaces the stock model speed estimate with a measured custom detector deployment for track and monitor.
 - **Proof:** Pi 5 + Hailo-8 custom detector + placeholder tracker: 115.76 FPS, 36.68/45.17 ms p50/p95, 683 measured frames, 1,152 valid six-column MOT rows; infer-only 128.95 FPS. Host tests: 203 passed, 6 skipped.
 - **Slide idea:** show the custom detector running beside measured Pi throughput and the six-column output.
 - **Honest limits:** CPU NMS; reduced-optimization quantized accuracy pending; these timings exclude CNN and the final ID-recovery tracker.
 
-## 2026-11-21 14:51 · Preserved quantization and fixed compiler runtime setup · Taha (AI: Codex GPT-6)
+## 2026-11-21 14:51 · Preserved quantization and fixed compiler runtime setup · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** saved the custom detector's quantized checkpoint and added a compile-only retry after fixing a missing Colab environment variable.
 - **Why it matters:** avoids repeating completed preparation and keeps deployment failures recoverable.
 - **Proof:** x86 Colab CPU: quantization completed in 218.11 s; saved HAR 211,087,360 bytes. Mac suite: 203 passed, 6 skipped; two persistence checks passed.
 - **Slide idea:** show completed detector preparation and the remaining hardware compilation stage.
 - **Honest limits:** no custom HEF or Pi benchmark yet; reduced CPU optimization still needs accuracy validation.
 
-## 2026-11-21 14:47 · Started the custom detector compile on a separate CPU runtime · Taha (AI: Codex GPT-6)
+## 2026-11-21 14:47 · Started the custom detector compile on a separate CPU runtime · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** used the authorized DFC 3.34 wheel in an isolated x86 Colab environment, verified uploaded inputs, and added Drive API recovery with checkpoint persistence.
 - **Why it matters:** advances custom detector deployment while keeping the CNN GPU run separate and retaining recovery evidence.
 - **Proof:** Colab CPU: ONNX translation 8.09 s, parsed HAR 44,974,080 bytes; 500 train JPEGs prepared, 64 consumed at CPU optimization level 0. Mac suite: 203 passed, 6 skipped; two persistence-path checks passed.
 - **Slide idea:** show the verified ONNX-to-HAR milestone before the remaining HEF and Pi benchmark stages.
 - **Honest limits:** compilation and custom Pi performance pending; default YOLOv8 NMS confirmed on CPU; reduced optimization needs accuracy evaluation.
 
-## 2026-11-21 14:24 · Reconciled Pi deployment records with the current pipeline · Taha (AI: Codex GPT-6)
+## 2026-11-21 14:24 · Reconciled Pi deployment records with the current pipeline · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** resolved shared documentation conflicts while preserving both the current detector/tracker work and Pi benchmark records.
 - **Why it matters:** the measured hardware fallback and remaining custom compilation step stay reviewable alongside the team's latest work.
 - **Proof:** Mac arm64, Python 3.13: 203 tests passed, 6 skipped; compiler, benchmark and tracker syntax checks passed.
@@ -558,7 +565,7 @@
 - **Slide idea:** before/after false alarms per minute with the same recall, three-frame vs one-frame.
 - **Honest limits:** Colab results pending; Pi/Hailo timing not measured.
 
-## 2026-11-21 13:36 · Faster drone confidence checks with a fixed gate · Taha (AI: Codex GPT-6)
+## 2026-11-21 13:36 · Faster drone confidence checks with a fixed gate · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** made image crops cheaper, added a fixed confidence gate and workload cap, and preserved patch selections for fast recropping.
 - **Why it matters:** reduces checking time for track and monitor while keeping false-alarm comparisons reproducible.
 - **Proof:** Mac M3 CPU: 84 tests passed; 16-box crop time 34.02→4.71 ms; easy-video 150-frame CNN mean B/G/GG 1.92/0.13/0.09 ms per frame.
@@ -579,7 +586,7 @@
 - **Slide idea:** compare BoT-SORT / untuned / final: 36 / 27 / 2 switches, beside the same leave-and-return clip.
 - **Honest limits:** 9 IDs for 6 GT IDs, persistent clutter and close-overlap ambiguity; extra videos have no GT and lose 8 output frames; live/Pi speed is not measured.
 
-## 2026-11-21 13:10 · Three-frame drone confidence checker ready for full training · Taha (AI: Codex GPT-6)
+## 2026-11-21 13:10 · Three-frame drone confidence checker ready for full training · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** added an aligned three-frame CNN checker, Fara-only patch mining and threshold selection, static ONNX exports, and an evaluation with a one-frame comparison.
 - **Why it matters:** gives us a measurable way to reduce false alarms while preserving drone boxes for track and monitor.
 - **Proof:** Mac arm64 CPU: 58 tests passed; 200 images per split and one training epoch completed; Fara smoke val retained 98.13% of positives, rejected 6.15% of negatives; easy-video 150-frame CNN mean 4.94 ms/frame.
@@ -593,7 +600,7 @@
 - **Slide idea:** show a drone leave and return with its ID, beside the tracker latency and later practice-video scores.
 - **Honest limits:** practice-video accuracy, real stabilization latency, end-to-end FPS and Pi performance are not measured; appearance and belief-grid hooks are empty.
 
-## 2026-11-21 13:07 · Lost-drone possibility clouds · Taha (AI: Codex GPT-6)
+## 2026-11-21 13:07 · Lost-drone possibility clouds · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** lost drones keep weighted ghosts in stabilised sky coordinates; empty sky weakens them and returning detections receive probabilities for each lost ID, a new ID, or uncertainty.
 - **Why it matters:** track and monitor through camera motion and temporary disappearances, using established negative-information tracking theory.
 - **Proof:** Apple M3 Pro CPU, Python 3.13: 78 tests passed; 200-call means with 10 clouds × 256 ghosts and 10 candidates: step 1.347 ms, posterior 0.196 ms, texture map 0.108 ms.
@@ -611,35 +618,35 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
-## 2026-11-21 14:23 · Located and checked the existing detector exports · Taha (AI: Codex GPT-6)
+## 2026-11-21 14:23 · Located and checked the existing detector exports · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** found existing ONNX exports missed by the first search and corrected the deployment handoff.
 - **Why it matters:** the detector export is ready for compiler translation once the matching compiler environment is available.
 - **Proof:** two ONNX graphs pass structural checks; 576×1024 export matches all six expected detection heads; host tests 44 passed, 4 skipped.
 - **Slide idea:** show the verified export before the remaining HEF compilation step.
 - **Honest limits:** graph validation does not establish DFC translation, detector accuracy or device compatibility; DFC 3.33 is still missing.
 
-## 2026-11-21 14:22 · Revalidated the Pi fallback and compile handoff · Taha (AI: Codex GPT-6)
+## 2026-11-21 14:22 · Revalidated the Pi fallback and compile handoff · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** checked the Pi before restarting work, repeated the stock benchmark and documented the missing custom compile artifacts.
 - **Why it matters:** preserves a measured track and monitor fallback and makes the remaining deployment step reproducible.
 - **Proof:** Pi 5 + Hailo-8 stock model: 124.61 FPS, 21.71 ms median latency, 683 measured frames; Mac host suite: 44 passed, 4 skipped.
 - **Slide idea:** show measured Pi throughput beside the custom detector compile checkpoint still needed.
 - **Honest limits:** custom HEF unavailable; DFC 3.33 missing (existing ONNX exports subsequently located); stock placeholder tracker does not measure the full pipeline.
 
-## 2026-11-21 13:03 · Queued Hailo inference with ordered tracking · Taha (AI: Codex GPT-6)
+## 2026-11-21 13:03 · Queued Hailo inference with ordered tracking · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** added reusable async inference slots, ordered frame delivery, and an optional decoder process; repaired the results table.
 - **Why it matters:** removes single-frame submission as a throughput limit while preserving stable tracking order for the track and monitor demo.
 - **Proof:** Pi 5 + Hailo-8, stock yolov8s_h8.hef, 1080p practice clip: inference 94 → 303 FPS (chip max 310); full pipeline 73 → 135.9 FPS at inflight 4 (p50 31 / p95 40 ms), 124.5 FPS at inflight 2 (p50 21.7 / p95 26.8 ms). 44 tests passed, 4 skipped.
 - **Slide idea:** bar chart sync vs async: 73 → 136 FPS end-to-end on the Pi, chip saturated.
 - **Honest limits:** stock COCO model, not our drone HEF; above ~125 FPS the CPU (software H.264 decode + Python, ~300% of 400%) is the limit; --decode-proc gave no gain.
 
-## 2026-11-21 12:08 · Pi benchmark and placeholder stable IDs · Taha (AI: Codex GPT-6)
+## 2026-11-21 12:08 · Pi benchmark and placeholder stable IDs · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** added decode, inference and pipelined tracking benchmarks with stage timings, JSON results and six-column MOT output.
 - **Why it matters:** measures where the Pi spends time while we track and monitor, and preserves frame coordinates for scoring.
 - **Proof:** Mac arm64/Python 3.13: 27 pytest checks passed; compilation and synthetic-video/fake-device pipeline smoke passed.
 - **Slide idea:** show the Pi's measured decode/resize/inference/tracking times beside its MOT output after a device run.
 - **Honest limits:** Pi FPS and real HailoRT execution are not measured; tracker is a placeholder and ffmpeg execution was not tested locally.
 
-## 2026-11-21 12:08 · Prepared the Hailo compiler handoff · Taha (AI: Codex GPT-6)
+## 2026-11-21 12:08 · Prepared the Hailo compiler handoff · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** added an ONNX-to-HEF script with image calibration, automatic head matching and saved compilation checkpoints.
 - **Why it matters:** gives the team a repeatable path to prepare the drone detector for the track and monitor demo.
 - **Proof:** 35 tests passed on Mac arm64 with Python 3.10 (repository tests plus temporary compiler checks); Python syntax checks passed.

@@ -1,0 +1,7 @@
+{
+  "realtime": true,
+  "output_min_support_frames": 0,
+  "output_min_support_s": 0.0,
+  "reentry_motion_bridge": true,
+  "active_velocity_evidence": true
+}
