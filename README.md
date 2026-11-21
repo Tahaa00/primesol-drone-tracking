@@ -125,7 +125,7 @@ scores = bf.score(buf.stack(), boxes)  # xyxy pixels, float32 probabilities
 ## One-command pipeline and radar backup
 
 [run_pipeline.py](scripts/run_pipeline.py) runs video decoding, YOLO detection,
-camera stabilization, sky ID recovery and six-column MOT writing in one command.
+optional camera stabilization, sky ID recovery and six-column MOT writing in one command.
 Use an existing detector checkpoint; this command performs inference only.
 
 ```bash
@@ -151,7 +151,7 @@ NPZ cache with its original video:
 python scripts/run_pipeline.py --source "$VIDEO" --cache "$DETECTION_CACHE" --out runs/backup/tracks.txt --demo runs/backup/radar.mp4
 ```
 
-The radar shows current camera bounds in sky coordinates, observed active IDs as
+The radar shows the image view (or stabilized sky coordinates with camera correction on), observed active IDs as
 dots and lost tracker predictions as hollow rings. Lost predictions never create
 output boxes. The MP4 is an offline backup, without audio. `--max-frames 150` makes
 an explicitly partial preview. A JSON sidecar records processed frames, enabled
@@ -193,8 +193,12 @@ COCO HEF with every class enabled mixes object categories in the class-agnostic
 sky tracker and does not demonstrate drone accuracy. Native HEF NMS can already
 suppress scores below its compiled threshold; host filtering cannot recover them.
 
-The adapter uses synchronous HailoRT inference with finite 10-second stream
-timeouts. Throughput is reported for the complete decode/detection/stabilization/
+The adapter uses four bounded asynchronous HailoRT requests by default and
+consumes completed frames in source order. `--hailo-inflight 1..16` controls
+queue capacity; `--hailo-sync` selects the measured serial diagnostic path.
+Input/output buffers stay owned until their ordered consumer is finished, and
+outstanding jobs are fenced before device release. All stream/completion waits
+have finite 10-second deadlines. Throughput is reported for the complete decode/detection/stabilization/
 tracking/output loop, plus CNN/cloud/MP4 encoding when enabled; HEF configuration
 and model load are excluded. CNN/cloud stay disabled unless explicitly requested.
 Use the shared Pi benchmark lock and coordinate hardware access before measuring.
@@ -213,6 +217,43 @@ Tests: [test_hailo_detect.py](tests/test_hailo_detect.py) and
 The existing HailoRT Python library is MIT licensed; no GStreamer code is used.
 Checked sources: [HailoRT 4.23 API](https://github.com/hailo-ai/hailort/blob/v4.23.0/hailort/libhailort/bindings/python/platform/hailo_platform/pyhailort/pyhailort.py)
 and [license](https://github.com/hailo-ai/hailort/blob/v4.23.0/hailort/LICENSE).
+
+Hailo stage diagnostics in the JSON sidecar separate frame reads, detector,
+stabilization, optional CNN, tracking, writes and rendering. Asynchronous detector
+completion latency overlaps other work, so stage times must not be summed as
+frame processing time. End-to-end frame latency includes the ordered queue;
+throughput can exceed30 FPS while four queued frames produce roughly100ms latency.
+
+The default `--decoder auto` retains OpenCV for all backends. Explicit
+`--decoder ffmpeg` uses an owned, full-resolution BGR pipe without scaling source
+coordinates. It is a comparison option: the tested FFmpeg output changes downstream
+identity assignments, so its throughput must not be promoted without its separate
+accuracy score. Short previews close their owned pipe before waiting for FFmpeg,
+avoiding a blocked decoder flush; malformed partial frames raise an error.
+
+Radar recording defaults to maximum720px height. Detection, CNN, stabilization
+and tracking keep the original frame; only the rendering copy is resized before
+drawing the HUD. Track boxes are projected to the render size, while radar view
+corners retain the original source-coordinate transform. The radar stays roughly
+300×210px at720p with readable legend and IDs. `--demo-height 0` keeps
+full resolution. Changing recording dimensions never rescales MOT coordinates.
+A recorded backup needs no graphical desktop; this command does not open a window.
+
+Camera correction is explicit: `--camera-correction off` is the default, matching
+the shared ID-layer decision; `on` enables CameraMotion for fresh inference or
+uses cached transforms for replay. Off bypasses CameraMotion and sends identity
+transforms with `blind=False`. The actual custom-HEF medium A/B supports this
+existing default: off IDF1 0.956802 versus on 0.830409, with the same frozen HEF,
+thresholds and tracker configuration. These Pi measurements used the tracker revision preceding PR #27.
+The later Pi comparison changed only the tracker in a copy of that pipeline. Its results are in [the hardware comparison](docs/PI_MAIN_MOTION_AB.md).
+The sidecar records the selected mode; recorded radar labels IMAGE or SKY accordingly.
+
+Historical cloud A/B/C scores (pooled0.721/0.633/0.633) used cached CameraMotion
+transforms, i.e. correction **on**. `eval_cloud.py` still uses those transforms;
+`eval_idlayer.py` now defaults off, so add `--camera-correction on` when comparing
+that evaluator with the frozen cloud report. Do not mix current off-default scores
+with that earlier on-mode ablation.
+
 Hailo calibration count fix and separate 500-entry run: [scripts/hailo/run_cal500_colab.py](scripts/hailo/run_cal500_colab.py); CLI-to-SDK regression checks: [tests/test_hailo_compile.py](tests/test_hailo_compile.py). Controlled float-ONNX/HEF accuracy comparison is recorded in docs/RESULTS.md.
 
 ## Kalman and assignment audit
@@ -223,8 +264,9 @@ The [crossing follow-up](docs/CROSSING_MOTION.md) adds a soft preference for rel
 recent speed and direction when active tracks compete for measurements. See the
 [paired results](docs/crossing_motion_results.json), [comparison runner](scripts/bench_crossing_motion.py),
 [regression tests](tests/test_motion_history.py), and [task](tasks/crossing-motion.md).
-Set `TrackerConfig(match_motion_weight=0)` to disable the preference. This change
-has synthetic validation; real detections and Pi timing still need evaluation.
+The preference is off by default. The [Pi comparison](docs/PI_MAIN_MOTION_AB.md)
+records how both settings performed on the same three recordings. The synthetic
+comparison runner explicitly enables the experimental setting.
 
 The completed 500-entry Hailo variant runs on existing Pi runtime 4.23. With the
 [async pipeline](https://github.com/Tahaa00/primesol-drone-tracking/pull/23), fixed
@@ -236,3 +278,25 @@ full paired results are in [scripts/hailo/HANDOFF.md](scripts/hailo/HANDOFF.md).
 Actual paired F3 filter results: [docs/CNN_PI_AB.md](docs/CNN_PI_AB.md). Six fixed-threshold Pi runs compare both retained HEFs with their own CNN-off baselines; among those fixed Pi configurations, the selected global choice is the500-entry HEF with CNN off. Measurements use the report's pinned staged tracker, not the later main-branch motion-history implementation. Scope: [tasks/cnn-pi-ab.md](tasks/cnn-pi-ab.md).
 
 Actual cal500 tracker-only adoption gate: [docs/PI_MAIN_MOTION_AB.md](docs/PI_MAIN_MOTION_AB.md). A separately copied runtime changes only the tracker module; fixed motion0 restores the old Pi MOT bytes, while default2 lowers pooled IDF1 despite one fewer switch. This is separate from both the832px cached check and final current-main runtime validation. Scope: [tasks/pi-main-motion-ab.md](tasks/pi-main-motion-ab.md).
+
+Runtime failure handling and regression scope: [tasks/pi-runtime-fixes.md](tasks/pi-runtime-fixes.md).
+Async Hailo cleanup retains submitted jobs, buffers and native contexts when a
+completion fence fails. The original inference exception carries cleanup notes;
+new streams and detector opens are blocked until retained jobs can be fenced.
+Retry `close()` on the detector after late completion. Retention is bounded by
+the configured slots (at most16 per already-open detector); an unresolved fence
+is **not** a successful release. Initial cleanup shares a10-second fence budget,
+attempts shutdown once, then shares a1-second post-shutdown fence budget; retries
+only poll for50ms. HailoRT4.23 shutdown can additionally wait up to10seconds, and
+these bounds depend on the native SDK honoring its timeouts. No forced device
+reset is attempted. Official implementation references:
+[Python wait](https://github.com/hailo-ai/hailort/blob/v4.23.0/hailort/libhailort/bindings/python/src/infer_model_api.cpp),
+[native shutdown](https://github.com/hailo-ai/hailort/blob/v4.23.0/hailort/libhailort/src/net_flow/pipeline/infer_model.cpp).
+
+Optional FFmpeg decoding keeps only the last16KiB of stderr, drains it alongside
+frames and reports at most2000 diagnostic bytes. A frame has one10-second read
+deadline rather than extending the timeout for every arriving chunk. Teardown
+closes stdout before terminate, waits3seconds, then attempts kill and waits another
+3seconds; the stderr reader has a bounded stop and preserves the original error.
+Modern FFmpeg uses `-fps_mode passthrough`. OpenCV remains the default decoder;
+no model preprocessing, inference scores or tracking parameters change here.

@@ -290,7 +290,31 @@ Same script with `--noise-seed N`: each gt box is jittered (5 % of box size), mi
 - Decision recorded in docs/DECISIONS.md: camera correction off by default (`--camera-correction on` re-enables it). Re-check with cached real detections when the trained detector exists.
 - The Pi reached 82.9 °C during these runs and reported `throttled=0xe0008` (soft temperature limit active).
 
+## 2026-11-21 — ordered async pipeline, camera-mode validation and 720p backup
+
+Hardware/input: actual Pi 5 + Hailo-8, existing HailoRT4.23, Python3.13.5, OpenCV4.10.0/SciPy1.18.1/NumPy2.2.4; OpenCV4 threads/OpenBLAS1, no OS/runtime changes. All runs use the **original64-entry-calibration HEF** SHA256 `916108405558d7438a8e6015f11cd2f3f18bfc9f598703a6a94f96dd9005cd5f`, 576×1024 RGB, NMS score0.05. The later actual500-entry HEF is a separate artifact and is not used for these numbers. Source/video/HEF hashes recorded; Pi practice video bytes/SHA256 match local originals. Serialized benchmark lock held; no competing benchmark or training. Thresholds, model and tracker parameters frozen across all practice clips; GT only scored predictions.
+
+**Controlled medium713-frame camera A/B, actual async4+OpenCV inference:** camera **off** gives83.262 FPS, IDF1 **0.956802**, MOTA **0.921189**, **2 switches**; camera **on** gives48.207 FPS, IDF1 **0.830409**, MOTA **0.903101**, **6 switches**. Off frame-read→ordered-write latency p50/p9547.79/49.33ms; on76.73/106.48ms. Off follows the already-decided shared default, now verified with actual detector outputs. No per-video settings selected. CameraMotion and SkyTracker implementations remain unchanged. Both modes are explicit in CLI and JSON. With correction on, async output is byte-identical to the original synchronous medium result (17.776 FPS), separating the scheduling change from the camera-mode change.
+
+**Full actual default-off three-video evaluation, no caches/CNN/cloud/rendering:** easy511decoded frames83.603 FPS, IDF1 **0.903990**, MOTA0.957055,3 switches; medium713 frames83.262 FPS, IDF1 **0.956802**, MOTA0.921189,2 switches; hard1375 frames73.858 FPS, IDF1 **0.590397**, MOTA0.606181,4 switches. `baseline_eval.py --score-dir` over these exact Pi predictions gives pooled **IDF1 0.738428**, **MOTA 0.753547**, **9 switches**, **12 predicted IDs**,3642 six-column rows.2599 frames were decoded; the scorer's2595-frame count reflects GT/prediction extent, not skipped decoding. mAP@50 not measured. The earlier832px cache baseline0.720636/hard0.520133 uses different detections; this comparison does not isolate a model, quantization or tracker improvement. Three already-used practice clips are not independent generalization evidence.
+
+**Actual720p radar recording:** medium camera-off40.370 FPS, queued latency p50/p9598.77/103.67ms; camera-on29.748 FPS,128.07/159.98ms. Each720p MP4 decoded all713 frames at1280×720/30 FPS; corresponding MOT files are byte-identical to their headless-mode predictions. Hard default-off recording processes all1375 frames at **34.020 FPS** (p50/p95108.92/157.42ms); all frames decoded and source-coordinate MOT is byte-identical to the hard headless result. Representative medium/hard frames visually inspected. The radar says IMAGE with correction off, SKY with it on. No GUI window opens and audio is not copied.
+
+**Sustained checks:** correction-on headless ran eight complete medium iterations,5704 frames over120.489 wall-seconds, **47.340 aggregate FPS**, per-run47.934→46.352 FPS; all eight MOT outputs byte-identical to synchronous-on baseline. Default-off720p recording ran seven complete iterations,4991 frames over126.409 wall-seconds, **39.483 aggregate FPS**, per-run40.162→38.518 FPS; all MOT outputs byte-identical to the fixed off reference and final MP4 decoded713 frames. Each iteration resets tracker/HEF; wall aggregates include those resets. This is sustained repeated-clip processing, not a continuous multi-minute identity sequence. On headless temperature63.1→84.0°C; off recording 55.4°C→82.3°C. Flags changed from0xe0000 to0xe0008: current soft-temperature-limit bit became active; no overclock/cooling/OS adjustments. Flags sampled at iteration boundaries, not continuously. [Official flag definitions](https://www.raspberrypi.com/documentation/computers/os.html#vcgencmd). Do not claim a cooled or indefinite-duration guarantee.
+
+**Decoder ablation:** async4+FFmpeg full-resolution BGR medium45.165 FPS but IDF1 **0.649384**, MOTA0.910853,4 switches; it changes downstream identities, so original OpenCV remains default. FFmpeg is explicit opt-in only. This observation does not by itself isolate pixel conversion, motion estimation or numerical ordering as the cause. Its short-preview teardown initially waited for a blocked flush; the owned read pipe now closes before waiting. Partial frames/errors are rejected and owned processes/jobs are cleaned up.
+
+**Verification:** full current-main suite on Darwin arm64 CPU: **295 passed,7 skipped**, one existing pandas warning. Includes out-of-order callback/frame-score identity, pending-job fences on early consumer exit/errors, malformed/partial decoder cleanup, both camera modes against the evaluator, camera-off stabilizer bypass and resized-recording/MOT equivalence. Real HailoRT callback keyword completion_info was reproduced and corrected; fake backend now exercises that keyword. Mac FFmpeg test is skipped because ffmpeg is not installed there; actual Pi FFmpeg ablation ran separately. No Mac training or new model download. Artifacts remain outside git under the external Pi-pipeline output folder: camera_results, additional_results, practice_off/scored, opencv_sustained_results and recording_sustained_results, each with source/input hashes and thermal records.
+
 - Calibration follow-up execution verified on the same dedicated Colab CPU: the SDK accepts explicit batch_size=1/calibset_size=500 and reports **Using dataset with 500 entries for calibration**. This confirms the flag-semantics fix, not completion or improved accuracy. New cal500 run remains in progress; the validated 64-entry artifact is retained. After rebasing the fix onto current main (including Pi pipeline and camera-correction work), the combined suite passes **289 tests, 6 skipped**.
+
+After integrating main5b23a4c calibration-count fixes into the async pipeline follow-up: **297 passed,7 skipped** on Darwin arm64 CPU, one existing pandas warning. Compiler source/tests retained exactly from main; runtime pipeline measurements remain the labeled original64-entry HEF runs.
+
+## 2026-11-21 — native-size720p HUD readability
+
+The radar was drawn at300×210px on the1080p source and then shrunk to200×140px by720p encoding, making its legend hard to read. The rendering copy now resizes first; observed boxes use an explicit pixel scale while radar view corners and tracker states retain original source coordinates. The resulting720p HUD is300×210px, legend font0.42 and IDs0.4. Original CNN inputs, detections, tracking transforms and six-column output are retained.
+
+Actual Pi5/Hailo8 with retained64-entry HEF, same camera-off/OpenCV/async4 settings: a150-frame hard-video720p recording decoded all150frames at1280×720. Its MOT is byte-identical to the first150-frame prefix of the pre-change full hard reference (SHA256 `c3a10dd2ba21c49b695a5580463ecb52e7d23d0e258a4eb50b12662f1b833f04`). Native-size frame80 visually inspected: legend and IDs readable. Existing pipeline regressions15passed; full Darwin arm64 suite297passed7skipped, one existing pandas warning. Short rendering QA only; no sustained throughput rerun. External evidence: hud_results/validation.json, hard150.mp4 and frame80.png in the Pi-pipeline output directory. Pi lock released afterwards.
 
 ## Camera-mode parity on saved practice detections
 
@@ -452,3 +476,35 @@ Complete-loop FPS easy/medium/hard:weight0 **83.08/83.06/73.48**,weight2 **82.13
 
 ## 2026-11-21 — Motion deployment gate preserves baseline
 Darwin arm64 CPU existing suite413passed4skipped after restoring defaultmotionweight0 and making the existing feature benchmark/tests explicitly select2. New default reproduces all3 previous explicit0 cached832MOTs byte for byte. Small existing crossing CLI smoke (30FPS,seed8,one scenario) still exercises opt-in2 and gives2→0switches; this is a smoke, not a new synthetic generalization study. Source change is the default field only; actual Pi evidence remains the separate six-run tracker substitution in docs/PI_MAIN_MOTION_AB.md, not an integrated-runtime hardware claim.
+
+## 2026-11-21 — PR23 runtime failure correctness
+
+Hardware: Mac Darwin arm64 CPU, Python 3.13; no Hailo device execution or training.
+Reproduced the failed-wait handle loss, masked primary exception and unsafe context
+release using an asynchronous fake runtime. New regressions retain strong references
+to the job, input array and configured context until successful completion; reject
+reuse/new detector opens during retention; and fence after forced shutdown before
+closing native contexts. A shared-deadline simulation verifies HailoRT 4.23's
+potential double-timeout wait cannot multiply the cleanup budget by slot count.
+
+Decoder reproduction: FFmpeg 7.1 differed from OpenCV's compressed-video pixels by
+one intensity level; FFmpeg 9.0 rejected removed -vsync in pipeline and benchmark
+paths. Modern passthrough replaces it in both. Compressed fixture allows only that
+one-level rounding difference; an independent random lossless BGR/FFV1 fixture
+still requires exact pixels, order and separately owned arrays. A 2 MiB stderr
+burst is drained with at most 16 KiB retained and 2000 diagnostic bytes reported.
+Other tests cover partial frames, descendant-held stderr, a trickling-frame absolute
+deadline, terminate/kill timeout and preservation of the primary exception.
+
+Full unchanged-base repository suite with each actual FFmpeg binary: **312 passed,
+2 skipped** (one existing pandas warning). The scope is runtime correctness; no
+new FPS, IDF1, MOTA or mAP measurement. Initial cleanup retains native owners when
+fences remain unresolved; no successful-release claim is made. Native SDK timeouts
+must be honored for the documented bounded waits. Original Pi models/results and
+OpenCV/inference/tracker defaults are unchanged.
+
+On Mac arm64, the integrated suite passed all 438 tests with FFmpeg 7.1 and all
+438 again with FFmpeg 9.0. Two caller regressions first reproduced a locked
+scratch file masking a cache error and a decoder shutdown failure overwriting
+previous outputs. Both now pass. Native Hailo timeout behavior has fake-device
+coverage. These host tests add no Pi speed or tracking measurement.

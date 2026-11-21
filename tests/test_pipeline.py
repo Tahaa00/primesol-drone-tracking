@@ -36,7 +36,7 @@ def fixture_cache(tmp_path, n=12, width=160):
 def test_cached_pipeline_matches_existing_tracker_and_records_video(tmp_path):
     source, cache = fixture_video(tmp_path), fixture_cache(tmp_path)
     output, baseline, demo = tmp_path/'tracks.txt', tmp_path/'baseline.txt', tmp_path/'demo.mp4'
-    summary = run_pipeline(source, output, cache=cache, demo=demo)
+    summary = run_pipeline(source, output, cache=cache, demo=demo, demo_height=60)
     replay_cache(cache, baseline, TrackerConfig())
     assert output.read_bytes() == baseline.read_bytes()
     assert summary['rows'] > 0
@@ -50,6 +50,7 @@ def test_cached_pipeline_matches_existing_tracker_and_records_video(tmp_path):
         count += 1
     cap.release()
     assert count == summary['frames'] == 12
+    assert summary['demo_size'] == [80,60]
 
 
 def test_bad_cache_cannot_replace_previous_output(tmp_path):
@@ -60,6 +61,56 @@ def test_bad_cache_cannot_replace_previous_output(tmp_path):
         run_pipeline(source, output, cache=cache)
     assert output.read_text() == 'keep previous evidence\n'
     assert not list(tmp_path.glob('*.partial'))
+
+
+def test_scratch_cleanup_error_preserves_pipeline_failure_and_closes_decoder(tmp_path, monkeypatch):
+    import run_pipeline as module
+    source, cache = fixture_video(tmp_path), fixture_cache(tmp_path, n=11)
+    output = tmp_path / 'tracks.txt'
+    output.write_text('previous result\n')
+    exits = []
+
+    class Decoder(module.VideoFrames):
+        def __exit__(self, exc_type, error, traceback):
+            exits.append(error)
+            return super().__exit__(exc_type, error, traceback)
+
+    unlink = Path.unlink
+
+    def refuse_scratch(path, *args, **kwargs):
+        if path == tmp_path / 'tracks.txt.partial':
+            raise PermissionError('scratch file is locked')
+        return unlink(path, *args, **kwargs)
+
+    monkeypatch.setattr(module, 'VideoFrames', Decoder)
+    monkeypatch.setattr(Path, 'unlink', refuse_scratch)
+    with pytest.raises(ValueError, match='longer') as failure:
+        run_pipeline(source, output, cache=cache)
+
+    assert exits == [failure.value]
+    assert any('scratch file is locked' in note for note in failure.value.__notes__)
+    assert output.read_text() == 'previous result\n'
+
+
+def test_decoder_shutdown_failure_preserves_published_outputs(tmp_path, monkeypatch):
+    import run_pipeline as module
+    source, cache = fixture_video(tmp_path), fixture_cache(tmp_path)
+    output, demo = tmp_path / 'tracks.txt', tmp_path / 'demo.mp4'
+    output.write_text('previous result\n')
+    demo.write_bytes(b'previous recording')
+
+    class Decoder(module.VideoFrames):
+        def __exit__(self, *args):
+            super().__exit__(*args)
+            raise RuntimeError('decoder shutdown failed')
+
+    monkeypatch.setattr(module, 'VideoFrames', Decoder)
+    with pytest.raises(RuntimeError, match='decoder shutdown failed'):
+        run_pipeline(source, output, cache=cache, demo=demo)
+
+    assert output.read_text() == 'previous result\n'
+    assert demo.read_bytes() == b'previous recording'
+    assert not list(tmp_path.glob('*.partial*'))
 
 
 def test_cache_metadata_mismatch_rejected(tmp_path):
@@ -184,7 +235,8 @@ def test_cli_hef_context_released_when_pipeline_fails(monkeypatch):
     import primesol.hailo_detect as adapter
     events=[]
     class Detector:
-        def __init__(self,path,classes):
+        def __init__(self,path,classes,inflight):
+            assert inflight==4
             assert path=='example.hef' and classes==[2]
         def __enter__(self): events.append('opened'); return self
         def __exit__(self,*args): events.append('closed')
@@ -201,3 +253,40 @@ def test_cli_hef_context_released_when_pipeline_fails(monkeypatch):
 def test_cli_rejects_mixed_hef_and_cache():
     with pytest.raises(SystemExit):
         main(['--source','video.mp4','--out','tracks.txt','--hef','example.hef','--cache','cache.npz'])
+
+
+@pytest.mark.parametrize('mode',['on','off'])
+def test_cache_camera_mode_matches_evaluator_and_delivers_correct_transform(tmp_path,monkeypatch,mode):
+    import run_pipeline as module
+    from primesol.skytrack import SkyTracker
+    source,cache=fixture_video(tmp_path),fixture_cache(tmp_path)
+    with np.load(cache) as archive: data={k:archive[k] for k in archive.files}
+    data['T'][:,0,2]=np.arange(12)*2.
+    data['blind'][5]=True
+    np.savez(cache,**data)
+    seen=[]
+    class ObservedTracker(SkyTracker):
+        def step(self,dets,transform,blind):
+            seen.append((transform.copy(),blind))
+            return super().step(dets,transform,blind)
+    monkeypatch.setattr(module,'SkyTracker',ObservedTracker)
+    output,baseline=tmp_path/'tracks.txt',tmp_path/'baseline.txt'
+    summary=run_pipeline(source,output,cache=cache,camera_correction=mode)
+    replay_cache(cache,baseline,TrackerConfig(),camera_correction=mode=='on')
+    assert output.read_bytes()==baseline.read_bytes()
+    assert summary['camera_correction']==mode
+    for i,(transform,blind) in enumerate(seen):
+        np.testing.assert_array_equal(transform,data['T'][i] if mode=='on' else np.eye(3)[:2])
+        assert blind==(bool(data['blind'][i]) if mode=='on' else False)
+
+
+def test_camera_off_does_not_run_stabilizer(tmp_path,monkeypatch):
+    import run_pipeline as module
+    class ForbiddenMotion:
+        def __init__(self,*args,**kwargs): raise AssertionError('CameraMotion should be bypassed')
+    class Model:
+        def predict(self,image,**kwargs): return [SimpleNamespace(boxes=None)]
+    monkeypatch.setattr(module,'CameraMotion',ForbiddenMotion)
+    summary=run_pipeline(fixture_video(tmp_path),tmp_path/'tracks.txt',model=Model())
+    assert summary['camera_correction']=='off'
+    assert summary['stage_ms']['stabilize']['mean']==0

@@ -1,9 +1,29 @@
+## 2026-11-21 16:38 · Checked the final pipeline with motion history off · Taha
+- **What:** Integrated the restored deployment default and linked the README to its measured Pi comparison.
+- **Why it matters:** The demo setup and its documentation now agree on the setting used for the stable-ID baseline.
+- **Proof:** All 438 tests passed on Mac arm64 with FFmpeg 7.1 and again with 9.0 after integrating the default change.
+- **Slide idea:** Pair the saved Pi score with the revision and setting used for that recording.
+- **Limit:** These integration tests ran on the host. The saved hardware measurements used their recorded revisions.
+
+## 2026-11-21 16:36 · Verified the saved Pi comparison alongside runtime fixes · Taha
+- **What:** Integrated the hardware report and independently re-scored all six recordings from its saved output.
+- **Why it matters:** The historical Pi comparison and the host cleanup tests answer different questions about the demo.
+- **Proof:** Pooled IDF1 reproduced at 0.800330 and 0.778664 for the two recorded settings. The combined Mac arm64 suite passed all 438 tests with FFmpeg 7.1.
+- **Slide idea:** Show identity scores beside the three clip names and identify the source revision.
+
 ## 2026-11-21 16:35 · Preserved explicit experimental reproduction · Taha (AI: Codex GPT-6)
 - **What:** Made historical cached-replay commands explicitly select both motion weights after the default changed.
 - **Why it matters:** Re-running a comparison must still test its two stated settings.
 - **Proof:** Independent source review and all 37 existing motion-history tests passed; benchmark explicitly enables weight2.
 - **Slide idea:** Show the controlled baseline and optional experiment as two explicit settings.
 - **Honest limits:** Documentation correction; no new accuracy or hardware measurement.
+
+## 2026-11-21 16:34 · Kept previous results when video cleanup fails · Taha
+- **What:** The pipeline closes its decoder and writer before publishing the recording and six-column output. A locked scratch file preserves the original error.
+- **Why it matters:** A failed recording cannot replace the previous demo during decoder shutdown.
+- **Proof:** Two failure cases reproduced before the caller fix and passed after it. All 438 host tests passed with FFmpeg 7.1 and again with 9.0 on Mac arm64.
+- **Slide idea:** Show the previous recording and the error reported by an interrupted run.
+- **Limit:** Hardware timeout recovery was exercised with a simulated device.
 
 ## 2026-11-21 16:34 · Kept experimental motion matching opt-in · Taha (AI: Codex GPT-6)
 - **What:** Restored the validated zero-weight deployment default and explicitly enabled motion history in its existing feature benchmark and tests.
@@ -18,6 +38,19 @@
 - **Proof:** Combined host suite411 passed,6 skipped; only documentation differs from main3106254.
 - **Slide idea:** Show the fixed deployed-detector identity result with its pinned source and model versions.
 - **Honest limits:** Full-current-main runtime validation is still a separate step.
+
+## 2026-11-21 16:29 · Safer runtime failure recovery · Taha (AI: Codex GPT-6)
+- **What:** Retained asynchronous buffers until confirmed completion and bounded decoder diagnostics and teardown.
+- **Why it matters:** A failed inference must preserve evidence and buffer ownership while the video demo reports a useful error.
+- **Proof:** Full host suite 312 passed, 2 skipped with both FFmpeg 7.1 and 9.0; failed-fence lifetime and exact lossless-pixel tests pass.
+- **Slide idea:** Show normal ordered inference beside a controlled failure that keeps buffers alive until safe cleanup.
+- **Honest limits:** Fake Hailo failure tests on Mac arm64; native Pi failure recovery and new throughput not measured.
+
+## 2026-11-21 16:29 · Preserved the Colab and cached-video checks in the Pi branch · Taha
+- **What:** Integrated the two latest reports and their regression tests into the Pi review branch.
+- **Why it matters:** Readers can trace each result to the model and tracker that produced it.
+- **Proof:** On Mac arm64, all 50 CNN and Colab resume tests passed. The combined suite passed 425 tests and reproduced the known decoder comparison failure.
+- **Slide idea:** Label each result with its recording, tracker revision and hardware.
 
 ## 2026-11-21 16:29 · Checked motion history with actual Hailo detections · Taha (AI: Codex GPT-6)
 - **What:** Compared the new tracker at two fixed motion settings in a copied Pi runtime while preserving the original comparison stage.
@@ -38,6 +71,12 @@
 - **Proof:** All three prediction files are byte-identical; pooled IDF1 0.780364, seven switches; 406 host tests passed, four skipped.
 - **Slide idea:** Show fixed-input parity beside the separate pending current-main Pi check.
 - **Honest limits:** Cached 832-pixel detections on Mac CPU, not new Hailo inference or independent held-out evidence.
+
+## 2026-11-21 16:22 · Connected Pi results to the tested tracker revision · Taha
+- **What:** Reconciled the original Pi pipeline records with the calibration, CNN and motion-history reports on main.
+- **Why it matters:** The original Pi measurements predate the tracker update in PR #27.
+- **Proof:** On Mac arm64 with FFmpeg 7.1, the combined suite passed 418 tests and reproduced the known decoder pixel comparison failure.
+- **Slide idea:** Identify the tracker revision beside the measured throughput.
 
 ## 2026-11-21 16:21 · Verified CNN exports and safe Colab resume · Taha (AI: Codex GPT-6)
 - **What:** preserved the trained CNN checkpoint, fixed CPU export comparisons and restored completed models before fresh Colab runs.
@@ -123,6 +162,20 @@
 - **Proof:** The CLI and direct replay produced identical files with a missing map directory. The combined Mac arm64 suite passed 366 tests.
 - **Slide idea:** Show the baseline run beside its recorded settings.
 
+## 2026-11-21 15:42 · Readable radar at recording size · Taha (AI: Codex GPT-6)
+- **What:** Draw the HUD at encoded resolution while projecting original tracking coordinates into the rendering copy.
+- **Why it matters:** IDs and the radar legend stay readable in the720p presentation backup.
+- **Proof:** Actual Pi150-frame720p clip decoded fully; MOT bytes match the previous reference exactly;297 host tests passed.
+- **Slide idea:** Show the readable300×210px radar beside the source-coordinate tracking evidence.
+- **Honest limits:** Short visual validation; sustained figures remain the earlier measured runs.
+
+## 2026-11-21 15:31 · Kept compiler fixes with the real-time pipeline · Taha (AI: Codex GPT-6)
+- **What:** Reconciled the latest calibration-count fix with the ordered Pi pipeline and preserved both result records.
+- **Why it matters:** New calibration experiments can use the validated pipeline without losing the deployed model baseline.
+- **Proof:** Combined host suite:297 passed,7 skipped; compiler files exactly match current main.
+- **Slide idea:** Keep the original model baseline beside the separately labeled500-entry experiment.
+- **Honest limits:** All published pipeline measurements here still use the original64-entry HEF.
+
 ## 2026-11-21 15:29 · Matched the tracker’s practice replay outputs · Taha (AI: Codex GPT-6)
 - **What:** The offline evaluation and demo commands keep the experimental cloud off by default.
 - **Why it matters:** The team can reproduce the IDs and boxes shown in a replay.
@@ -136,6 +189,13 @@
 - **Proof:** Linux AMD EPYC CPU: 64 new tests passed; 100 exhaustive matching comparisons; 270 sequences, 31,230 frames.
 - **Slide idea:** show steady motion beside crowded crossings with IDF1 0.991 versus 0.326.
 - **Honest limits:** synthetic inputs only; full suite has 3 failures and 3 skips; no real-video or Pi accuracy claim.
+
+## 2026-11-21 15:28 · Complete Pi pipeline runs above video rate · Taha (AI: Codex GPT-6)
+- **What:** Added ordered async Hailo inference, explicit camera mode and a 720p radar backup without changing submitted coordinates.
+- **Why it matters:** The complete custom detector and identity pipeline can process recorded video faster than its 30 FPS source rate.
+- **Proof:** Pi actual default:73.9–83.6FPS across three clips; hard720p backup34.0FPS; pooled IDF1 0.738; sustained recording39.48FPS over126s;295 tests passed.
+- **Slide idea:** Play the hard-video backup beside measured throughput and the six-column identity evidence.
+- **Honest limits:** CNN/cloud off; original64-entry calibration HEF; three practice videos; soft temperature limit appeared in sustained tests.
 
 ## 2026-11-21 15:17 · Confirmed the SDK uses all requested calibration images · Taha (AI: Codex GPT-6)
 - **What:** validated the calibration-count fix on the real CPU compiler while preserving the deployed 64-entry model.
@@ -177,7 +237,7 @@
 - **Proof:** The combined Mac test suite passed 288 tests and skipped four.
 - **Slide idea:** Show the detector benchmark beside the full tracking measurement.
 
-## 2026-11-21 15:20 · Hailo detector reaches the complete tracking pipeline · Taha (AI: Codex GPT-6)
+## 2026-11-21 15:05 · Hailo detector reaches the complete tracking pipeline · Taha (AI: Codex GPT-6)
 - **What:** Added an optional compiled Hailo detector to the existing video, stabilization, identity and radar command.
 - **Why it matters:** Measures the complete custom detector path rather than borrowing an accelerator-only benchmark.
 - **Proof:** Pi 5 + Hailo-8, full medium 713 frames: 17.776 FPS, IDF1 0.830409, MOTA 0.903101, 6 switches; Mac suite 266 passed, 2 skipped.

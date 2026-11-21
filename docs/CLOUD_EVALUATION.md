@@ -1,5 +1,7 @@
 # Possibility cloud integration: measured ablation
 
+Camera mode: all frozen A/B/C results below use the cached CameraMotion transforms (**camera correction on**). The ID-layer evaluator now defaults off; reproduce its corresponding baseline with `--camera-correction on`. `eval_cloud.py` continues using cached transforms. New off-default pipeline results are a separate comparison.
+
 2026-11-21. Hardware: Darwin 25.6.0 arm64 CPU; Python 3.13.15. CPU model unavailable in sandbox.
 
 **The possibility cloud makes re-entry recovery worse on these caches. Keep the no-cloud tracker for the live demo.** Pooled IDF1 falls from 0.720636 to 0.633149, ID switches increase from 4 to 10, and IDs increase from 9 to 20 (no map) or 18 (texture map). Neither B nor C improves any practice video IDF1. The conditional {0.5, 2.0} lambda search was therefore not run; there is no D winner.
