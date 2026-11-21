@@ -1,3 +1,10 @@
+## 2026-11-21 13:07 · Lost-drone possibility clouds · Taha (AI: Codex GPT-6)
+- **What:** lost drones keep weighted ghosts in stabilised sky coordinates; empty sky weakens them and returning detections receive probabilities for each lost ID, a new ID, or uncertainty.
+- **Why it matters:** track and monitor through camera motion and temporary disappearances, using established negative-information tracking theory.
+- **Proof:** Apple M3 Pro CPU, Python 3.13: 78 tests passed; 200-call means with 10 clouds × 256 ghosts and 10 candidates: step 1.347 ms, posterior 0.196 ms, texture map 0.108 ms.
+- **Slide idea:** show ghosts spreading outside the view, fading where the camera sees empty sky, and a returning box scored against lost IDs and a new ID.
+- **Honest limits:** synthetic validation only; live SkyTracker integration, probability calibration, tracking accuracy and Raspberry Pi timing are not measured.
+
 ## 2026-11-21 12:20 · One-command tracking baseline (ByteTrack + BoT-SORT) · Taha (AI: Codex gpt-6.1-sol wrote it, Claude Opus reviewed)
 - **What:** one command scores any YOLO weights with ByteTrack or BoT-SORT on the practice videos, or re-scores saved MOT files (`--score-dir`) so every teammate's numbers are comparable.
 - **Why it matters:** we can now prove each change improves stable IDs (IDF1, ID switches) and speed, instead of guessing.

@@ -15,5 +15,6 @@ Claim a task here **before** you start. One owner per task. Update when done or 
 | MOT / Hailo stack contracts | Taha | agent/fix-mot-hailo | in review (PR) | Scope: types, detector/tracker, run/export/eval scripts, tests/test_mot_format.py, README, AGENTS, DECISIONS, STATUS, RESULTS, LEARNINGS. |
 | MOT six-column default | Taha | agent/mot-6col | in review (PR) | Scope: types, run_tracker, eval_mot, tests/test_mot_format.py, README, AGENTS, DECISIONS, STATUS. Exactly 6 columns, no confidence, no `--cols` flag. |
 | Baseline weights evaluation | Taha | agent/baseline-eval | in review (PR) | Scope: scripts/baseline_eval.py, src/primesol/evaluation.py, tests/test_baseline_eval.py, README.md, PRESENTATION_LOG.md, tasks/baseline-eval.md, STATUS, RESULTS, LEARNINGS. User-authorized baseline evaluation. |
+| Possibility cloud (P1) | Taha | agent/possibility-cloud | done (defect fixes) | Scope: new cloud module/adapter, PD-map cache script, synthetic tests, .agent/cloud-report.md, PRESENTATION_LOG.md. Defects reproduced and fixed; full suite passes; live ID-layer and Pi validation pending; no commit or push. Scope also includes tests and required LEARNINGS/RESULTS records. |
 
 Lead (only one who merges): **Taha**
