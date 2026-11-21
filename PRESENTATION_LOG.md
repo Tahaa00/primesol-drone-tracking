@@ -1,3 +1,10 @@
+## 2026-11-21 14:06 · Measured cloud recovery before trusting it · Taha (AI: Codex gpt-6)
+- **What:** compared cloud-assisted identity recovery against the same tracker without cloud and made an offline radar-overlay demo.
+- **Why it matters:** measured evidence prevents false confidence when we track and monitor returning drones.
+- **Proof:** Darwin arm64 CPU: pooled IDF1 0.721 without cloud versus 0.633 with cloud; 4 versus 10 identity switches; 202 tests passed; docs/RESULTS.md and .agent/cloud_results.md.
+- **Slide idea:** show the hard-video radar overlay beside the honest ablation and a correct return rejected by the cloud.
+- **Honest limits:** cloud currently worsens recovery; only three practice videos, no live or Pi speed measurement, and identity probabilities are not calibrated.
+
 ## 2026-11-21 14:30 · Drone IDs survive close passes; reviewed and checked for overfitting · Taha (AI: Codex gpt-6.1-sol + Antigravity, reviewed by Claude)
 - **What:** sky-coordinate tracker with joint re-entry matching; cross-model review fixed 8 bugs (incl. two crossing drones being merged into one box); leave-one-video-out tuning check.
 - **Why it matters:** a drone that leaves and comes back keeps its ID, and two drones crossing both stay visible. That is what the CTOs will test with 5-10 drones.

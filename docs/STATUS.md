@@ -2,6 +2,8 @@
 
 Claim a task here **before** you start. One owner per task. Update when done or blocked.
 
+Cloud integration continuation (Taha, `agent/possibility-cloud`): done, ready for lead review. User-authorized scope: `scripts/cache_pd_maps.py`, new `scripts/eval_cloud.py`, `scripts/render_cloud_demo.py`, `tests/test_eval_cloud.py`, `.agent/cloud_results.md`, `.agent/codex-int.txt`, README index and required STATUS/RESULTS/LEARNINGS/presentation records. Protected tracker, stabilizer and existing evaluators remain read-only. Measured A/B/C pooled IDF1 0.721/0.633/0.633; cloud worsens recovery, no lambda search triggered. 202 tests passed; hard demo and CSV evidence complete. Continuation scope also includes publishing docs/CLOUD_EVALUATION.md, verifying existing measurements and producing a no-cloud radar backup. Original cloud commit pushed; git pull now succeeds; 202 tests passed; fresh A/B/C replay reproduced metric/count results; baseline_eval.py independently rescored A. Preparing review PR and no-cloud radar backup.
+
 | Task | Owner | Branch | State | Notes |
 |---|---|---|---|---|
 | T0 repo skeleton | Taha | main | done | |
