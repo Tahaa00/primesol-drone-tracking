@@ -42,7 +42,21 @@ Outputs per clip: `clip.mp4` (1920x1080, 30 fps, H.264), `gt.txt` (`frame,id,lef
 
 ## Measured results
 
-See `PRESENTATION_LOG.md` (newest entries) and the night report; numbers are filled in there as they are measured.
+Hardware: laptop, RTX 3050 Ti 4 GB (YOLO), CPU for the generator. Detector yolo26n fine-tuned 8 epochs, 960 px, batch 4, conf 0.25. Tracker `eval/tracker.py`.
+
+| test | real only | real + synthetic 1:1 |
+|---|---|---|
+| fold A, held-out medium clip, F1 (auto / N=2) | 0.946 / 0.944 | 0.933 / 0.935 |
+| fold A, IDF1 (auto / N=2) | 0.634 / 0.944 | 0.625 / 0.656 |
+| fold B, held-out hard clip (separate recording), F1 (auto / N=2) | 0.749 / 0.753 | 0.703 / 0.742 |
+| fold B, precision / recall (N=2) | 0.90 / 0.65 | 0.75 / 0.74 |
+
+Synthetic data did **not** improve F1 in either fold: it raised recall on the hard clip (0.65 → 0.74) but cost precision.
+
+- Generation: 64–73 ms/frame wall with 3–4 workers (12–17 clips per run).
+- Same pipeline on synthetic clips (real-only detector): fara_like 12 clips F1 0.937, IDF1 0.790 (real medium clip: F1 0.946). stress 6 clips F1 0.308 (fog clip 0.006, dark clips 0.07).
+- Realism (12 fara_like vs 3 real clips, KS): box width 0.09, speed 0.08 (median 12.5 px/frame both), contrast 0.20, sharpness 0.29 (synthetic blurrier). Real-vs-fake crop classifier (time split): accuracy 0.55, AUC 0.54 (≈ chance).
+- Ghost re-entry tracker (11 held-out synthetic clips, simulated detections): IDF1 0.892 vs 0.908 for nearest re-association, recovery 62 % vs 75 % → not adopted.
 
 ## Limits
 

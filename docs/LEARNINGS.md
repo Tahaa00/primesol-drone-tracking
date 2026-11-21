@@ -15,3 +15,4 @@ Dated one-liners. Append, never rewrite. Format: `- YYYY-MM-DD (who): lesson`
 
 ## This hackathon
 - 2026-11-21 (Taha): Annotated reading list (what each paper does, how it helps us, checked vs exists-only, claims found wrong) is in docs/research/PAPERS.md; collected findings (gaps, prior art) in docs/research/RESEARCH_REPORT.md.
+- 2026-11-21: synthetic copy-paste frames (1:1 with real) did not raise F1 on held-out real clips (0.946→0.933, 0.749→0.742); they raise recall but cost precision. Use the generator as a stress test, not as training data, until blur/sharpness match better. (synth night run)

@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 07:10 · Second training fold, failure map, realism re-check · Marc-Antoine (AI: Claude Opus 5.5, Claude Sonnet subagents)
+- **What:** trained real-only vs real+synthetic again with the hard clip (a separate recording) held out, ran the same detector+tracker on synthetic clips to get a failure map per condition, and re-ran the realism check.
+- **Why it matters:** tells the team where the tracker breaks (fog, dark sky, occlusion) and that synthetic data is a test tool for us, not a free accuracy gain.
+- **Proof:** hard clip F1 real only 0.749 vs real+synthetic 0.703 (auto) / 0.742 (N=2); recall 0.65 → 0.74, precision 0.90 → 0.75. Same pipeline: synthetic fara_like F1 0.937 vs real medium 0.946; stress F1 0.308, fog clip 0.006. Real-vs-fake classifier accuracy 0.55 (chance 0.5). yolo26n, RTX 3050 Ti. 24 tests pass.
+- **Slide idea:** failure map table (F1 by weather / brightness / occlusion) + "real vs synthetic score the same with the same pipeline".
+- **Honest limits:** 2 folds, 1 seed each; stress map has only 6 clips; synthetic drones are still blurrier than real ones.
 ## 2026-11-21 06:22 · Generator "ready to use" + first real-vs-synthetic training result · Marc-Antoine (AI: Claude Opus 5.5, Claude Sonnet subagents)
 - **What:** double-click `START_SYNTH.bat` (menu: make clips, preview, check labels, build assets), a plain-English `synth/README.md`, a label checker with contact sheet, progress lines and friendly errors; plus the first training test and the ghost-track result.
 - **Why it matters:** any teammate can make labelled stress clips in 3 steps; the training test tells us honestly whether synthetic data helps fara's detector.
