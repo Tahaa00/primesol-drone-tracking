@@ -1,3 +1,10 @@
+## 2026-11-21 19:55 · Make range01 compilation usable from a private repo · Tahaa00 (AI: Codex GPT-6)
+- **What:** added a Colab notebook that checks an uploaded compiler and re-optimizes run1 from ONNX with the forced class range.
+- **Why it matters:** makes the next track and monitor accuracy trial reproducible without private GitHub download failures.
+- **Proof:** Apple M3 Pro CPU:8 cells parse,4 log-validation cases checked;601 tests passed,7 skipped.
+- **Slide idea:** show verified500 calibration and forced[0,1] log lines beside the saved Drive artifact.
+- **Honest limits:** notebook not executed in Colab; new HEF recovery and compile time are not measured.
+
 ## 2026-11-21 19:54 · Repair run1 detector confidence without recompiling · Tahaa00 (AI: Codex GPT-6)
 - **What:** added an optional HEF-bound score remap fitted on training calibration images, preserving tracker defaults.
 - **Why it matters:** track and monitor with stronger identity evidence while retaining the existing compiled model.

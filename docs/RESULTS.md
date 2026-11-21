@@ -916,3 +916,14 @@ The .82/.35 multiplier below is **practice-derived diagnostic only, not deployab
 Raspberry Pi5 + Hailo8/HailoRT4.23 actual full-clip headless E2E (decode + four-slot inference/remap + unchanged tracker + MOT write, no rendering), one pass per clip with detection-cache capture: easy 82.785 FPS (511 frames/6.172643s), medium 82.386 FPS (713 frames/8.654364s), hard 71.420 FPS (1375 frames/19.252349s); pooled 76.263 FPS (2599 frames/34.079356s). All three live MOT files are byte-identical to remapped host replay. Finish temperatures temp=71.9'C,temp=77.4'C,temp=82.3'C. Pi idle, shared lock free, left powered on. Cached inference timings are not E2E throughput; no render throughput or independent generalization measured.
 
 Host regression: 601 passed,7 skipped on Apple M3 Pro CPU. Calibration unit coverage verifies monotonicity, bounds, score gating, unchanged geometry/class, HEF hash rejection, positive slope and known-curve fitting. No new dependency/model/data added; existing Ultralytics export remains AGPL-3.0. External score_d evidence retains paired predictions, config, transformed caches, scoring/returns JSON, live timings and byte comparison. Original raw cache retained unchanged. This is a no-recompile trial, not independent validation or automatic promotion over cal500.
+
+## Private-repo range01 compile notebook — 2026-11-21
+
+Apple M3 Pro CPU static validation: all8 Python cells parse; first cell uploads and
+checks the committed compiler SHA256, original Drive input IDs/checksums retained,
+fresh ONNX out-dir/opt0/compression0 verified. Four synthetic log cases: complete500
+with forced range accepted; wrong64, incomplete499/500, and missing range rejected.
+Full host suite601 passed/7 skipped. Existing run1 notebook unchanged byte for byte.
+No DFC compilation or new HEF was executed; range01 accuracy and compile time are
+not measured. Reuses existing separately supplied proprietary DFC3.34 bootstrap,
+with unchanged licence requirements; no model/data/dependency added.

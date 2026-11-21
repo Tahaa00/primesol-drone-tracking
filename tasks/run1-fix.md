@@ -9,3 +9,5 @@ Completed: 60 matched ONNX/Pi/reference frames isolate quantized confidence dist
 Continuation D: train-only paired score calibration with optional detector/CLI JSON, fitter/capture utilities/tests and offline/live practice evaluation; separate private-repo-safe range01 notebook. Two commits requested, PR42; tracker source/defaults excluded. Required README/STATUS/RESULTS/LEARNINGS/presentation updates authorized.
 
 Score remap complete: 500 train images/555 pairs, pooled IDF1 .809999/MOTA .805007,6 switches,14IDs,MOT F1 .896593,6/11 returns; actual Pi pooled76.263FPS with all3MOT bytes matching replay. Host601 passed/7 skipped. Default-off HEF-hash-bound config; no tracker changes.
+
+Range01 notebook complete: private-repo compiler upload/checksum, original Drive inputs, fresh500-entry ONNX optimization with range-log checks, Drive/browser export. Eight cells parse/four log scenarios validated; Colab execution pending. Original notebook unchanged.
