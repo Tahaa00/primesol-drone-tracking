@@ -2,6 +2,8 @@
 
 Claim a task here **before** you start. One owner per task. Update when done or blocked.
 
+Cloud integration continuation (Taha, `agent/possibility-cloud`): done, ready for lead review. User-authorized scope: `scripts/cache_pd_maps.py`, new `scripts/eval_cloud.py`, `scripts/render_cloud_demo.py`, `tests/test_eval_cloud.py`, `.agent/cloud_results.md`, `.agent/codex-int.txt`, README index and required STATUS/RESULTS/LEARNINGS/presentation records. Protected tracker, stabilizer and existing evaluators remain read-only. Measured A/B/C pooled IDF1 0.721/0.633/0.633; cloud worsens recovery, no lambda search triggered. 202 tests passed; hard demo and CSV evidence complete. Continuation scope also includes publishing docs/CLOUD_EVALUATION.md, verifying existing measurements and producing a no-cloud radar backup. Original cloud commit pushed; git pull now succeeds; 202 tests passed; fresh A/B/C replay reproduced metric/count results; baseline_eval.py independently rescored A. Preparing review PR and no-cloud radar backup.
+
 | Task | Owner | Branch | State | Notes |
 |---|---|---|---|---|
 | T0 repo skeleton | Taha | main | done | |
@@ -16,6 +18,7 @@ Claim a task here **before** you start. One owner per task. Update when done or 
 | MOT / Hailo stack contracts | Taha | agent/fix-mot-hailo | in review (PR) | Scope: types, detector/tracker, run/export/eval scripts, tests/test_mot_format.py, README, AGENTS, DECISIONS, STATUS, RESULTS, LEARNINGS. |
 | MOT six-column default | Taha | agent/mot-6col | in review (PR) | Scope: types, run_tracker, eval_mot, tests/test_mot_format.py, README, AGENTS, DECISIONS, STATUS. Exactly 6 columns, no confidence, no `--cols` flag. |
 | Baseline weights evaluation | Taha | agent/baseline-eval | in review (PR) | Scope: scripts/baseline_eval.py, src/primesol/evaluation.py, tests/test_baseline_eval.py, README.md, PRESENTATION_LOG.md, tasks/baseline-eval.md, STATUS, RESULTS, LEARNINGS. User-authorized baseline evaluation. |
+| Possibility cloud (P1) | Taha | agent/possibility-cloud | done (defect fixes) | Scope: new cloud module/adapter, PD-map cache script, synthetic tests, .agent/cloud-report.md, PRESENTATION_LOG.md. Defects reproduced and fixed; full suite passes; live ID-layer and Pi validation pending; no commit or push. Scope also includes tests and required LEARNINGS/RESULTS records. |
 | CNN branch filter | Taha | agent/cnn-filter | ready for lead (uncommitted) | User-authorized scope: branchfilter.py, cnn_model.py, cnn_make_patches.py, cnn_train.py, eval_branchfilter.py, test_branchfilter.py; task/report plus README, STATUS, RESULTS, LEARNINGS and PRESENTATION_LOG. 58 tests passed; 200-image/split mining, one-epoch three/one-frame training and easy-video 150-frame eval passed on Mac arm64 CPU. Full training/Pi/Hailo pending. No commits or pushes. Protected ID-layer and shared interface files unchanged. |
 
 | ID-recovery layer (sky tracker) | Taha | agent/id-layer | done; follow-up ready for lead review | Scope: skytrack, eval_idlayer, test_skytrack, PRESENTATION_LOG, STATUS, RESULTS, LEARNINGS, .agent/idlayer reports. Mac arm64 CPU practice: IDF1 0.743, MOTA 0.784, 2 IDSW, 9 IDs; extra 8 IDs/12 re-entries; 105 tests passed. ReentryTerm lifecycle and three shared knobs documented. Cache/stabilizer untouched. No commit. |
@@ -34,3 +37,5 @@ CNN speed follow-up by Taha on `agent/cnn-filter` (ready for lead, uncommitted):
 End-to-end pipeline (Taha, `task/end-to-end`): ready for lead review. Scope: new scripts/run_pipeline.py, tests/test_pipeline.py, tasks/end-to-end.md; optional cloud modules/tests from existing cloud commit, README and required presentation/results/learnings records. Existing tracker, stabilizer and demo path stay unchanged. Cloud disabled by default; CNN requires frozen validation model card.
 
 End-to-end validation: Darwin arm64 CPU, 241 passed / 2 skipped; all-three-video cached pooled IDF1 0.720636, MOTA 0.781085, 4 switches; full hard radar backup decoded 1,375 frames; actual YOLO 150-frame CPU inference smoke wrote 194 rows. CNN/cloud default off; Hailo backend pending.
+
+Cloud/pipeline branch reconciliation: retained both sets of documentation and newer aligned PD utility. Combined suite: 249 passed, 2 skipped on Darwin arm64 CPU. Cloud source/adapter and PD utility byte-identical to the cloud review branch.

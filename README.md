@@ -39,6 +39,13 @@ Options: `--tracker configs/bytetrack_drone.yaml --out runs/baseline/example --i
 
 Implementation: [scripts/baseline_eval.py](scripts/baseline_eval.py), [src/primesol/evaluation.py](src/primesol/evaluation.py). Regression tests: [tests/test_baseline_eval.py](tests/test_baseline_eval.py). Task: [tasks/baseline-eval.md](tasks/baseline-eval.md).
 
+## Possibility-cloud measurement and offline demo
+
+[scripts/eval_cloud.py](scripts/eval_cloud.py) reuses detection/camera caches and the existing scorer. It accepts the ID-layer evaluator's inputs plus `--cloud-weight` (default 1), `--pd-maps DIR` and `--no-cloud`; outputs are six-column MOT, per-sequence decision CSVs and `results.json`. The cloud adds a lost-ID cost to the existing tracker; its new-ID posterior is diagnostic. Use `--no-gt` for unlabelled caches.
+
+[scripts/cache_pd_maps.py](scripts/cache_pd_maps.py) skips preview videos and accepts `--cache-dir DIR` to validate source FPS, dimensions and frame counts against detection caches. Maps include frame alignment metadata and stay outside the repository. [scripts/render_cloud_demo.py](scripts/render_cloud_demo.py) takes `--video`, `--cache`, `--pd-maps` and `--out` for an offline 720p overlay with ID/confidence boxes, weighted lost-ID ghosts, one-second re-entry labels and a sky-coordinate radar. Drawing is outside tracker timing.
+
+[tests/test_eval_cloud.py](tests/test_eval_cloud.py) covers weighting, per-frame normalized PD delivery, alignment rejection, decision truth and baseline equivalence. Measured ablations are recorded in [docs/RESULTS.md](docs/RESULTS.md); the detailed [evaluation report](docs/CLOUD_EVALUATION.md) records CSV evidence and calibration. Large raw artifacts remain local and are not bundled with the PR. Current measurements show worse identity recovery with cloud enabled; keep the no-cloud default.
 ## CNN branch filter
 
 A small post-YOLO checker gives each box a drone probability using three aligned grayscale frames. Runtime: [branchfilter.py](src/primesol/branchfilter.py); training-only network: [cnn_model.py](src/primesol/cnn_model.py). The [task](tasks/cnn-filter.md) lists the scope and acceptance checks. Synthetic regressions: [test_branchfilter.py](tests/test_branchfilter.py).
