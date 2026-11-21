@@ -1,4 +1,4 @@
-"""Cached-detection re-entry experiment; 24 fixed settings, two capture groups.
+"""Cached-detection re-entry experiment; 29 fixed settings, two capture groups.
 
 No detector, GT crops, training or per-video settings. Embeddings are memoized
 by video/model hashes + frame/box; logical inference calls are still counted.
@@ -31,39 +31,53 @@ def sha(path):
 
 
 def grid():
-    # Registered before scoring. 3 gate/lifetime x 2 confirmation x 4 weights.
-    return [dict(lost_expire_s=life, reentry_gate_growth=growth,
-                 confirm_s=hold, appearance_weight=weight)
-            for (life, growth), hold, weight in itertools.product(
-                [(20., 0.), (60., 0.), (60., .5)], [.10, .033], [0., 1., 3., 6.])]
+    # Fixed round-two grid: 1 baseline + 24 tie settings + 2 weak + 1 size + 1 combination.
+    configs = [{}]
+    configs += [dict(appearance_tiebreak=dict(margin=m, weight=w, pooling=p))
+                for m, p, w in itertools.product([.05, .2, .5],
+                    ['centroid', 'nearest'], [0., .1, .25, .5])]
+    configs += [dict(low_revive_score=s) for s in [.25, .35]]
+    configs += [dict(revival_size_gate=5.)]
+    configs += [dict(appearance_tiebreak=dict(margin=.2, weight=.25, pooling='nearest'),
+                     low_revive_score=.25, revival_size_gate=5.)]
+    return configs
 
 
 class ReplayAppearance:
-    def __init__(self, video, model, out, width, height):
+    def __init__(self, video, model, out, width, height, input_size=224):
         self.cap = cv2.VideoCapture(str(video))
         self.video = video
         self.shape = (height, width, 3)
         self.frame = 0
         self.calls = 0
-        self.engine = DINOAppearance(model)
+        self.engine = DINOAppearance(model, input_size)
         self.memo_path = out / (sha(video)[:16] + '_' + sha(model)[:16] + '.npz')
         self.memo = {}
         if self.memo_path.exists():
             with np.load(self.memo_path) as data:
                 self.memo = {k: data[k] for k in data.files}
         self.decoded_frame = -1
+        self.call_frames = []
         self.pixels = None
 
+    def defer(self, frame, box):
+        number = self.frame
+        return lambda: self.at(number, box)
+
     def __call__(self, frame, box):
+        return self.at(self.frame, box)
+
+    def at(self, number, box):
         self.calls += 1
-        key = str(self.frame) + '_' + hashlib.sha256(np.asarray(box, np.float64).tobytes()).hexdigest()
+        self.call_frames.append(self.frame)
+        key = str(number) + '_' + hashlib.sha256(np.asarray(box, np.float64).tobytes()).hexdigest()
         if key not in self.memo:
-            if self.decoded_frame != self.frame:
-                self.cap.set(cv2.CAP_PROP_POS_FRAMES, self.frame - 1)
+            if self.decoded_frame != number:
+                self.cap.set(cv2.CAP_PROP_POS_FRAMES, number - 1)
                 ok, self.pixels = self.cap.read()
                 if not ok or self.pixels.shape != self.shape:
-                    raise ValueError(f'Cannot read source frame {self.frame}: {self.video.name}')
-                self.decoded_frame = self.frame
+                    raise ValueError(f'Cannot read source frame {number}: {self.video.name}')
+                self.decoded_frame = number
             self.memo[key] = self.engine(self.pixels, box)
         return self.memo[key]
 
@@ -75,9 +89,10 @@ class ReplayAppearance:
 def replay(cache, output, config, appearance, tracker_class=SkyTracker):
     data = load_cache(cache)
     tracker = tracker_class(float(data['fps']), int(data['width']), int(data['height']), config,
-                            **({'appearance': appearance} if config.appearance_weight else {}))
+                            **({'appearance': appearance} if config.appearance_enabled else {}))
     if appearance:
         appearance.calls = 0
+        appearance.call_frames = []
     order = np.argsort(data['frame_index'], kind='stable')
     dets = np.column_stack([data['boxes'][order], data['scores'][order]])
     cuts = np.searchsorted(data['frame_index'][order], np.arange(1, int(data['n_frames']) + 2))
@@ -86,12 +101,13 @@ def replay(cache, output, config, appearance, tracker_class=SkyTracker):
             if appearance:
                 appearance.frame = i + 1
             tracks = tracker.step(dets[cuts[i]:cuts[i+1]], IDENTITY,
-                                  **({'frame_bgr': appearance} if config.appearance_weight else {}))
+                                  **({'frame_bgr': appearance} if config.appearance_enabled else {}))
             for track in tracks:
                 line = track.to_mot(img_w=int(data['width']), img_h=int(data['height']))
                 if line:
                     f.write(line + '\n')
-    return dict(calls=appearance.calls if config.appearance_weight else 0,
+    return dict(calls=appearance.calls if config.appearance_enabled else 0,
+                call_frames=appearance.call_frames if config.appearance_enabled else [],
                 frames=int(data['n_frames']))
 
 
@@ -121,6 +137,7 @@ def main():
     parser.add_argument('--model', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--baseline-source', type=Path)
+    parser.add_argument('--input-size', type=int, default=112, choices=[112,126,224])
     parser.add_argument('--threads', type=int, default=4)
     args = parser.parse_args()
     cv2.setNumThreads(args.threads)
@@ -128,14 +145,14 @@ def main():
     configs = grid()
     protocol = dict(groups=['easy+medium', 'hard'], configs=configs,
                     selection='Max same-ID returns subject to training-group IDF1 >= baseline; then IDF1, fewer FP, grid order',
-                    frozen_rule='Use easy+medium-selected candidate; defaults remain baseline unless both held-out directions improve returns without IDF1 loss.',
+                    frozen_rule='Freeze easy+medium-selected candidate; promote only if pooled returns improve, pooled IDF1 does not fall and neither held-out direction loses returns or IDF1.',
                     event=dict(min_gap=15, before_window=30, return_window=60, iou=.5))
     (args.out / 'protocol.json').write_text(json.dumps(protocol, indent=2))
     sequences = [s for s in discover_videos(args.videos) if (args.cache_dir / (s[0] + '.npz')).exists()]
     features = {}
     for name, video, gt in sequences:
         d = load_cache(args.cache_dir / (name + '.npz'))
-        features[name] = ReplayAppearance(video, args.model, args.out, int(d['width']), int(d['height']))
+        features[name] = ReplayAppearance(video, args.model, args.out, int(d['width']), int(d['height']), args.input_size)
     baseline_class = None
     if args.baseline_source:
         spec = importlib.util.spec_from_file_location('primesol.original_skytrack', args.baseline_source)
@@ -183,8 +200,24 @@ def main():
                 baseline=results[0]['groups'][test], held_out=chosen['groups'][test],
                 return_rows=[{k:r[k] for k in ['clip','same_id','reentries']} for r in chosen['rows'] if r['clip'] != 'OVERALL'])
         (args.out / 'logo.json').write_text(json.dumps(logo, indent=2))
+        candidate = select(results, 'easy+medium')
+        baseline = results[0]
+        def returns(row, group):
+            return sum(r['same_id'] for r in row['rows'] if r['clip'] != 'OVERALL'
+                       and (r['clip'].endswith('_hard') == (group == 'hard')))
+        promote = (candidate['rows'][-1]['same_id'] > baseline['rows'][-1]['same_id']
+                   and candidate['rows'][-1]['idf1'] >= baseline['rows'][-1]['idf1'] - 1e-12)
+        for train, test in [('easy+medium', 'hard'), ('hard', 'easy+medium')]:
+            chosen = select(results, train)
+            promote &= (chosen['groups'][test]['idf1'] >= baseline['groups'][test]['idf1'] - 1e-12
+                        and returns(chosen, test) >= returns(baseline, test))
+        frozen = candidate if promote else baseline
+        (args.out / 'adoption.json').write_text(json.dumps(dict(promoted=bool(promote),
+            selected_index=candidate['index'], frozen_index=frozen['index'],
+            frozen_config=frozen['config']), indent=2))
+
         (args.out / 'manifest.json').write_text(json.dumps(dict(hardware=platform.platform() + ' CPU', threads=args.threads,
-            model_sha256=sha(args.model), cache_sha256={p.name:sha(p) for p in args.cache_dir.glob('*.npz')},
+            input_size=args.input_size, model_sha256=sha(args.model), cache_sha256={p.name:sha(p) for p in args.cache_dir.glob('*.npz')},
             inference_ms=[t for f in features.values() for t in f.engine.durations_ms]), indent=2))
     finally:
         for feature in features.values():

@@ -303,5 +303,5 @@ no model preprocessing, inference scores or tracking parameters change here.
 
 Final integrated actual-Pi evidence: [PI_INTEGRATED_VALIDATION.md](docs/PI_INTEGRATED_VALIDATION.md). Exact-main9ea all-three inference preserves the selected MOT bytes; full hard720 backup records at36.809FPS. The paired [one-frame CNN report](docs/CNN_F1_PI_AB.md) records why CNN remains off. Scope: [final validation task](tasks/pi-final-validation.md).
 
-- [Re-entry appearance experiment](docs/REENTRY_APPEARANCE.md): rejected deployment candidates, grouped validation and opt-in runtime.
+- [Re-entry appearance experiment](docs/REENTRY_APPEARANCE.md): rejected deployment candidates, grouped validation and opt-in runtime. Round 2 adds 29 cal500 configs, lazy tie-only inference, weak LOST revival and conditional size gating; both LOGO directions retain baseline.
 - Re-entry implementation: [appearance runtime](src/primesol/appearance.py), [export](scripts/export_reentry_appearance.py), [cached experiment](scripts/eval_reentry_appearance.py), [frozen config](configs/reentry_appearance.json), [tests](tests/test_reentry_appearance.py), [task](tasks/reentry-recovery.md).

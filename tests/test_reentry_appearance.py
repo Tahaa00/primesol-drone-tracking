@@ -158,3 +158,116 @@ def test_main_default_cache_bytes(cache, tmp_path, monkeypatch):
     monkeypatch.setattr(eval_idlayer,'SkyTracker',module.SkyTracker)
     eval_idlayer.replay_cache(cache,original,module.TrackerConfig())
     assert current.read_bytes() == original.read_bytes()
+
+
+def tie_tracker(pooling='nearest', weight=0., margin=.2):
+    calls = []
+    tracker = SkyTracker(30, 200, 120,
+        TrackerConfig(appearance_tiebreak=dict(margin=margin, weight=weight, pooling=pooling)),
+        appearance=lambda *a: calls.append(1) or np.array([0., 1.]))
+    tracker._appearance_frame = FRAME
+    return tracker, calls
+
+
+def test_tie_is_lazy_on_visible_frames_and_single_lost_candidate():
+    tracker, calls = tie_tracker()
+    for i in range(40):
+        tracker.step(np.array([[30,30,50,50,.9]]), T, frame_bgr=FRAME)
+    assert not calls
+    assert 0 < len(tracker.tracks[0].appearance_gallery) <= 5
+    a, q = state(40,0,1), state(42,1)
+    a.appearance_gallery = deque([lambda: pytest.fail('single candidate embedded')])
+    tracker.tracks = [a,q]
+    tracker._confirm([q], ReentryContext(31,1.1,30,200,120,T,False,frozenset()))
+    assert q.track_id == 1
+    assert not calls
+
+
+@pytest.mark.parametrize('pooling', ['nearest', 'centroid'])
+@pytest.mark.parametrize('weight', [0., .1, .25, .5])
+def test_near_ties_use_appearance_after_gates_only(pooling, weight):
+    tracker, calls = tie_tracker(pooling, weight)
+    a,b,q = state(40,0,1), state(41,0,2), state(40,1)
+    gallery_calls = []
+    a.appearance_gallery = deque([lambda: gallery_calls.append(1) or np.array([1.,0.])])
+    b.appearance_gallery = deque([np.array([0.,1.])])
+    costs = np.array([[.60,.61,3.]])
+    tracker._tie_costs(costs,[q],[a,b])
+    assert costs[0,1] < costs[0,0]
+    assert len(calls) == len(gallery_calls) == 1
+    tracker._tie_costs(np.array([[.6,2.,3.]]),[state(40,1)],[a,b])
+    assert len(calls) == 1
+    # Impossible physical edge cannot be admitted by appearance.
+    costs = np.array([[np.inf,.61,3.]])
+    tracker._tie_costs(costs,[state(40,1)],[a,b])
+    assert np.isinf(costs[0,0]) and len(calls) == 1
+
+
+def test_nearest_gallery_and_centroid_can_disagree():
+    costs = []
+    for pooling in ['nearest', 'centroid']:
+        tracker, _ = tie_tracker(pooling)
+        a,b,q = state(40,0,1),state(41,0,2),state(40,1)
+        a.appearance_gallery = deque([np.array([0.,1.]),np.array([1.,0.]),np.array([1.,0.])])
+        b.appearance_gallery = deque([np.array([.6,.8])])
+        c = np.array([[.6,.61,3.]])
+        tracker._tie_costs(c,[q],[a,b])
+        costs.append(np.argmin(c[0,:2]))
+    assert costs == [0,1]
+
+
+@pytest.mark.parametrize('threshold',[.25,.35])
+def test_weak_revival_cannot_birth_or_bypass_physical_gate(threshold):
+    tracker = SkyTracker(30,200,120,TrackerConfig(low_revive_score=threshold,confirm_s=0))
+    weak = np.array([[30,30,50,50,threshold]])
+    assert tracker.step(weak,T) == []
+    assert tracker.ids_created == 0 and not tracker.tracks
+    assert len(tracker.step(np.array([[30,30,50,50,.9]]),T)) == 1
+    for _ in range(10):
+        tracker.step(np.empty((0,5)),T)
+    assert tracker.tracks[0].status == 'lost'
+    assert tracker.step(np.array([[30,30,230,230,threshold]]),T) == []
+    got = tracker.step(weak,T)
+    assert len(got) == 1 and got[0].track_id == 1
+    assert tracker.ids_created == 1
+
+
+def test_conditional_size_gate_needs_long_gap_or_clipping():
+    old,q = state(40,0,1),state(42,.5)
+    q.size *= 4.18
+    tracker = SkyTracker(30,200,120,TrackerConfig(revival_size_gate=5))
+    ctx = ReentryContext(31,1.,30,200,120,T,False,frozenset())
+    assert np.isinf(tracker._reentry_cost(old,q,ctx))
+    assert np.isfinite(tracker._reentry_cost(old,q,ReentryContext(91,3.,30,200,120,T,False,frozenset())))
+    q.appearance_box[0] = 0
+    assert np.isfinite(tracker._reentry_cost(old,q,ctx))
+    q.size *= 2
+    assert np.isinf(tracker._reentry_cost(old,q,ctx))
+
+
+def test_new_controls_validate_and_small_crop():
+    for options in [dict(low_revive_score=.5),dict(low_revive_score=-1),
+                    dict(revival_size_gate=2),dict(revival_size_gate=float('nan')),
+                    dict(appearance_tiebreak=dict(margin=0,weight=.1,pooling='nearest'))]:
+        with pytest.raises(ValueError):
+            TrackerConfig(**options)
+    assert appearance_blob(FRAME,[30,30,50,50],112).shape == (1,3,112,112)
+
+
+
+def test_two_queries_competing_for_one_lost_id_are_ranked():
+    tracker, _ = tie_tracker()
+    a,q,r = state(40,0,1),state(40,1),state(41,1)
+    a.appearance_gallery = deque([np.array([0.,1.])])
+    q.appearance_query, r.appearance_query = np.array([1.,0.]),np.array([0.,1.])
+    costs = np.array([[.6,3.,np.inf],[.61,np.inf,3.]])
+    tracker._tie_costs(costs,[q,r],[a])
+    assert costs[1,0] < costs[0,0]
+
+
+def test_weak_joint_assignment_never_duplicates_lost_id():
+    tracker = SkyTracker(30,200,120,TrackerConfig(low_revive_score=.25,confirm_s=0))
+    tracker.step(np.array([[30,30,50,50,.9]]),T)
+    for _ in range(10):tracker.step(np.empty((0,5)),T)
+    got = tracker.step(np.array([[30,30,50,50,.3],[60,30,80,50,.3]]),T)
+    assert len(got) == 1 and got[0].track_id == 1 and tracker.ids_created == 1

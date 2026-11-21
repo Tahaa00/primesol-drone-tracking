@@ -1,3 +1,10 @@
+## 2026-11-21 17:33 · Tested targeted return recovery · Taha (AI: Codex GPT-6)
+- **What:** tested three optional recovery rules and smaller appearance crops on cached detections.
+- **Why it matters:** tracking and monitoring retains the proven baseline when an extra counted return hides worse identity accuracy.
+- **Proof:** Apple M3 Pro CPU: 29 configs; frozen4/11 returns, IDF1 .800330; 112px forward24.892ms; 459 tests passed,6 skipped; docs/REENTRY_APPEARANCE.md.
+- **Slide idea:** show the scorer's extra return beside its global IDF1 loss and the retained baseline.
+- **Honest limits:** two reused capture groups, no Pi appearance timing; all additions remain opt-in.
+
 ## 2026-11-21 17:19 · Tested appearance for returning IDs · Taha (AI: Codex GPT-6)
 - **What:** added an optional appearance cost and tested retention, hold and gating on cached detections.
 - **Why it matters:** tracking and monitoring keeps its proven baseline when extra evidence worsens identity consistency.

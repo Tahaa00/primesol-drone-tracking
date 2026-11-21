@@ -28,15 +28,16 @@ def main():
     parser.add_argument('--checkpoint', required=True)
     parser.add_argument('--out', required=True, type=Path)
     parser.add_argument('--threads', type=int, default=4)
+    parser.add_argument('--input-size', type=int, default=224, choices=[112, 126, 224])
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     torch.set_num_threads(args.threads)
     cv2.setNumThreads(args.threads)
     model = AutoModel.from_pretrained(args.checkpoint, local_files_only=True,
                                      attn_implementation='eager').cpu().float().eval()
-    # Static deployment graph: precompute the exact 224px positional interpolation.
+    # Static deployment graph: precompute the exact selected-size positional interpolation.
     with torch.inference_mode():
-        position = model.embeddings.interpolate_pos_encoding(torch.zeros(1, 257, 384), 224, 224).clone()
+        position = model.embeddings.interpolate_pos_encoding(torch.zeros(1, 1 + (args.input_size // 14)**2, 384), args.input_size, args.input_size).clone()
     model.embeddings.interpolate_pos_encoding = types.MethodType(
         lambda self, embeddings, height, width: position, model.embeddings)
 
@@ -51,8 +52,8 @@ def main():
     wrapper = CLS(model).eval()
     rng = np.random.default_rng(20261121)
     images = [rng.integers(0, 256, (240, 320, 3), np.uint8) for _ in range(4)]
-    blobs = [appearance_blob(im, [40, 50, 130, 120]) for im in images]
-    path = args.out / 'dinov2_small_224.onnx'
+    blobs = [appearance_blob(im, [40, 50, 130, 120], args.input_size) for im in images]
+    path = args.out / f'dinov2_small_{args.input_size}.onnx'
     with torch.inference_mode():
         torch.onnx.export(wrapper, torch.from_numpy(blobs[0]), str(path), opset_version=14,
                           input_names=['pixels'], output_names=['cls'], dynamo=False)
@@ -74,12 +75,24 @@ def main():
         start = time.perf_counter()
         net.forward()
         times.append((time.perf_counter() - start) * 1000)
-    report = dict(checkpoint_revision=Path(args.checkpoint).name, input=[1,3,224,224],
+    torch_times = []
+    with torch.inference_mode():
+        for i in range(24):
+            start = time.perf_counter()
+            wrapper(torch.from_numpy(blobs[0]))
+            if i >= 4:
+                torch_times.append((time.perf_counter() - start) * 1000)
+    profile_ticks, layer_ticks = net.getPerfProfile()
+    layer_ms = {}
+    for name, ticks in zip(net.getLayerNames(), layer_ticks):
+        kind = net.getLayer(net.getLayerId(name)).type
+        layer_ms[kind] = layer_ms.get(kind, 0.) + float(ticks) * 1000 / cv2.getTickFrequency()
+    report = dict(checkpoint_revision=Path(args.checkpoint).name, input=[1,3,args.input_size,args.input_size],
                   opencv=cv2.__version__, torch=torch.__version__, threads=args.threads,
-                  license='Apache-2.0', max_abs_errors=errors, tolerance=1e-3,
-                  mean_forward_ms=float(np.mean(times[4:])),
+                  license='Apache-2.0', profile_layer_ms=layer_ms, max_abs_errors=errors, tolerance=1e-3,
+                  mean_forward_ms=float(np.mean(times[4:])), torch_forward_ms=float(np.mean(torch_times)),
                   sha256=hashlib.sha256(path.read_bytes()).hexdigest())
-    (args.out / 'export_check.json').write_text(json.dumps(report, indent=2) + '\n')
+    (args.out / f'export_check_{args.input_size}.json').write_text(json.dumps(report, indent=2) + '\n')
     print(json.dumps(report, indent=2))
     if max(errors) > 1e-3:
         raise RuntimeError('OpenCV/torch mismatch exceeds 1e-3')
