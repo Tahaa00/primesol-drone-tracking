@@ -334,6 +334,7 @@ Task: [tasks/reentry-cal500-cache.md](tasks/reentry-cal500-cache.md).
 Coverage: [tests/test_reentry_diagnosis.py](tests/test_reentry_diagnosis.py) and
 [tests/test_pipeline.py](tests/test_pipeline.py).
 
+Run1 preparation: [CPU Colab compiler notebook](notebooks/compile_hailo_334_run1.ipynb), [task](tasks/run1-hailo.md), and saved BoT-SORT practice scoring in [RESULTS](docs/RESULTS.md). Actual run-1 Pi benchmark, cache replay and return diagnosis are complete; [RESULTS](docs/RESULTS.md) compares it with the retained cal500 deployment.
 Oracle detector ceiling (analysis only; reused practice data, not blind):
 [report summary](docs/ORACLE_TEST.md), [GT cache generator](scripts/oracle_detections.py),
 [study runner](scripts/eval_oracle.py), [tests](tests/test_oracle_detections.py),

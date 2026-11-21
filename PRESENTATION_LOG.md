@@ -1,3 +1,23 @@
+## 2026-11-21 19:28 · Kept hardware evidence reviewable · Tahaa00 (AI: Codex GPT-6)
+- **What:** reconciled the benchmark records with the latest main branch while preserving the measured runtime source.
+- **Why it matters:** judges can compare track and monitor evidence without confusing later tracker features with this hardware run.
+- **Proof:** Darwin arm64 CPU: 598 tests passed, 7 skipped; docs/RESULTS.md.
+- **Slide idea:** show the pinned runtime revision beside the paired Pi results.
+- **Honest limits:** this documentation reconciliation adds no Pi measurement.
+
+## 2026-11-21 19:26 · Measured run-1 detector on hardware · Tahaa00 (AI: Codex GPT-6)
+- **What:** compared run-1 with cal500 on the Pi using frozen deployed tracking defaults and exact detection replay.
+- **Why it matters:** track and monitor needs reliable observations; cal500 remains the stronger demonstrated detector.
+- **Proof:** Raspberry Pi 5 + Hailo-8/4.23: run1 IDF1 .407619,0/11 returns versus cal500 .800330,4/11; Darwin arm64 CPU562 tests passed,7 skipped.
+- **Slide idea:** show the paired practice score rows and the eleven failed-return causes in docs/RESULTS.md.
+- **Honest limits:** practice clips were tuned on; scores are not blind; hard timing includes a thermal soft limit; mAP not measured.
+
+## 2026-11-21 18:35 · Prepared run1 hardware benchmark · Tahaa00 (AI: Codex GPT-6)
+- **What:** prepared a CPU Colab compiler notebook and scored Waleed's saved BoT-SORT outputs.
+- **Why it matters:** track and monitor needs stable returning IDs as well as good boxes.
+- **Proof:** Darwin arm64 CPU: 0/11 returns, pooled IDF1 .509437, MOTA .806954; 487 tests passed, 7 skipped; notebooks/compile_hailo_334_run1.ipynb.
+- **Slide idea:** show saved BoT-SORT return counts beside the planned Pi hardware check.
+- **Honest limits:** reused practice clips are not blind; new HEF/Pi speed and accuracy not measured.
 ## 2026-11-21 19:20 · Kept ID tests compatible with demo updates · Almoez (AI: Codex GPT-6)
 - **What:** integrated current demo utilities and resolved the shared presentation-log conflict.
 - **Why it matters:** the optional tracking improvement can be reviewed alongside the team's current demo.

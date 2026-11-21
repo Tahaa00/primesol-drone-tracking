@@ -378,6 +378,50 @@ outputs remain outside git. Host checks on current main: **353 passed, 6 skipped
 
 - Final cal500 evidence reconciliation with current tracking-default/cloud-map review: combined host suite **360 passed, 6 skipped**. Both sides of shared records retained; no new device measurements or source behavior changes in this documentation follow-up.
 
+## 2026-11-21 — Run-1 detector on Pi + Hailo, frozen deployed SkyTracker
+
+Hardware: Raspberry Pi 5 + Hailo-8, HailoRT/firmware 4.23; Python 3.13.5, OpenCV 4.10.0, NumPy 2.2.4, SciPy 1.18.1. Actual run-1 source is pinned to `3aa4d05`; current main's subsequent tracker changes are not part of these measurements. OpenCV four threads, OPENBLAS/OMP one thread; no system setting changes. No tracker overrides: camera correction off, CNN/cloud off, motion weight default zero, ordered async four slots, complete clips, no rendering. HEF `drone_run1_576x1024.hef`, SHA256 `eb779871650d6dd7a5918d4397057c604c9ff9ab61d9db64ff04c6315ac555c5`. Supplied notebook already asserted 500 calibration entries; compilation was not repeated here. Installed Ultralytics LICENSE was read: AGPL-3.0. No model, cache, video or new dependency is committed.
+
+| HEF | Clip | E2E FPS | IDF1 | MOTA | IDsw | #IDs | Det F1 | Returns |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| cal500 | easy | 82.299 | 0.903306 | 0.955828 | 3 | 3 | 0.979414 | 0/1 |
+| cal500 | medium | 83.275 | 0.797732 | 0.886305 | 1 | 4 | 0.945180 | 1/1 |
+| cal500 | hard | 75.601 | 0.760902 | 0.612662 | 5 | 5 | 0.810877 | 3/9 |
+| cal500 | pooled | 78.856 | 0.800330 | 0.749374 | 9 | 12 | 0.877338 | 4/11 |
+| run1 | easy | 84.336 | 0.718431 | 0.559509 | 0 | 2 | 0.718431 | 0/1 |
+| run1 | medium | 85.518 | 0.399173 | 0.249354 | 0 | 1 | 0.399173 | 0/1 |
+| run1 | hard | 70.272 | 0.251309 | 0.235793 | 2 | 2 | 0.383407 | 0/9 |
+| run1 | pooled | 76.524 | 0.407619 | 0.312100 | 2 | 5 | 0.477037 | 0/11 |
+
+Run-1 FPS is measured in separate live pipeline runs without detection logging; each is byte-identical to its capture run. Cal500 speeds come from the existing integrated-main `9ea743d` headless runs (82.299/83.275/75.601), not the older 64-entry model's 73.9–83.6 range. Pooled FPS is total decoded frames / summed processing seconds across independent complete clips; #IDs sums separate clip ID spaces. Both sets decode 2,599 frames; scorer extent is 2,595. Detection F1 measures emitted track boxes, not raw detector mAP. Practice clips were tuned on, so scores are not blind. No mAP@50 or independent generalization measured.
+
+Separate `scripts/pi/bench_pi.py --mode full` throughput: easy 119.215 FPS (481 measured frames), medium 118.733 FPS (683 measured frames), hard 84.711 FPS (1345 measured frames). This is the placeholder SimpleTracker with automatic FFmpeg scaled RGB decoding, score .25 and 30 warmup frames excluded, not the deployed SkyTracker pipeline above. Its FPS is not used for the paired tracking comparison.
+
+Run-1 has 2,468 misses / three false positives, versus cal500's 405 / 487. Its lower switch count does not offset the missing observations. Keep cal500 as the demonstrated detector; this result does not isolate the reason for run-1's poor scores or establish that compilation caused it. The supplied x86 case2 run is a different detector/runtime/score setup (confidence .10 versus deployed .05, 1024 square versus HEF 576×1024): its 5/11 camera-off returns are context, not a paired quantization comparison.
+
+Each failed return below was classified from the unmodified PR36 explainer and byte-identical instrumented replay. Support is at IoU ≥0.5 in the scorer's decisive pre-exit or return window. Three detector misses; eight insufficient-score confirmation failures; zero wrong-ID assignment failures. Hard824→849 has one high-score seed but only weak follow-up observations, so it never confirms before exit; this is insufficient sustained score evidence, not a joint-assignment rejection.
+
+| Clip | Exit→return frame | Cause | Decisive-window evidence |
+|---|---|---|---|
+| easy | 372→434 | low score | 30 supporting frames; 0 at score ≥0.5 |
+| medium | 219→352 | low score | 10 supporting frames; 0 at score ≥0.5 |
+| hard | 25→75 | low score | 14 supporting frames; 0 at score ≥0.5 |
+| hard | 303→555 | low score | 24 supporting frames; 0 at score ≥0.5 |
+| hard | 649→678 | detector miss | 0 supporting frames; 0 at score ≥0.5 |
+| hard | 824→849 | low score | 16 supporting frames; 1 at score ≥0.5 |
+| hard | 848→928 | low score | 2 supporting frames; 0 at score ≥0.5 |
+| hard | 988→1015 | detector miss | 0 supporting frames; 0 at score ≥0.5 |
+| hard | 1031→1087 | low score | 42 supporting frames; 0 at score ≥0.5 |
+| hard | 1130→1148 | low score | 28 supporting frames; 0 at score ≥0.5 |
+| hard | 1314→1341 | detector miss | 0 supporting frames; 0 at score ≥0.5 |
+
+Thermal scope: batch easy59.3→72.5°C, medium73.0→79.6°C, hard79.6→83.4°C; hard finishes with active soft limit `0xe0008`. An intermediate sample reached84.0°C; final independent idle check59.8°C/`0xe0000` (historical bits only). Hard speed therefore includes a warm-device/soft-limit condition. No reboot, power-cycle, settings change or shutdown. Shared benchmark lock released and no benchmark processes remain.
+
+External evidence: `_run1/pi/{hardware_validation.json,capture/,throughput/,bench_pi/,scored_run1/,scored_cal500/,case2/,diagnosis.csv,diagnosis_classified.csv,diagnosis_evidence.json}`; lossless caches `_run1/pi/cache_run1/` with manifest and READY. All three captures, throughput MOTs and Darwin arm64 host cache replays are byte-identical; source/video/GT/HEF/cache/MOT hashes recorded. Source hashes match the requested checkout (Apple archive sidecars excluded from source verification). Reproduce capture: `python scripts/run_pipeline.py --source <clip>/video.mp4 --hef drone_run1_576x1024.hef --out <pred>/<clip>.txt --dump-detections <cache>/<clip>.npz`; omit dump for FPS. Score with `baseline_eval.py --score-dir`, Case2 score-only defaults gap15/before30/return60/IoU.5, then `diagnose_reentries.py --cache-dir --videos --predictions --out --debug-log`.
+
+Original benchmark-source host suite:487 passed/7 skipped. Publication branch after first main reconciliation:562 passed/7 skipped; final reconciliation with main47cb8c4:598 passed/7 skipped on Apple M3 Pro Darwin arm64 CPU. Pre-commit presentation hook and whitespace checks required before commit.
+
+
 ## 2026-11-21 — six paired F3 CNN runs on actual Pi
 
 Hardware: Raspberry Pi5 + Hailo8, existing HailoRT4.23, Python3.13.5, OpenCV4.10.0 CPU CNN backend (ORT absent), NumPy2.2.4/SciPy1.18.1, OpenCV4threads/OpenBLAS1. Full report/provenance: [CNN_PI_AB.md](CNN_PI_AB.md). Actual inference, no caches/rendering/training; both64/500 HEFs × easy511/medium713/hard1375 decoded frames. Same frozen F3 epoch2 ONNX/card, Fara-val threshold0.17765314877033234, Ggate0.5/max20, detector admission0.05 on BOTH sides, cameraOFF/OpenCV/async4/cloudOFF. Only classifier gating changes; no threshold or per-video tuning.
@@ -592,6 +636,24 @@ External `diagnosis.csv` has 11 rows; `diagnosis_evidence.json` preserves observ
 
 Full host suite: 439 passed, eight skipped, one existing pandas warning. Pi worker finished and benchmark lock was independently confirmed free; sampled final temperature 48.3°C, current throttle bits clear. No dependencies installed or device rebooted. Task and reproduction commands are indexed in README.md.
 
+## 2026-11-21 — Run1 saved BoT-SORT outputs; HEF preparation only
+
+Source: Waleed's `runs/v8s_1024_ext12000_nosynth/results/`, six-column MOT; run1 label YOLOv8s/1024/ext12000/nosynth. Source case2 cache manifest identifies NVIDIA A100-SXM4-80GB, Ultralytics 8.3.253, confidence .10. Rescoring only on Darwin arm64 CPU (existing host environment); no detector inference/training/HEF compilation or Pi run. FPS, mAP and quantized accuracy: not measured here. These practice clips were tuned on; scores are not blind.
+
+Scored with `scripts/baseline_eval.py --score-dir <run1-results> --videos <practice-root> --tracker configs/botsort_drone.yaml --imgsz 1024`; `scripts/case2/case2_benchmark.py` score-only path used `--baseline-pred <run1-results> --candidate-pred <run1-case2-botsort>`. GT: each easy/medium/hard sequence `gt/gt.txt`. IoU .5; return defaults gap15 / before30 / return60; no tracker replay or tuning. Pooled predicted IDs sum independent clip ID spaces.
+
+- easy: IDF1 0.517306; MOTA 0.938650; IDsw 5; predicted IDs 7; same-ID returns 0/1.
+- medium: IDF1 0.442548; MOTA 0.854005; IDsw 10; predicted IDs 13; same-ID returns 0/1.
+- hard: IDF1 0.534144; MOTA 0.735294; IDsw 10; predicted IDs 19; same-ID returns 0/9.
+- pooled: IDF1 0.509437; MOTA 0.806954; IDsw 25; predicted IDs 39; same-ID returns 0/11.
+
+The separate downloaded case2/botsort outputs also score 0/11 returns but differ slightly in boxes/metrics; do not substitute their metrics for results/. Existing cal500 4/11 and 832 6/11 are SkyTracker references in REENTRY_APPEARANCE.md, not a paired run1 Pi comparison.
+
+Downloaded 27 selected files outside git; skipped larger ONNX/unrelated datasets. Extracted 500 JPEGs, all decoded as 576×1024×3. Run1 ONNX passes onnx.checker: images [1,3,576,1024] → output0 [1,5,12096], opset11, six expected YOLOv8 head nodes. Metadata names class0 item. Compiler and Hailo runtime already support rectangular input and centered pad114; no runtime/compiler changes.
+
+Notebook: notebooks/compile_hailo_334_run1.ipynb; same six-chunk DFC3.34 checksum/uv/Python3.10/OpenCV installation and CPU opt0/fast compile as existing launcher. Public artifact IDs + SHA256, pinned compiler source, mounted Drive logs/HAR/HEF persistence; SDK selected500 and completed500/500 evidence required before downloading drone_run1_576x1024.hef. Notebook not executed. Host suite: 487 passed, 7 skipped. Seven code cells parse; calibration assertions accept historical complete500 evidence and reject three wrong/incomplete logs.
+
+Licences read locally: gdown MIT, onnx Apache-2.0, Ultralytics AGPL-3.0. DFC remains separately supplied/proprietary and requires vendor licence acceptance. Calibration/dataset redistribution rights not independently verified; no model/data committed.
 - 2026-11-21 — Oracle detector ceiling, Apple M3 Pro CPU / Darwin arm64, Python 3.14; reused practice data, not blind. Default cal500 replay IDF1 0.800330, MOTA 0.749374, 9 IDSW, 12 IDs, 4/11 returns reproduced. L0: 0.867744 / 0.977191 / 7 IDSW / 10 IDs / 6/11. Five-seed pooled IDF1 means [min–max]: L1 .742279 [.471949–.846232], L2 .581949 [.501594–.656753], L3 .411993 [.324548–.477797], L2 misses alone .749235 [.712688–.782570], L2 FPs alone .627850 [.567196–.669699]. Complete MOTA/IDSW/IDs/DetF1 and per-video means/ranges: docs/ORACLE_TEST.md. End-to-end FPS and mAP@50 not measured. No source/default changes; 493 tests passed, seven skipped.
 
 
