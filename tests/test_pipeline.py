@@ -1,4 +1,5 @@
 """Exercise the complete video/track/output boundary without downloading weights."""
+import json
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -33,20 +34,93 @@ def fixture_cache(tmp_path, n=12, width=160):
     return path
 
 
+def detection_prefixes(result):
+    rows = [line.split(',') for line in result.read_text().splitlines()]
+    return [','.join(row[:6]) for row in rows if row[1] != '-1']
+
+
+def test_submission_uses_decode_and_final_decision_times_for_each_frame(tmp_path, monkeypatch):
+    import run_pipeline as module
+
+    epoch = 1_763_740_800
+    clock = SimpleNamespace(now=epoch)
+    monkeypatch.setattr(module.time, 'time', lambda: clock.now)
+
+    class QueuedDetector:
+        def stream(self, frames, threshold):
+            # Read ahead, as in asynchronous inference. Decoding and consuming
+            # a given image occur at visibly different times on this clock.
+            packets = []
+            for frame in range(1, 13):
+                clock.now = epoch + frame / 100
+                packets.append(next(frames))
+            for frame, packet in enumerate(packets, 1):
+                boxes = []
+                if frame <= 9:
+                    boxes.append([10, 10, 20, 20, .9, 0])
+                if frame <= 5:
+                    boxes.append([50, 10, 60, 20, .9, 0])
+                if 7 <= frame <= 10:
+                    boxes.append([130, 90, 135, 95, .9, 0])
+                packet.detections = np.array(boxes).reshape(-1, 6)
+                clock.now = epoch + 1 + frame / 100
+                yield packet
+            clock.now = epoch + 2
+
+        def metadata(self):
+            return {'backend': 'queued fixture'}
+
+    # At 20 fps the tracker needs three confirmed observations for .15 s.
+    summary = run_pipeline(fixture_video(tmp_path), detector=QueuedDetector(), output_min_support_s=.15)
+    rows = [line.split(',') for line in (tmp_path/'detection.txt').read_text().splitlines()]
+    assert len(rows) == summary['result_rows']
+    assert sorted(int(row[0]) for row in rows) == [int(row[0]) for row in rows]
+    observed = {}
+    for index, *rest in rows:
+        frame = int(index)
+        identity, *box, got, answer = rest
+        assert float(got) == epoch + frame / 100
+        observed.setdefault(frame, []).append((int(identity), float(answer)))
+        if identity == '-1':
+            assert list(map(float, box)) == [0, 0, 0, 0]
+    assert list(observed) == list(range(1, 13))
+    for frame in (1, 2, 11, 12):
+        assert observed[frame] == [(-1, epoch + 1 + frame / 100)]
+    for frame in (3, 4, 5):
+        assert observed[frame] == [(1, epoch + 1.05), (2, epoch + 1.05)]
+    assert observed[6] == [(1, epoch + 1.06)]
+    # The third ID lacks enough support. At EOF the frame still containing
+    # the first ID becomes final, as does the one with just the unpromoted ID.
+    assert observed[9] == [(1, epoch + 2)]
+    assert observed[10] == [(-1, epoch + 2)]
+
+    info = summary['detection_txt']
+    # A frame can have several boxes, and an immediate decision can wait behind
+    # an unresolved earlier frame. Each frame contributes one decision latency.
+    answers = {f: values[0][1] for f, values in observed.items()}
+    delays_ms = [(answer - (epoch + f / 100)) * 1000 for f, answer in answers.items()]
+    assert info['delayed_frames'] == sum(answer > epoch + 1 + f / 100 for f, answer in answers.items())
+    assert info['empty_frames'] == sum(values[0][0] == -1 for values in observed.values())
+    assert info['answer_latency_ms'] == pytest.approx(
+        {'mean': np.mean(delays_ms), 'p50': np.percentile(delays_ms, 50),
+         'p95': np.percentile(delays_ms, 95), 'max': max(delays_ms)}, abs=.002)
+
+
 def test_cached_pipeline_matches_existing_tracker_and_writes_no_video(tmp_path):
     source, cache = fixture_video(tmp_path), fixture_cache(tmp_path)
     output, baseline = tmp_path/'tracks.txt', tmp_path/'baseline.txt'
     before = set(tmp_path.iterdir())
     summary = run_pipeline(source, output, cache=cache)
     replay_cache(cache, baseline, TrackerConfig())
-    assert output.read_bytes() == baseline.read_bytes()
+    assert detection_prefixes(output) == baseline.read_text().splitlines()
     assert summary['rows'] > 0
+    assert Path(summary['detection_txt']['path']) == output
     assert summary['frames'] == 12
     assert summary['cloud_enabled'] is False
     assert summary['cnn_enabled'] is False
     assert summary['mode'] == 'cached replay'
     assert 'render' not in summary['stage_ms'] and 'demo_size' not in summary
-    assert all(len(line.split(',')) == 6 for line in output.read_text().splitlines())
+    assert all(len(line.split(',')) == 8 for line in output.read_text().splitlines())
     # Headless: only the MOT, its JSON sidecar and the replay baseline are new.
     assert set(tmp_path.iterdir()) - before == {output, output.with_suffix('.txt.json'), baseline}
 
@@ -82,7 +156,7 @@ def test_scratch_cleanup_error_preserves_pipeline_failure_and_closes_decoder(tmp
     unlink = Path.unlink
 
     def refuse_scratch(path, *args, **kwargs):
-        if path == tmp_path / 'tracks.txt.partial':
+        if path.parent == tmp_path and path.match('.tracks.txt.*.partial'):
             raise PermissionError('scratch file is locked')
         return unlink(path, *args, **kwargs)
 
@@ -155,7 +229,7 @@ def test_cloud_option_runs_without_changing_output_format(tmp_path):
     out = tmp_path/'cloud.txt'
     summary = run_pipeline(fixture_video(tmp_path), out, cache=fixture_cache(tmp_path), cloud_enabled=True)
     assert summary['cloud_enabled'] is True
-    assert all(len(line.split(',')) == 6 for line in out.read_text().splitlines())
+    assert all(len(line.split(',')) == 8 for line in out.read_text().splitlines())
 
 
 def test_cli_rejects_options_without_required_inputs():
@@ -179,7 +253,7 @@ def test_hailo_inference_failure_preserves_output_and_removes_partial(tmp_path):
     assert not list(tmp_path.glob('*.partial*'))
 
 
-def test_hailo_detector_runs_through_stabilization_and_six_column_writer(tmp_path):
+def test_hailo_detector_writes_timed_frame_results(tmp_path):
     class Detector:
         def detect(self,image,threshold):
             return np.array([[40,40,55,55,.9,3.]])
@@ -190,7 +264,7 @@ def test_hailo_detector_runs_through_stabilization_and_six_column_writer(tmp_pat
     assert summary['device']=='hailo'
     assert summary['detector']['hef_classes']==4
     assert summary['rows']>0
-    assert all(len(row.split(','))==6 for row in output.read_text().splitlines())
+    assert all(len(row.split(',')) == 8 for row in output.read_text().splitlines())
 
 
 def test_early_decode_error_does_not_replace_previous_output(tmp_path,monkeypatch):
@@ -276,7 +350,7 @@ def test_cache_camera_mode_matches_evaluator_and_delivers_correct_transform(tmp_
     output,baseline=tmp_path/'tracks.txt',tmp_path/'baseline.txt'
     summary=run_pipeline(source,output,cache=cache,camera_correction=mode)
     replay_cache(cache,baseline,TrackerConfig(),camera_correction=mode=='on')
-    assert output.read_bytes()==baseline.read_bytes()
+    assert detection_prefixes(output) == baseline.read_text().splitlines()
     assert summary['camera_correction']==mode
     for i,(transform,blind) in enumerate(seen):
         np.testing.assert_array_equal(transform,data['T'][i] if mode=='on' else np.eye(3)[:2])
@@ -321,7 +395,7 @@ def test_detection_dump_preserves_order_precision_empty_frames_and_replays(tmp_p
         actual = np.column_stack((data['boxes'], data['scores']))[data['frame_index'] == frame]
         np.testing.assert_array_equal(actual, expected)
     replay_cache(dump, replay, TrackerConfig())
-    assert replay.read_bytes() == mot.read_bytes()
+    assert detection_prefixes(mot) == replay.read_text().splitlines()
 
 
 def test_failed_pipeline_does_not_publish_detection_dump(tmp_path):
@@ -354,7 +428,7 @@ def test_motion_bridge_cli_reaches_tracker(tmp_path, monkeypatch, mode):
     assert seen == [mode == 'on']
     baseline = tmp_path / 'baseline.txt'
     replay_cache(cache, baseline, TrackerConfig(reentry_motion_bridge=mode == 'on'))
-    assert output.read_bytes() == baseline.read_bytes()
+    assert detection_prefixes(output) == baseline.read_text().splitlines()
 
 
 @pytest.mark.parametrize('velocity,support', [(None, None), ('off', 0), ('on', 0), ('off', .25), ('on', .25), ('on', .75)])
@@ -380,7 +454,7 @@ def test_combo_cli_reaches_tracker_and_matches_replay(tmp_path, monkeypatch, vel
     baseline = tmp_path / 'replay.txt'
     replay_cache(cache, baseline, TrackerConfig(reentry_motion_bridge=True,
                  active_velocity_evidence=velocity == 'on', output_min_support_s=support or 0))
-    assert output.read_bytes() == baseline.read_bytes()
+    assert detection_prefixes(output) == baseline.read_text().splitlines()
     lines = output.read_text().splitlines()
     assert lines == sorted(lines, key=lambda line: tuple(map(int, line.split(',')[:2])))
 
@@ -432,28 +506,67 @@ def test_detection_txt_matches_organiser_format(tmp_path, support_s):
     # Unix seconds with decimals; answer never before got; same times for one frame.
     for r in rows:
         got, answer = float(r[6]), float(r[7])
-        assert 1.7e9 < got <= answer < got + 60
+        assert 1.7e9 < got <= answer
         assert len(r[6].split('.')[1]) >= 3 and len(r[7].split('.')[1]) >= 3
     by_frame = {}
     for r in rows:
         assert by_frame.setdefault(r[0], (r[6], r[7])) == (r[6], r[7])
     info = summary['detection_txt']
     assert info['frames'] == 12 and info['empty_frames'] == len(empty)
+    assert Path(info['path']) == submission
+    assert json.loads(output.with_suffix('.txt.json').read_text())['detection_txt'] == info
     if support_s:
         # Rows held back for output support are answered when released, not earlier.
         assert info['delayed_frames'] > 0
         assert info['answer_latency_ms']['max'] >= info['answer_latency_ms']['p50']
 
 
-def test_cli_detection_txt_auto_lands_next_to_video(tmp_path):
+@pytest.mark.parametrize('name', ['auto', 'custom.txt'])
+def test_cli_detection_txt_can_be_the_only_output(tmp_path, name):
     source, cache = fixture_video(tmp_path), fixture_cache(tmp_path)
-    main(['--source', str(source), '--cache', str(cache), '--out', str(tmp_path/'out'/'tracks.txt'),
+    submission = tmp_path / ('detection.txt' if name == 'auto' else name)
+    before = set(tmp_path.iterdir())
+    main(['--source', str(source), '--cache', str(cache), '--detection-txt',
+          'auto' if name == 'auto' else str(submission)])
+    rows = [line.split(',') for line in submission.read_text().splitlines()]
+    assert all(len(row) == 8 for row in rows)
+    assert {int(row[0]) for row in rows} == set(range(1, 13))
+    sidecar = submission.with_suffix('.txt.json')
+    assert Path(json.loads(sidecar.read_text())['detection_txt']['path']) == submission
+    assert set(tmp_path.iterdir()) - before == {submission, sidecar}
+
+
+def test_cli_detection_txt_auto_alongside_legacy_output(tmp_path):
+    source, cache = fixture_video(tmp_path), fixture_cache(tmp_path)
+    legacy = tmp_path / 'out' / 'tracks.txt'
+    main(['--source', str(source), '--cache', str(cache), '--out', str(legacy),
           '--detection-txt', 'auto'])
-    lines = (tmp_path/'detection.txt').read_text().splitlines()
-    assert len({line.split(',')[0] for line in lines}) == 12
+    projection = detection_prefixes(tmp_path / 'detection.txt')
+    assert projection and legacy.read_text().splitlines() == projection
 
 
-def test_detection_txt_cannot_overwrite_the_video(tmp_path):
+@pytest.mark.parametrize('name', ['source.mp4', 'tracks.txt', 'cache.npz', 'dump.npz', 'tracks.txt.json'])
+def test_detection_txt_cannot_overwrite_other_inputs_or_outputs(tmp_path, name):
     source, cache = fixture_video(tmp_path), fixture_cache(tmp_path)
-    with pytest.raises(ValueError, match='separate path'):
-        run_pipeline(source, tmp_path/'tracks.txt', cache=cache, detection_txt=source)
+    legacy, dump = tmp_path / 'tracks.txt', tmp_path / 'dump.npz'
+    for path in (legacy, legacy.with_suffix('.txt.json'), dump):
+        path.write_bytes(b'previous result')
+    # Also cover aliases of the same path.
+    submission = tmp_path / 'alias'
+    submission.symlink_to(tmp_path / name)
+    before = {p: p.read_bytes() for p in tmp_path.iterdir()}
+    with pytest.raises(ValueError):
+        run_pipeline(source, legacy, cache=cache, detection_txt=submission, dump_detections=dump)
+    assert {p: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+def test_failed_dual_output_preserves_both_files_and_sidecar(tmp_path):
+    source, cache = fixture_video(tmp_path), fixture_cache(tmp_path, n=11)
+    legacy, submission = tmp_path / 'tracks.txt', tmp_path / 'detection.txt'
+    for path in (legacy, submission, legacy.with_suffix('.txt.json')):
+        path.write_text(f'previous {path.name}')
+    with pytest.raises(ValueError, match='longer'):
+        run_pipeline(source, legacy, cache=cache, detection_txt=submission)
+    for path in (legacy, submission, legacy.with_suffix('.txt.json')):
+        assert path.read_text() == f'previous {path.name}'
+    assert not list(tmp_path.glob('*.partial'))

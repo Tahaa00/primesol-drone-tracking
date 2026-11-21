@@ -24,7 +24,7 @@ and [task](tasks/visible-id-retention.md). The bounded uncertainty penalty remai
 opt-in (`match_uncertainty_penalty=true` in evaluator config); real cal500/Pi
 adoption is pending, and the live demo defaults are unchanged.
 
-Fara output is exactly `frame,id,left,top,width,height` (six columns, nothing else: no confidence, no extra fields, no option to add them); organisers confirmed only these six are read. Output uses 1-based frames and two decimal places for boxes. Boxes are clipped to each frame; empty boxes are omitted. Track count is unrestricted.
+For submission, run the video pipeline on each sequence. It writes **`detection.txt` beside the video**, with one or more headerless rows for every frame, starting at 1. Each row contains `frame,id,left,top,width,height,time_got_frame,time_answer`. The box uses original-image pixels. Both times are Unix seconds and are shared by all rows for that frame. An empty frame gets ID `-1` and a zero box. See the [organisers’ result specification](RESULT_FORMAT.md).
 
 Export: `python scripts/export.py --weights weights/best.pt --imgsz 576,1024`.
 Tests: `python -m pytest -q tests` (install pytest separately).
@@ -63,16 +63,16 @@ Full Colab training, CPU export-reference checks and paired deployment evidence:
 ## Baseline evaluation
 
 ```bash
-python scripts/baseline_eval.py --weights weights/best.pt --videos data/practice --tracker configs/bytetrack_drone.yaml
+python scripts/baseline_eval.py --weights weights/best.pt --videos data/practice --tracker configs/bytetrack_drone.yaml --out runs/baseline/bytetrack
 python scripts/baseline_eval.py --weights weights/best.pt --videos data/practice --tracker configs/botsort_drone.yaml
-python scripts/baseline_eval.py --score-dir runs/baseline/best_832 --videos data/practice
+python scripts/baseline_eval.py --score-dir data/practice --videos data/practice
 ```
 
-Each sequence folder should contain `video.mp4` (preferred), or a single other `.mp4`, `.avi`, or `.mov` video; `preview*` files are ignored. Optional ground truth is `gt/gt.txt` or `gt.txt`. Outputs default to `runs/baseline/<weights stem>_832`: six-column MOT files, `results.md`, and `results.json`. Missing GT produces timing only.
+Each sequence folder should contain `video.mp4` (preferred), or a single other `.mp4`, `.avi`, or `.mov` video. Files starting with `preview` are ignored. Optional ground truth is `gt/gt.txt` or `gt.txt`. By default the baseline writes `detection.txt` beside each video and saves its reports under `runs/baseline/<weights stem>_<imgsz>/`. An explicit `--out DIR` puts results under `DIR/<sequence>/detection.txt` and reports in `DIR`.
 
 Both tracker configs load in Ultralytics 8.3.253 without changing tuning. Reports record the tracker config path and its YAML `tracker_type`.
 
-Score-only mode requires `--score-dir DIR` instead of `--weights` and skips inference. Supply `<sequence folder>.txt` files with 6, 7, or 9 comma-separated MOT columns (`frame,id,left,top,width,height[,conf[,cls,vis]]`). Empty or missing predictions count as all misses for sequences with GT. The same metric code scores both modes; FPS and latency display `-` in score-only mode. Its default output is `runs/baseline/score_<dirname>`, and the report header records `score_dir` instead of weights.
+To score existing results, pass the directory containing `<sequence>/detection.txt` to `--score-dir`. The scorer also accepts the historical flat layout `<sequence>.txt` and six-, seven- or nine-column MOT files. Empty-frame rows count toward frame coverage and contribute zero detections. Missing predictions count as misses for sequences with GT. Score-only reports go to `runs/baseline/score_<dirname>` by default.
 
 Options: `--tracker configs/bytetrack_drone.yaml --out runs/baseline/example --imgsz 832 --conf 0.1 --device auto --iou 0.5`. Add `--save-video` for annotated MP4s. Auto device selects MPS, then CUDA, then CPU. FPS includes decode, inference, tracking and MOT writing; the first ten frames per sequence are excluded unless the video has ten frames or fewer. Annotation and encoding are excluded. Overall scores aggregate GT sequences with motmetrics; overall timing includes every sequence. Metrics use fractions, and MOTP is mean matched IoU distance (lower is better).
 
@@ -134,14 +134,30 @@ scores = bf.score(buf.stack(), boxes)  # xyxy pixels, float32 probabilities
 ## One-command pipeline and offline video
 
 [run_pipeline.py](scripts/run_pipeline.py) runs video decoding, YOLO detection,
-optional camera stabilization, sky ID recovery and six-column MOT writing in one command.
+optional camera stabilization, sky ID recovery and timed result writing in one command.
 Use an existing detector checkpoint; this command performs inference only. It is
 headless and writes no video (the former `--demo`/`--demo-height` radar recording
 was removed; see [DECISIONS](docs/DECISIONS.md)).
 
 ```bash
-python scripts/run_pipeline.py --source "$VIDEO" --weights "$DETECTOR_PT" --out runs/demo/tracks.txt --device cpu
+python scripts/run_pipeline.py --source "$VIDEO" --weights "$DETECTOR_PT" --device cpu
 ```
+
+The default timed result is `detection.txt` beside the source video. To choose
+another location, use `--out PATH` alone or `--detection-txt PATH` alone.
+To save a six-column copy for older tools in the same run, give both options.
+
+```bash
+python scripts/run_pipeline.py --source "$VIDEO" --hef "$DRONE_HEF" \
+  --out runs/live/tracks.txt --detection-txt auto
+```
+
+This writes the timed file beside the video and the box and ID rows to
+`runs/live/tracks.txt`. The JSON sidecar goes beside `--out` when supplied,
+or beside the timed file otherwise. Its `detection_txt.answer_latency_ms`
+summarizes the time from frame receipt to the final tracking decision, once per
+frame, including empty frames. `delayed_frames` counts frames finalized on a
+later tracking step or at end of video.
 
 Annotated videos are drawn afterwards from the finished MOT with
 [render_mot_video.py](scripts/render_mot_video.py): each box is drawn on its own
@@ -150,7 +166,7 @@ cannot shift boxes in time. H.264 when OpenCV provides it, otherwise MPEG-4.
 Tests: [test_render_mot_video.py](tests/test_render_mot_video.py).
 
 ```bash
-python scripts/render_mot_video.py --video "$VIDEO" --mot runs/demo/tracks.txt --out runs/demo/tracked.mp4 --title "Pi 5 + Hailo-8"
+python scripts/render_mot_video.py --video "$VIDEO" --out runs/demo/tracked.mp4 --title "Pi 5 + Hailo-8"
 ```
 
 CNN filtering is opt-in: add `--cnn-model "$CNN_ONNX" --cnn-card "$CNN_CARD"`.
@@ -167,7 +183,7 @@ or drone count is assumed. This command currently uses Ultralytics inference;
 Pi Hailo inference is available through the optional `--hef` adapter below; hardware validation is reported separately.
 
 For an offline presentation backup, reuse the matching detection/camera-transform
-NPZ cache with its original video, then draw the MOT with `render_mot_video.py`:
+NPZ cache with its original video, then draw the result with `render_mot_video.py`. The timestamps in this file measure the replay. Submit the file from live detector inference.
 
 ```bash
 python scripts/run_pipeline.py --source "$VIDEO" --cache "$DETECTION_CACHE" --out runs/backup/tracks.txt
@@ -188,30 +204,12 @@ Tests: [test_pipeline.py](tests/test_pipeline.py). Scope and limits:
 [PD cache utility](scripts/cache_pd_maps.py), [cloud tests](tests/test_cloud.py),
 [adapter tests](tests/test_cloud_term.py).
 
-### Live test: organisers' `detection.txt`
-
-For Sunday's test add `--detection-txt auto`: the run then also writes
-`detection.txt` next to `video.mp4` in the organisers' eight-column format
-`frame,id,left,top,width,height,time_got_frame,time_answer` (frames from 1, every
-frame at least one line, `-1,0,0,0,0` when nothing is tracked, full-resolution
-pixels, Unix seconds). The six-column `--out` file is unchanged for our scorers.
-
-```bash
-python scripts/run_pipeline.py --source "$TEST_DIR/video.mp4" --hef "$DRONE_HEF" \
-  --out runs/live/tracks.txt --detection-txt auto
-```
-
-Rows that the tracker releases late (0.75 s output support, backfill) carry the
-release time as `time_answer` for their frame, so the reported latency is honest.
-The JSON sidecar shows `detection_txt.answer_latency_ms` and `delayed_frames`.
-`eval_mot.py --pred detection.txt` ignores the `-1` rows.
-
 ### Raspberry Pi Hailo detector
 
 The same command accepts a compiled detector HEF with `--hef`:
 
 ```bash
-python scripts/run_pipeline.py --source "$VIDEO" --hef "$DRONE_HEF" --out runs/pi/tracks.txt
+python scripts/run_pipeline.py --source "$VIDEO" --hef "$DRONE_HEF"
 ```
 
 `--weights`, `--hef` and `--cache` are mutually exclusive. Hailo mode imports the
@@ -350,7 +348,7 @@ This opt-in dump buffers the sequence in memory and is intended for finite clips
 Return diagnosis: [scripts/diagnose_reentries.py](scripts/diagnose_reentries.py)
 uses `--cache-dir`, `--videos`, `--predictions` and `--out diagnosis.csv`; optional
 `--debug-log evidence.json` records real confirmation costs and observations.
-It asserts instrumented replay matches the supplied MOT bytes. It uses camera
+It checks the recovered boxes and IDs against the supplied predictions. Historical six-column files retain the original byte check. It uses camera
 correction off, default tracker settings and the standard 15/30/60-frame, IoU0.5
 event protocol; it performs no tuning.
 Task: [tasks/reentry-cal500-cache.md](tasks/reentry-cal500-cache.md).
@@ -368,7 +366,7 @@ Opt-in size-gate experiment: [task and scope](tasks/fix-sizegate.md),
 Use `reentry_size_gate_mode="growing"` with explicit `reentry_gate_growth` and
 `reentry_size_gate_max`; `fixed` preserves the deployed gate. Evidence is recorded
 in [RESULTS](docs/RESULTS.md); generated evidence stays under `.agent/out/`.
-Opt-in continuity experiment: `TrackerConfig(continuity="on")` prioritizes missed active IDs over tentatives inside physical match gates, widens active Mahalanobis gates up to twice the base gate, and allows stale active IDs into joint reuse. Defaults remain `continuity="off"`; `continuity_reuse_frames=2` counts completed missed frames (strictly greater for reuse), and `continuity_gate_growth=0.5` adds a fraction of the base gate per completed missed frame. Output remains six columns. Task: [continuity](tasks/fix-continuity.md); tests: [test_continuity.py](tests/test_continuity.py); offline evaluator: [eval_continuity.py](scripts/eval_continuity.py); evidence: `.agent/out/eval/report.md`, handoff: `.agent/summary.md`.
+Opt-in continuity experiment: `TrackerConfig(continuity="on")` prioritizes missed active IDs over tentatives inside physical match gates, widens active Mahalanobis gates up to twice the base gate, and allows stale active IDs into joint reuse. Defaults remain `continuity="off"`; `continuity_reuse_frames=2` counts completed missed frames (strictly greater for reuse), and `continuity_gate_growth=0.5` adds a fraction of the base gate per completed missed frame. Task: [continuity](tasks/fix-continuity.md); tests: [test_continuity.py](tests/test_continuity.py); offline evaluator: [eval_continuity.py](scripts/eval_continuity.py); evidence: `.agent/out/eval/report.md`, handoff: `.agent/summary.md`.
 Opt-in birth guard (default OFF; KEEP OFF after reused-practice scoring):
 [tracker](src/primesol/skytrack.py), [behavioral and byte-regression tests](tests/test_birth_guard.py),
 [task](tasks/fix-birthguard.md), [handoff](.agent/summary.md), [full evidence](.agent/out/report.md).
@@ -381,11 +379,11 @@ Run1 confidence diagnosis and exact fresh-recompile procedure: [report](docs/RUN
 - `notebooks/compile_hailo_334_run1_range01.ipynb`: private-repo-safe uploaded/checksummed compiler, fresh ONNX range01 optimization and Drive/browser HEF export; old run1 notebook preserved.
 
 
-Calibrated-cache frame diagnosis: [diagnose_frames.py](scripts/diagnose_frames.py) accepts `--pred MOT --gt GT --out DIR` and writes temporal events, per-frame/GT-ID FN/switch/fragment coverage and motmetrics global IDF1 assignment. [eval_motion_bridge.py](scripts/eval_motion_bridge.py) reproduces the eight-config grid and conservative LOVO with `--cache-dir CACHE --videos VIDEOS --out DIR`; optional `--baseline-pred FROZEN` verifies default byte parity. Unlabelled checks use `--extra-cache-dir CACHE`; raw extra scores additionally require `--score-calibration JSON --hef HEF` (remapped copies are written under output).
+Calibrated-cache frame diagnosis: [diagnose_frames.py](scripts/diagnose_frames.py) accepts `--pred MOT --gt GT --out DIR` and writes temporal events, per-frame/GT-ID FN/switch/fragment coverage and motmetrics global IDF1 assignment. [eval_motion_bridge.py](scripts/eval_motion_bridge.py) reproduces the eight-config grid and conservative LOVO with `--cache-dir CACHE --videos VIDEOS --out DIR`; optional `--baseline-pred FROZEN` compares the baseline boxes and IDs with the saved reference. Unlabelled checks use `--extra-cache-dir CACHE`; raw extra scores additionally require `--score-calibration JSON --hef HEF` (remapped copies are written under output).
 
 Short fast-motion fragment recovery is opt-in through `eval_idlayer.py --config configs/reentry_motion_bridge.json` ([config](configs/reentry_motion_bridge.json)); default OFF. The live pipeline accepts `--motion-bridge {on,off}` (default `off`), recorded in its metrics JSON. [Tests](tests/test_motion_bridge.py), [diagnostic tests](tests/test_diagnose_frames.py), [selection tests](tests/test_eval_motion_bridge.py), [task](tasks/p90-medium.md), [report](.agent/report.md); measured results/LOVO limits in [RESULTS](docs/RESULTS.md). Easy/hard and four extra cache outputs stay identical; Actual paired Pi evidence: [follow-up report](.agent/report2.md); independent labelled validation remains open.
 
 Easy fast-flight identity diagnosis: [evidence and every fragment](docs/EASY_IDENTITY.md), [paired replay/LOVO helper](scripts/eval_easy_identity.py), [opt-in config](configs/reentry_easy.json), [flag tests](tests/test_easy_identity.py), [task](tasks/p90-easy.md). `active_velocity_evidence` defaults OFF; combine with motion bridge via the config. Medium/hard and four extra MOTs remain byte-identical in this cache study; independent validation remains open.
-Output support confirmation is opt-in via `eval_idlayer.py --config configs/reentry_output_support.json` ([config](configs/reentry_output_support.json)). It combines motion bridge with `output_min_support_s: 0.75`: buffer measured outputs until an ID has `ceil(seconds * fps)` samples, release those original boxes, and suppress IDs that expire sooner. This adds initial output delay and can hide brief real sightings; it does not change matching or emit predicted boxes. Default zero preserves all original bytes. [Evaluation and LOVO](scripts/eval_hard_output.py), [tests](tests/test_output_support.py), [task](tasks/p90-hard.md), and [results](docs/RESULTS.md). The evaluator sorts delayed MOT rows; live pipeline CLI exposure and Pi validation remain open.
+Output support confirmation is opt-in via `eval_idlayer.py --config configs/reentry_output_support.json` ([config](configs/reentry_output_support.json)). It combines motion bridge with `output_min_support_s: 0.75`: buffer measured outputs until an ID has `ceil(seconds * fps)` samples, release those original boxes, and suppress IDs that expire sooner. This adds initial output delay and can hide brief real sightings; it does not change matching or emit predicted boxes. Zero disables support buffering. [Evaluation and LOVO](scripts/eval_hard_output.py), [tests](tests/test_output_support.py), [task](tasks/p90-hard.md), and [results](docs/RESULTS.md). The evaluator sorts delayed MOT rows.
 
-Combined opt-in configuration: [p90_combo.json](configs/p90_combo.json). Pipeline flags beside `--motion-bridge on`: `--active-velocity-evidence on --output-min-support-s 0.75`; defaults remain `off` and `0`. Support buffers output until EOF for sorted MOT; brief sightings may be suppressed. [Combined results and LOVO](docs/RESULTS.md).
+Combined opt-in configuration: [p90_combo.json](configs/p90_combo.json). Pipeline flags beside `--motion-bridge on`: `--active-velocity-evidence on --output-min-support-s 0.75`; defaults remain `off` and `0`. The video pipeline records when the final decision for each frame becomes available and writes the rows in frame order. At EOF it resolves boxes still waiting for confirmation. Brief sightings may be suppressed. [Combined results and LOVO](docs/RESULTS.md).

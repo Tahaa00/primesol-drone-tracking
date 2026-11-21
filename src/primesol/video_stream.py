@@ -1,5 +1,5 @@
 """Owned video frames with original dimensions; optional bounded FFmpeg pipe."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import os
 import select
 import shutil
@@ -17,6 +17,9 @@ class VideoFrame:
     decoded: float
     detections: np.ndarray | None = None
     detector_ms: float = 0.0
+    # The packet is created as soon as the full image has been read, before
+    # the Hailo stream can queue it behind other inference requests.
+    time_got_frame: float = field(default_factory=lambda: time.time())
 
 
 class VideoFrames:

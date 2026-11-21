@@ -15,6 +15,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
+from primesol.mot_io import prediction_path, replay_matches
 from primesol.evaluation import discover_videos, load_mot
 from primesol.skytrack import SkyTracker, TrackerConfig
 from eval_idlayer import load_cache
@@ -174,7 +175,8 @@ def diagnose(cache_dir, videos, predictions, output, debug_log=None):
     rows, debug = [], {}
     for name, _, gt in discover_videos(videos):
         data = load_cache(Path(cache_dir) / (name + '.npz'))
-        truth, pred = load_mot(gt), load_mot(Path(predictions)/(name+'.txt'))
+        reference = prediction_path(predictions, name)
+        truth, pred = load_mot(gt), load_mot(reference)
         matches = match_frames(truth, pred)
         events = score_reentries(find_reentries(truth), matches)
         trace = DiagnosticTracker(float(data['fps']), int(data['width']), int(data['height']))
@@ -186,7 +188,8 @@ def diagnose(cache_dir, videos, predictions, output, debug_log=None):
                 line = track.to_mot(img_w=int(data['width']), img_h=int(data['height']))
                 if line is not None:
                     lines.append(line + '\n')
-        if ''.join(lines).encode() != (Path(predictions)/(name+'.txt')).read_bytes():
+        replay = ''.join(lines).encode()
+        if not replay_matches(reference, replay):
             raise ValueError(f'{name}: instrumented replay differs from reference')
         by_frame = {}
         for observation in trace.observations:
@@ -210,7 +213,8 @@ def diagnose(cache_dir, videos, predictions, output, debug_log=None):
             details.append({'event': event, 'pre': pre, 'returned': returned})
         debug[name] = {'events': details, 'confirmations': trace.confirmations,
                        'states': trace.states, 'observations': trace.observations,
-                       'instrumented_replay_byte_identical': True}
+                       'instrumented_replay_byte_identical': replay == reference.read_bytes(),
+                       'instrumented_replay_tracks_identical': True}
     with Path(output).open('w', newline='') as handle:
         writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
         writer.writeheader()

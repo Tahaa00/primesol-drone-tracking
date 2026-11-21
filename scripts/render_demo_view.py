@@ -24,6 +24,7 @@ if str(_SCRIPTS_DIR) not in sys.path:
 
 from primesol.demo_radar import RadarHistory, draw_radar, fit_world_bounds
 from primesol.evaluation import load_mot
+from primesol.mot_io import is_empty_frame, mot_rows
 from render_cloud_demo import colour, text as draw_label
 
 _BAR_BG = (22, 22, 26)
@@ -36,24 +37,16 @@ _MAX_TOTAL_W = 1920
 
 
 def load_mot_by_frame(path: Path, max_frames: int = 0) -> dict[int, list[tuple[int, tuple[float, float, float, float]]]]:
-    """Load a 6-column (or 9-column) MOT txt file grouped by 1-based frame index."""
+    """Group Fara or legacy MOT boxes by 1-based frame index."""
     by_frame: dict[int, list[tuple[int, tuple[float, float, float, float]]]] = defaultdict(list)
     if not path.is_file():
         raise FileNotFoundError(f"MOT file not found: {path}")
     with path.open("r", encoding="utf-8") as handle:
-        for raw in handle:
-            line = raw.strip()
-            if not line:
+        for row in mot_rows(handle):
+            frame_id = int(row[0])
+            if is_empty_frame(row) or (max_frames > 0 and frame_id > max_frames):
                 continue
-            parts = [p for p in line.replace(",", " ").split() if p]
-            if len(parts) < 6:
-                continue
-            frame_id = int(float(parts[0]))
-            if max_frames > 0 and frame_id > max_frames:
-                continue
-            track_id = int(float(parts[1]))
-            left, top, w, h = (float(parts[i]) for i in range(2, 6))
-            by_frame[frame_id].append((track_id, (left, top, w, h)))
+            by_frame[frame_id].append((int(row[1]), row[2:6]))
     return by_frame
 
 
@@ -454,8 +447,8 @@ def render_demo_view(
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--video", required=True, type=Path)
-    parser.add_argument("--baseline", required=True, type=Path, help="Baseline 6-col MOT txt")
-    parser.add_argument("--ours", required=True, type=Path, help="Ours 6-col MOT txt")
+    parser.add_argument("--baseline", required=True, type=Path, help="Baseline detection.txt or legacy MOT")
+    parser.add_argument("--ours", required=True, type=Path, help="Candidate detection.txt or legacy MOT")
     parser.add_argument("--ours-log", required=True, type=Path, help="Shared-contract per-frame JSONL")
     parser.add_argument("--out", required=True, type=Path, help="Output MP4 path")
     parser.add_argument("--gt", type=Path, default=None, help="Optional GT MOT txt for ID switch count")

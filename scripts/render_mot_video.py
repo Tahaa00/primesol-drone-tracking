@@ -1,20 +1,24 @@
 #!/usr/bin/env python3
-"""Draw a finished six-column MOT file onto its source video, offline.
+"""Draw a finished Fara detection.txt or archived MOT file onto its source video.
 
 Each box is drawn on its own frame number from the MOT, so output-support
 buffering or backfill (which release boxes late) cannot shift boxes in time.
 The tracker pipeline itself stays headless; this script never changes tracks.
 
-    python scripts/render_mot_video.py --video video.mp4 --mot tracks.txt --out tracked.mp4 --title "Pi 5 + Hailo-8"
+    python scripts/render_mot_video.py --video video.mp4 --out tracked.mp4 --title "Pi 5 + Hailo-8"
 """
 from __future__ import annotations
 
 import argparse
 import colorsys
+import sys
 from collections import defaultdict
 from pathlib import Path
 
 import cv2
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from primesol.mot_io import is_empty_frame, mot_rows
 
 
 def color(identity: int) -> tuple[int, int, int]:
@@ -24,15 +28,12 @@ def color(identity: int) -> tuple[int, int, int]:
 
 def load_mot(path: Path) -> dict[int, list[tuple[int, float, float, float, float]]]:
     rows: dict[int, list[tuple[int, float, float, float, float]]] = defaultdict(list)
-    for number, line in enumerate(Path(path).read_text().splitlines(), 1):
-        if not line.strip():
-            continue
-        fields = line.split(',')
-        if len(fields) != 6:
-            raise ValueError(f'MOT line {number} must have exactly six columns')
-        frame, identity = int(float(fields[0])), int(float(fields[1]))
-        left, top, width, height = map(float, fields[2:])
-        rows[frame].append((identity, left, top, width, height))
+    with Path(path).open(encoding="utf-8") as stream:
+        for row in mot_rows(stream):
+            frame, identity = map(int, row[:2])
+            boxes = rows[frame]
+            if not is_empty_frame(row):
+                boxes.append((identity, *row[2:6]))
     return rows
 
 
@@ -92,6 +93,9 @@ def render(video: Path, mot: Path, out: Path, title: str = '') -> dict:
     if not frames or drawn != total:
         partial.unlink(missing_ok=True)
         raise ValueError(f'MOT has {total} rows but only {drawn} fall inside the {frames} decoded frames')
+    if any(frame < 1 or frame > frames for frame in rows):
+        partial.unlink(missing_ok=True)
+        raise ValueError('MOT records a frame outside the source video')
     partial.replace(out)
     return {'frames': frames, 'boxes': drawn, 'width': width, 'height': height, 'fps': fps}
 
@@ -99,12 +103,12 @@ def render(video: Path, mot: Path, out: Path, title: str = '') -> dict:
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--video', required=True, type=Path, help='Source video the MOT was produced from')
-    parser.add_argument('--mot', required=True, type=Path, help='Six-column MOT: frame,id,left,top,width,height')
+    parser.add_argument('--mot', type=Path, help='Prediction file (defaults to detection.txt next to the source video)')
     parser.add_argument('--out', required=True, type=Path, help='Annotated MP4 to write')
     parser.add_argument('--title', default='', help='Optional text in the top-left label')
     args = parser.parse_args(argv)
     try:
-        print(render(args.video, args.mot, args.out, args.title))
+        print(render(args.video, args.mot or args.video.with_name("detection.txt"), args.out, args.title))
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
 

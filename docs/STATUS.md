@@ -1,6 +1,8 @@
 # STATUS
 
-- Organisers' detection.txt output — Waleed, `task/detection-txt`: done, PR for lead review. Scope: scripts/run_pipeline.py, scripts/eval_mot.py, tests/test_pipeline.py, README.md, DECISIONS/STATUS/PRESENTATION_LOG. Six-column `--out` untouched; not yet run on the Pi.
+- Waleed’s live-test output option and answer-latency reporting were integrated with the per-frame writer. Give `--out tracks.txt --detection-txt auto` to save the legacy box rows alongside the timed submission. The standard Pi invocation continues to write the timed submission directly.
+
+- Fara submission format — Tahaa00, `task/fara-result-format`. Ready for lead review. Timed results covered all 2,599 practice frames and reproduced all 3,062 archived Pi boxes and IDs in cached replay. The video writers, scoring and rendering tools, Colab practice export and instructions follow [RESULT_FORMAT.md](../RESULT_FORMAT.md).
 
 - Remove built-in demo video — Almoez, `task/remove-demo`: complete, PR for lead review. Scope: tasks/remove-demo.md. `run_pipeline.py` is headless (`--demo`/`--demo-height` removed); new `scripts/render_mot_video.py` draws a finished MOT offline. Pi 5 + Hailo-8 medium combo MOT byte-identical to main b7f1b73 (82.50 vs 82.81 FPS); Apple M4 640 passed/10 skipped, same 7 environment failures as main (634 passed). Confirmation sweep: keep 0.75 s.
 
@@ -152,3 +154,5 @@ Round 2 re-entry recovery (Taha, task/reentry-recovery): claimed; user-authorize
 Round 2 complete:29cal500 configs, bothLOGO directions select baseline, all3default MOTs byte-identical to main.459host tests passed6skipped;112pxforward24.892ms OpenCV/7.670ms torch on AppleM3Pro CPU. All three mechanisms remain opt-in; docs/REENTRY_APPEARANCE.md, external round2_report.md. No push; round-two commit targets local task/reentry-round2 because the original worktree index remains sandbox read-only.
 
 Re-entry edge evidence (Almoez, `task/reentry-edge`): PR open, ready for lead review. Scope: src/primesol/skytrack.py (edge exit/entry memory, same-edge bonus and size gate; new defaults), tests/test_skytrack.py, scripts/study_reentry_edge.py, configs/reentry_edge_study.json, tasks/reentry-edge.md, STATUS/RESULTS/DECISIONS/LEARNINGS/PRESENTATION_LOG. Exact Pi cal500 cache replay: same-ID returns 4/11 → 7/11, IDF1 0.800330 → 0.817932, switches 9 → 6. Actual Pi 5 + Hailo-8 full pipeline (3 headless repeats + 720p recording) reproduces the cache result byte for byte; speed unchanged (74–83 FPS headless).
+
+- Easy return replay — local opt-in experiment complete. The saved run-1 detector replay gained one same-ID return (6/11 to 7/11). Independent labeled validation and real-Pi timing are pending.

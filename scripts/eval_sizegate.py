@@ -14,6 +14,7 @@ import subprocess
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from primesol.skytrack import TrackerConfig
+from primesol.mot_io import prediction_path, replay_matches
 from primesol.evaluation import discover_videos, mot_accumulator, score_sequences, load_mot
 from case2.case2_events import find_reentries, match_frames, score_reentries
 import eval_idlayer
@@ -121,7 +122,7 @@ def main():
             if args.variant == 'off':
                 assert (folder / (name + '.txt')).read_bytes() == (args.out / 'original' / level / str(seed) / (name + '.txt')).read_bytes()
                 if level == 'cal500':
-                    assert (folder / (name + '.txt')).read_bytes() == (args.cache_dir / (name + '.txt')).read_bytes()
+                    assert replay_matches(prediction_path(args.cache_dir, name), (folder / (name + '.txt')).read_bytes())
         row = dict(level=level, seed=seed, **pooled(seqs, folder),
                    timing=dict(mean_ms=sum(durations)/len(durations), frames=len(durations)))
         rows.append(row)

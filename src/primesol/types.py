@@ -19,7 +19,7 @@ class Track:
     embedding: np.ndarray | None = field(default=None, repr=False)
 
     def to_mot(self, img_w: int | None = None, img_h: int | None = None) -> str | None:
-        """MOT line: exactly frame,id,left,top,width,height (1-based frame), nothing else.
+        """Format the six geometry/identity fields shared by submissions and offline MOT.
 
         Clip to nonnegative coordinates and any supplied image bounds; omit empty boxes.
         """

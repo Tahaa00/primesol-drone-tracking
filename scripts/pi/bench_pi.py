@@ -5,10 +5,11 @@ Examples:
   python3 scripts/pi/bench_pi.py --mode decode --video clip.mp4
   python3 scripts/pi/bench_pi.py --mode infer --hef drone.hef --frames 500
   python3 scripts/pi/bench_pi.py --mode full --hef drone.hef --video clip.mp4 \
-      --decoder ffmpeg --decode-scale --out mot.txt --json results.json
+      --decoder ffmpeg --decode-scale --json results.json
 
 Warmup frames are excluded from measurements. Full mode still tracks/writes
-warmup frames, preserving video frame indices. --frames counts measured frames.
+warmup frames, preserving video frame indices. Full mode writes detection.txt
+beside the video and reads through EOF unless --frames limits measured frames.
 Async infer time is submit-to-callback, including queueing and transfers.
 NMS conversion is charged to postproc; --sync includes conversion in infer.
 RGB is sent to the HEF. Stock multi-class HEFs track all classes together.
@@ -17,6 +18,7 @@ With --decode-scale, resize/letterbox time is included in the decode stage.
 import argparse
 from contextlib import ExitStack, closing
 import json
+from itertools import count
 import multiprocessing as mp
 import mmap
 from dataclasses import dataclass
@@ -37,6 +39,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from primesol.simple_track import SimpleTracker
+from primesol.result_format import open_result, result_path, write_result_frame
 
 clock = time.perf_counter
 
@@ -256,6 +259,7 @@ class Frame:
     decoded_at: float
     decode_ms: float
     decode_start: float
+    time_got_frame: float | None = None  # Unix seconds for decoded video frames
 
 
 def put_until(q, item, stop):
@@ -287,7 +291,8 @@ def decode_worker(args, backend, target, messages, free, stop, started):
             put_until(messages, ("info", (video.source, video.fps, video.size, backing.name)), stop)
             if not started.wait(TIMEOUT):
                 raise TimeoutError("Decoder shared-memory handshake timed out")
-            for index in range(1, args.warmup + args.frames + 1):
+            indices = count(1) if args.frames is None else range(1, args.warmup + args.frames + 1)
+            for index in indices:
                 while not stop.is_set():
                     try:
                         slot = free.get(timeout=0.1)
@@ -298,13 +303,14 @@ def decode_worker(args, backend, target, messages, free, stop, started):
                     return
                 before = clock()
                 image = video.read(images[slot])
+                got_frame = time.time()
                 after = clock()
                 if image is None:
                     break
                 # OpenCV may return a different buffer for some video backends.
                 if not np.shares_memory(image, images[slot]):
                     np.copyto(images[slot], image)
-                if not put_until(messages, ("frame", (index, slot, after, (after-before)*1000, before)), stop):
+                if not put_until(messages, ("frame", (index, slot, after, (after-before)*1000, before, got_frame)), stop):
                     return
             put_until(messages, ("eof", None), stop)
     except BaseException as exc:
@@ -364,9 +370,9 @@ class Frames:
             kind, value = self.receive()
             if kind == "eof":
                 return
-            index, slot, after, ms, before = value
+            index, slot, after, ms, before, got_frame = value
             try:
-                yield Frame(index, self.images[slot], self.source, after, ms, before)
+                yield Frame(index, self.images[slot], self.source, after, ms, before, got_frame)
             finally:
                 put_until(self.free, slot, self.stop)
 
@@ -518,8 +524,9 @@ def full(args):
     latency, tracker = [], SimpleTracker(max_lost=90)
     start = end = None
     rows = 0
-    with Hailo(args.hef, args.sync, args.inflight) as hailo, Frames(args, args.decoder, hailo.target) as video:
-        with open(args.out, "w", buffering=1) as output, closing(ordered_inference(hailo, video, args)) as results:
+    out = result_path(args.video, args.out)
+    with open_result(out) as output, Hailo(args.hef, args.sync, args.inflight) as hailo:
+        with Frames(args, args.decoder, hailo.target) as video, closing(ordered_inference(hailo, video, args)) as results:
             for frame, slot, raw, resize_ms, infer_ms in results:
                 before = clock()
                 if not args.sync:
@@ -528,11 +535,13 @@ def full(args):
                 boxes = parse_nms(raw, frame.source, hailo.target, args.score)
                 parsed = clock()
                 tracks = tracker.update(boxes, frame=frame.index)
-                for ident, box in tracks:
-                    x1, y1, x2, y2 = box
-                    output.write(f"{frame.index},{ident},{x1:.2f},{y1:.2f},{x2-x1:.2f},{y2-y1:.2f}\n")
+                answer = time.time()
+                lines = (f"{frame.index},{ident},{x1:.2f},{y1:.2f},{x2-x1:.2f},{y2-y1:.2f}"
+                         for ident, (x1, y1, x2, y2) in tracks)
+                write_result_frame(output, frame.index, lines, frame.time_got_frame, answer)
+                output.flush()
                 tracked = clock()
-                rows += len(tracks)
+                rows += max(1, len(tracks))
                 if frame.index > args.warmup:
                     if start is None:
                         start = frame.decode_start
@@ -541,6 +550,8 @@ def full(args):
                     for key, value in zip(timings, (frame.decode_ms, resize_ms, infer_ms,
                                                    (parsed-before)*1000, (tracked-parsed)*1000)):
                         timings[key].append(value)
+        if not rows:
+            raise ValueError("Source contained no decoded frames")
         return summarize("full", timings, end-start if start is not None else 0, latency,
                          model_wh=hailo.target, classes=hailo.classes, mot_rows=rows,
                          queue_size=args.queue_size, source_wh=video.source, source_fps=video.fps,
@@ -552,9 +563,9 @@ def main():
     parser.add_argument("--mode", choices=("decode", "infer", "full"), default="full")
     parser.add_argument("--hef")
     parser.add_argument("--video")
-    parser.add_argument("--frames", type=int, default=300)
+    parser.add_argument("--frames", type=int, help="Measured frames after warmup (default: full video; 300 in decode/infer mode)")
     parser.add_argument("--warmup", type=int, default=30)
-    parser.add_argument("--out", default="mot.txt")
+    parser.add_argument("--out", help="Full-mode result path (default: detection.txt beside the source video)")
     parser.add_argument("--json", default="results.json")
     parser.add_argument("--decoder", choices=("auto", "opencv", "ffmpeg"), default="auto",
                         help="decode: auto compares both; full: auto uses ffmpeg when installed")
@@ -567,7 +578,9 @@ def main():
     parser.add_argument("--queue-size", type=int, default=2)
     parser.add_argument("--score", type=float, default=0.25)
     args = parser.parse_args()
-    if args.frames <= 0 or args.warmup < 0 or args.queue_size <= 0 or args.inflight <= 0 or not 0 <= args.score <= 1:
+    if args.frames is None and args.mode != "full":
+        args.frames = 300
+    if (args.frames is not None and args.frames <= 0) or args.warmup < 0 or args.queue_size <= 0 or args.inflight <= 0 or not 0 <= args.score <= 1:
         parser.error("frames/queue-size/inflight must be positive, warmup nonnegative, score within [0,1]")
     has_ffmpeg = shutil.which("ffmpeg") is not None
     if args.mode == "full" and args.decoder == "auto":
@@ -576,6 +589,10 @@ def main():
         args.decode_scale = args.mode == "full" and args.decoder == "ffmpeg"
     if args.mode != "infer" and not args.video:
         parser.error("--video is required for decode/full")
+    if args.mode == "full":
+        args.out = str(result_path(args.video, args.out))
+        if Path(args.out).resolve() == Path(args.json).resolve():
+            parser.error("--json and the result file must have different paths")
     if (args.mode != "decode" or args.decode_scale) and not args.hef:
         parser.error("--hef is required for infer/full or --decode-scale")
     if args.decode_scale and args.decoder == "opencv":

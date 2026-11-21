@@ -1,9 +1,20 @@
-## 2026-11-21 22:15 · Result file in the organisers' format · Waleed (AI: Claude Opus 5.5)
-- **What:** the pipeline can now write `detection.txt` exactly as Fara asked: our boxes plus the time each frame arrived and the time we knew the answer.
-- **Why it matters:** Sunday's live test scores this file, including our latency; every frame gets a line, empty frames are marked, no video is saved.
-- **Proof:** 5 new format tests (frames 1..N, 8 columns, `-1` empty rows, honest late-release times); full suite 655 passed / 1 skipped, 5 failures identical on unchanged main (newer Ultralytics/timing in the cloud runner). Pi run: not measured.
-- **Slide idea:** three lines of detection.txt with the two time columns highlighted and the measured Pi latency once we have it.
-- **Honest limits:** frames whose rows wait for the 0.75 s confirmation report that wait as latency.
+## 2026-11-21 · Live-test output and per-frame answer latency · Waleed and Tahaa00
+- The pipeline reports when each frame’s answer became final, including empty frames and decisions deferred until the video ended.
+- One command can also save a six-column copy for tools that use the original box format.
+- On Apple Silicon, replay covered 2,599 practice frames. All 3,062 boxes and IDs matched the saved Raspberry Pi results. The integrated suite passed 686 tests with one optional cache check skipped.
+- Slide idea: show an empty frame and a late-confirmed detection beside their receipt and answer times.
+
+## 2026-11-21 · Recovering an ID at the image border · Tahaa00
+- A drone returning partly outside the right edge regained ID 2 across 29 measured boxes.
+- On three practice clips the same-ID return count rose from 6/11 to 7/11, with no additional missed or extra boxes. The candidate runs in offline cache replay.
+- Full test suite on the main-based branch: 675 passed, 1 skipped.
+- A before/after clip at frame 436 shows the same box labeled ID 3 and ID 2.
+
+## 2026-11-21 21:55 · Every video frame has a timed result · Tahaa00
+- **What** — Each frame gets its receipt and final answer times in the organisers’ new `detection.txt`, including frames with no drones.
+- **Why it matters** — The judges can measure how long a decision took, including time spent confirming a track.
+- **Proof** — On Apple Silicon, replay of 2,599 practice frames reproduced all 3,062 archived Pi boxes and IDs and recorded 248 empty frames. The standard suite passed 665 tests with one optional cache test skipped.
+- **Slide idea** — Show a frame with two boxes beside its two rows, followed by an empty frame with its timing row.
 
 ## 2026-11-21 21:33 · Headless Pi pipeline, videos drawn from the output · Almoez (AI: Claude Opus 5.5)
 - **What:** removed the pipeline's built-in demo video; a separate script now draws each tracked box on its own frame from the output file.

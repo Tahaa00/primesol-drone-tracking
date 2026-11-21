@@ -1,4 +1,4 @@
-"""Explain six-column MOT predictions using the production IoU/motmetrics scorer.
+"""Explain Fara or legacy MOT predictions using the production IoU/motmetrics scorer.
 
 Writes frame_events.csv, gt_frames.csv, coverage.csv and summary.json. Temporal
 MATCH/SWITCH events and global IDF1 assignment are deliberately reported separately:
@@ -67,7 +67,7 @@ def diagnose(gt, pred, out, iou=0.5):
     pd.DataFrame(segments).to_csv(out / 'coverage.csv', index=False)
     frame_rows = []
     fragments_by_frame = Counter(row["frame"] for row in rows if row["fragment"])
-    all_frames = sorted(set(truth.index.get_level_values('FrameId')) | set(predictions.index.get_level_values('FrameId')))
+    all_frames = sorted(set(truth.attrs['reported_frames']) | set(predictions.attrs['reported_frames']))
     for frame in all_frames:
         e = events[events.FrameId == frame]
         frame_rows.append(dict(frame=int(frame), fn=int((e.Type == 'MISS').sum()),
