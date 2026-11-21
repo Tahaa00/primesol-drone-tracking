@@ -591,3 +591,146 @@ The unchanged Case 2 protocol finds 11 GT returns: four same-ID, three without p
 External `diagnosis.csv` has 11 rows; `diagnosis_evidence.json` preserves observations, states and confirmation options. Four extra caches have 526/748/1,891/3,929 frames but no identity GT; return counts are unknown, not zero. Both available dataset archives have only five-column YOLO detection annotations and no identity GT or video entries. No additional labeled held-out check was found. Easy/medium share a capture identifier.
 
 Full host suite: 439 passed, eight skipped, one existing pandas warning. Pi worker finished and benchmark lock was independently confirmed free; sampled final temperature 48.3°C, current throttle bits clear. No dependencies installed or device rebooted. Task and reproduction commands are indexed in README.md.
+
+- 2026-11-21 — Oracle detector ceiling, Apple M3 Pro CPU / Darwin arm64, Python 3.14; reused practice data, not blind. Default cal500 replay IDF1 0.800330, MOTA 0.749374, 9 IDSW, 12 IDs, 4/11 returns reproduced. L0: 0.867744 / 0.977191 / 7 IDSW / 10 IDs / 6/11. Five-seed pooled IDF1 means [min–max]: L1 .742279 [.471949–.846232], L2 .581949 [.501594–.656753], L3 .411993 [.324548–.477797], L2 misses alone .749235 [.712688–.782570], L2 FPs alone .627850 [.567196–.669699]. Complete MOTA/IDSW/IDs/DetF1 and per-video means/ranges: docs/ORACLE_TEST.md. End-to-end FPS and mAP@50 not measured. No source/default changes; 493 tests passed, seven skipped.
+
+
+# Opt-in re-entry size gate — reused practice data, not blind
+
+Hardware: Apple M3 Pro CPU, Darwin arm64. Existing Python environment; no training, installs, network, Pi access or commits. Base d7bdf47. Camera/CNN/cloud/motion/backfill OFF. End-to-end FPS and mAP@50 not measured.
+
+`reentry_size_gate_mode="fixed"` (default) preserves the previous formula including optional legacy square-root growth. `growing` uses min(reentry_size_gate_max, size_ratio_gate × (1 + reentry_gate_growth × gap_seconds)); growth remains zero by default. Candidates: g03c5 = growth .3/s, cap 5; g06c6 = .6/s, cap 6; g10c6 = 1/s, cap 6. Size costs, confirmation, active matching, reachability, output schema and existing revival override are unchanged. The branch adds constant work to each existing re-entry pair; no new pairwise loop.
+
+All results below are reused practice data, not blind. Noisy rows are pooled per seed, then arithmetic mean [min–max] across seeds 0–4. Returns keep the unchanged GT-defined denominator, eleven across all videos. Predictions remain six columns. All three ON variants produce identical MOT bytes for all 36 tested replay files.
+
+| Variant / data | IDF1 | MOTA | IDSW | IDs | Returns /11 |
+|---|---:|---:|---:|---:|---:|
+| off / cal500 | 0.800330 | 0.749374 | 9.0 | 12.0 | 4.0 |
+| off / L0 | 0.867744 | 0.977191 | 7.0 | 10.0 | 6.0 |
+| off / L1 | 0.742279 [0.471949–0.846232] | 0.918999 [0.917663–0.921001] | 10.0 [7.0–14.0] | 10.4 [10.0–11.0] | 5.8 [5.0–7.0] |
+| off / L0+FPs-only | 0.627850 [0.567196–0.669699] | 0.570737 [0.568289–0.575800] | 11.6 [9.0–16.0] | 15.2 [14.0–16.0] | 4.0 [2.0–5.0] |
+| g03c5 / cal500 | 0.800330 | 0.749374 | 9.0 | 12.0 | 4.0 |
+| g03c5 / L0 | 0.805622 | 0.976912 | 8.0 | 10.0 | 5.0 |
+| g03c5 / L1 | 0.745577 [0.471949–0.862722] | 0.918943 [0.917663–0.920723] | 10.2 [8.0–14.0] | 10.2 [9.0–11.0] | 5.6 [5.0–7.0] |
+| g03c5 / L0+FPs-only | 0.607208 [0.567196–0.656636] | 0.570626 [0.568289–0.575522] | 12.0 [10.0–16.0] | 15.0 [14.0–16.0] | 3.6 [2.0–5.0] |
+| g06c6 / cal500 | 0.800330 | 0.749374 | 9.0 | 12.0 | 4.0 |
+| g06c6 / L0 | 0.805622 | 0.976912 | 8.0 | 10.0 | 5.0 |
+| g06c6 / L1 | 0.745577 [0.471949–0.862722] | 0.918943 [0.917663–0.920723] | 10.2 [8.0–14.0] | 10.2 [9.0–11.0] | 5.6 [5.0–7.0] |
+| g06c6 / L0+FPs-only | 0.607208 [0.567196–0.656636] | 0.570626 [0.568289–0.575522] | 12.0 [10.0–16.0] | 15.0 [14.0–16.0] | 3.6 [2.0–5.0] |
+| g10c6 / cal500 | 0.800330 | 0.749374 | 9.0 | 12.0 | 4.0 |
+| g10c6 / L0 | 0.805622 | 0.976912 | 8.0 | 10.0 | 5.0 |
+| g10c6 / L1 | 0.745577 [0.471949–0.862722] | 0.918943 [0.917663–0.920723] | 10.2 [8.0–14.0] | 10.2 [9.0–11.0] | 5.6 [5.0–7.0] |
+| g10c6 / L0+FPs-only | 0.607208 [0.567196–0.656636] | 0.570626 [0.568289–0.575522] | 12.0 [10.0–16.0] | 15.0 [14.0–16.0] | 3.6 [2.0–5.0] |
+
+LOVO: select ON growth/cap on the two training videos using cal500 pooled IDF1, then returns, then fewer switches, then declared order. All candidates tie on training in all folds, selecting .3/5 without using the held-out scores. Easy and medium are the same recording; these folds are correlated, not blind generalization. Table shows held-out scores; noisy cells are mean [min–max] over seeds. Per-fold return denominators are shown in the last cell.
+
+| Held out / data | Chosen growth/cap | IDF1 OFF → ON | IDSW OFF → ON | IDs OFF → ON | Returns OFF → ON |
+|---|---|---|---|---|---|
+| easy / cal500 | .3 / 5 | 0.903306 → 0.903306 | 3.0 → 3.0 | 3.0 → 3.0 | 0.0 → 0.0 (/1) |
+| easy / L0 | .3 / 5 | 0.911911 → 0.911911 | 3.0 → 3.0 | 3.0 → 3.0 | 0.0 → 0.0 (/1) |
+| easy / L1 | .3 / 5 | 0.748816 [0.605481–0.923372] → 0.748816 [0.605481–0.923372] | 4.0 [3.0–5.0] → 4.0 [3.0–5.0] | 3.4 [3.0–4.0] → 3.4 [3.0–4.0] | 0.0 [0.0–0.0] → 0.0 [0.0–0.0] (/1) |
+| easy / L0+FPs-only | .3 / 5 | 0.732762 [0.669474–0.776545] → 0.732762 [0.669474–0.776545] | 3.6 [3.0–6.0] → 3.6 [3.0–6.0] | 5.2 [5.0–6.0] → 5.0 [4.0–6.0] | 0.0 [0.0–0.0] → 0.0 [0.0–0.0] (/1) |
+| medium / cal500 | .3 / 5 | 0.797732 → 0.797732 | 1.0 → 1.0 | 4.0 → 4.0 | 1.0 → 1.0 (/1) |
+| medium / L0 | .3 / 5 | 0.991531 → 0.991531 | 0.0 → 0.0 | 2.0 → 2.0 | 1.0 → 1.0 (/1) |
+| medium / L1 | .3 / 5 | 0.897599 [0.685024–0.962466] → 0.897599 [0.685024–0.962466] | 1.2 [0.0–2.0] → 1.2 [0.0–2.0] | 2.6 [2.0–3.0] → 2.6 [2.0–3.0] | 0.8 [0.0–1.0] → 0.8 [0.0–1.0] (/1) |
+| medium / L0+FPs-only | .3 / 5 | 0.546503 [0.529199–0.567133] → 0.546503 [0.529199–0.567133] | 1.8 [1.0–4.0] → 1.8 [1.0–4.0] | 4.2 [4.0–5.0] → 4.2 [4.0–5.0] | 0.2 [0.0–1.0] → 0.2 [0.0–1.0] (/1) |
+| hard / cal500 | .3 / 5 | 0.760902 → 0.760902 | 5.0 → 5.0 | 5.0 → 5.0 | 3.0 → 3.0 (/9) |
+| hard / L0 | .3 / 5 | 0.801915 → 0.690524 | 4.0 → 5.0 | 5.0 → 5.0 | 5.0 → 4.0 (/9) |
+| hard / L1 | .3 / 5 | 0.679495 [0.335407–0.791699] → 0.685410 [0.335407–0.799481] | 4.8 [3.0–8.0] → 5.0 [3.0–8.0] | 4.4 [4.0–5.0] → 4.2 [4.0–5.0] | 5.0 [4.0–6.0] → 4.8 [4.0–6.0] (/9) |
+| hard / L0+FPs-only | .3 / 5 | 0.619062 [0.540324–0.672443] → 0.581723 [0.540324–0.647108] | 6.2 [4.0–9.0] → 6.6 [5.0–9.0] | 5.8 [5.0–6.0] → 5.8 [5.0–6.0] | 3.8 [2.0–5.0] → 3.4 [2.0–4.0] (/9) |
+
+Timing: off 0.155013 [0.153307–0.156673] ms/frame; g03c5 0.154735 [0.153150–0.156919] ms/frame; g06c6 0.155146 [0.153147–0.157415] ms/frame; g10c6 0.154777 [0.152988–0.158020] ms/frame. Five paired complete cal500 passes after one warmup pass, alternating variant order. Each value is the mean across five pooled all-frame means [min–max]. Only tracker.step is timed; no cache reading, writing, scoring, detector, decoding or stabilization. These CPU differences are too small to establish a speed change.
+
+OFF compatibility: all 36 replay MOTs match the frozen pre-change source byte for byte; all three cal500 MOTs also match supplied deployed output files. Tests include a pre-change synthetic MOT SHA256 golden, linear gap growth, short gaps, absolute cap, unchanged accepted-pair cost, zero growth, legacy square-root behavior and invalid configuration.
+
+Target evidence: at L0 easy frame 437, ratio 4.707797 becomes eligible but its cost 3.267648 exceeds both reuse threshold 2.6 and competitor cost 2.293052. At hard frame 931, the growing trajectory admits ratio 3.072819 but cost 3.198595 remains above 2.6; earlier identity history already differs. Thus gate relaxation alone does not repair either target. Edge truncation was considered but no size correction was added: clipping can bias both the stored size and its cost, which this isolated gate change does not repair. Instrumented MOTs match corresponding uninstrumented files.
+
+Verdict: keep OFF. No cal500 IDF1 or return improvement; L0 drops from .867744/6 returns to .805622/5, the hard LOVO fold regresses on L0 and FPs-only, and mean L1 returns decline despite slightly higher mean IDF1. This fails the requested default rule.
+
+Validation on Apple M3 Pro CPU, Darwin arm64: 506 passed, seven skipped (full python -m pytest -q); 13 new focused tests. Evidence: .agent/out/{provenance,original,off,g03c5,g06c6,g10c6,lovo,timing,gate_evidence}.json, pytest.txt, caches and MOT directories. Reproduce with scripts/eval_sizegate.py --cache-dir "$CAL500_CACHE" --videos "$PRACTICE_ROOT" --out .agent/out --variant PHASE; run prepare, original, off, g03c5, g06c6, g10c6, lovo, timing in order. Original source is captured locally via git show, never fetched.
+## 2026-11-21 · Opt-in continuity · reused practice data, not blind
+
+Hardware: Apple M3 Pro CPU, Darwin arm64. All numbers: reused practice data, not blind.
+
+Mean [min–max] across seeds 0–4; pooled per seed. Returns denominator 11.
+
+| Variant | Dataset | IDF1 | MOTA | IDSW | IDs | Returns /11 | tracker ms/frame |
+|---|---|---:|---:|---:|---:|---:|---:|
+| off | cal500 | 0.800330 | 0.749374 | 9.0 | 12.0 | 4.0 | 0.159 |
+| off | L0 | 0.867744 | 0.977191 | 7.0 | 10.0 | 6.0 | 0.140 |
+| off | L1 | 0.742279 [0.471949–0.846232] | 0.918999 [0.917663–0.921001] | 10.0 [7.0–14.0] | 10.4 [10.0–11.0] | 5.8 [5.0–7.0] | 0.137 [0.134–0.139] |
+| off | L0+FPs-only | 0.627850 [0.567196–0.669699] | 0.570737 [0.568289–0.575800] | 11.6 [9.0–16.0] | 15.2 [14.0–16.0] | 4.0 [2.0–5.0] | 0.178 [0.177–0.180] |
+| on | cal500 | 0.656391 | 0.729624 | 9.0 | 12.0 | 3.0 | 0.176 |
+| on | L0 | 0.880090 | 0.980250 | 3.0 | 9.0 | 7.0 | 0.150 |
+| on | L1 | 0.794431 [0.671577–0.849545] | 0.921780 [0.920723–0.923783] | 6.4 [3.0–9.0] | 9.6 [9.0–10.0] | 6.4 [5.0–7.0] | 0.151 [0.147–0.154] |
+| on | L0+FPs-only | 0.650134 [0.600210–0.687638] | 0.572573 [0.570236–0.578025] | 8.4 [5.0–13.0] | 14.8 [14.0–16.0] | 4.8 [3.0–6.0] | 0.188 [0.186–0.189] |
+| gentle | cal500 | 0.658089 | 0.742976 | 8.0 | 12.0 | 3.0 | 0.169 |
+| gentle | L0 | 0.879933 | 0.979972 | 3.0 | 9.0 | 7.0 | 0.148 |
+| gentle | L1 | 0.800131 [0.671577–0.849378] | 0.921613 [0.920445–0.923505] | 6.2 [3.0–9.0] | 9.6 [9.0–10.0] | 6.4 [5.0–7.0] | 0.150 [0.145–0.153] |
+| gentle | L0+FPs-only | 0.645133 [0.600047–0.687566] | 0.572295 [0.569680–0.577747] | 8.8 [5.0–13.0] | 14.8 [14.0–16.0] | 4.8 [3.0–6.0] | 0.191 [0.188–0.195] |
+| wide | cal500 | 0.656391 | 0.729624 | 9.0 | 12.0 | 3.0 | 0.173 |
+| wide | L0 | 0.880090 | 0.980250 | 3.0 | 9.0 | 7.0 | 0.150 |
+| wide | L1 | 0.794431 [0.671577–0.849545] | 0.921780 [0.920723–0.923783] | 6.4 [3.0–9.0] | 9.6 [9.0–10.0] | 6.4 [5.0–7.0] | 0.148 [0.146–0.150] |
+| wide | L0+FPs-only | 0.650134 [0.600210–0.687638] | 0.572573 [0.570236–0.578025] | 8.4 [5.0–13.0] | 14.8 [14.0–16.0] | 4.8 [3.0–6.0] | 0.186 [0.185–0.187] |
+LOVO: select free parameters using only two cal500 videos; score third. Easy and medium are the same recording, so folds are not independent.
+final_test_sample_2_PXL_20261113_155046638_easy: gentle; OFF {'idf1': 0.9033063006862133, 'idsw': 3, 'ids': 3, 'returns': 0, 'total': 1}; selected ON {'idf1': 0.9464508094645081, 'idsw': 1, 'ids': 3, 'returns': 0, 'total': 1}.
+final_test_sample_PXL_20261113_155046638_medium: gentle; OFF {'idf1': 0.7977315689981096, 'idsw': 1, 'ids': 4, 'returns': 1, 'total': 1}; selected ON {'idf1': 0.7952261306532663, 'idsw': 1, 'ids': 3, 'returns': 1, 'total': 1}.
+test_6_hard_PXL_20261113_154422245_hard: on; OFF {'idf1': 0.7609015188633023, 'idsw': 5, 'ids': 5, 'returns': 3, 'total': 9}; selected ON {'idf1': 0.4899540062938756, 'idsw': 7, 'ids': 6, 'returns': 2, 'total': 9}.
+Timing is tracker.step only; excludes detector, I/O, writing and stabilization. End-to-end FPS and mAP@50 not measured.
+OFF vs pre-change source: all 36 requested cache/video MOT outputs byte-identical.
+
+Paired warmed cal500 timing on Apple M3 Pro CPU, Darwin arm64: before 0.149430 [0.148659–0.151384]; off 0.150303 [0.148994–0.153950]; on 0.166317 [0.166097–0.166696] ms/frame. One full warmup/setting, five alternating-order full replays each; 2599 frames/repeat. ON vs OFF 10.65% tracker overhead.
+
+Configuration: continuity="off" remains deployed default. Reference ON: continuity_reuse_frames=2, continuity_gate_growth=0.5; gentle=1/0.25; wide=3/1.0. The gate is base*(1+min(1,growth*completed_misses)); completed misses exclude the current assignment frame. Reuse requires strictly more than the configured completed missed frames and non-overlapping observed lifetimes. Size, speed, birth and confirmation gates are unchanged. A shared unmatched penalty avoids an unintended stale-versus-healthy active-ID preference. All variants were declared before scoring; three ON settings total, no subsequent search.
+
+LOVO selection uses pooled cal500 training IDF1 on two videos, then returns, then fewer switches, then declared order; it only chooses among the three ON variants. The OFF control stays fixed. Easy/medium share a recording, so this is a weak reused-data check, not independent validation. Reported noisy ranges describe five seeds, not confidence intervals. Reference ON improves L0/L1 means and L0+FPs-only but still loses on real cal500; the best cal500 ON variant is gentle (0.658089 IDF1, 8 switches, 12 IDs, 3/11 returns), also below OFF.
+
+Target evidence: L0 easy206/243 and hard19 switches disappear for all ON settings; hard1023 shifts to1024 rather than being fixed. Remaining ON L0 switches are easy437, hard931 and hard1024. Evidence: .agent/out/l0_switches.json. No size-gate, birth-confirmation or other recovery fix was added.
+
+Verdict: KEEP OFF. Every tested ON setting lowers cal500 IDF1 and returns; LOVO medium/hard regress, despite oracle gains. No deployment change or claim of blind generalization.
+
+Verification: 513 passed, 7 skipped (Python3.14 existing environment); twenty new continuity tests. The unit golden SHA256 comes from the pre-change tracker on a fixed synthetic trajectory; all 36 requested real/oracle cache-video outputs also match the pre-change source byte for byte with OFF. Six-column output retained. No added pairwise geometry or assignment solver call: continuity only masks/reduces the existing match matrix and adds a linear scan of active states to the existing reuse pool.
+
+No network/git pull (user forbids network), installs, training, Pi access, new model/dataset/library, commit or push. Tracker-only timing; end-to-end FPS and mAP@50 not measured. Evidence generated under .agent/out/; .agent/summary.md is the requested handoff. Reproduction: python scripts/eval_continuity.py --cache-dir "$CAL500_CACHE" --oracle "$ORACLE_OUT" --videos "$PRACTICE_ROOT" --out .agent/out/eval --before .agent/out/skytrack_before.py . The --before source is the untouched working-tree skytrack.py saved before editing; provenance.json records input/source SHA256 hashes. Original caches are read-only.
+## 2026-11-21 — Opt-in birth guard (reused practice data, not blind)
+
+Hardware: Apple M3 Pro CPU, Darwin arm64; existing Python 3.14 environment. Camera correction/CNN/cloud/motion/backfill OFF. Frozen base d7bdf47; only birth_guard ON differs. No new dependency, model or dataset. End-to-end FPS and mAP@50 not measured.
+
+ON movement thresholds: on005=.05, on010=.10, on020=.20 box lengths; movement evidence expires after one second. Seeds 0–4 are pooled across videos within each seed, then summarized as mean [min–max].
+
+| Config | Dataset | IDF1 | MOTA | IDSW | IDs | Returns /11 |
+|---|---|---:|---:|---:|---:|---:|
+| off | cal500 | 0.800330 | 0.749374 | 9.0 | 12.0 | 4.0 |
+| off | L0 | 0.867744 | 0.977191 | 7.0 | 10.0 | 6.0 |
+| off | L1 | 0.742279 [0.471949–0.846232] | 0.918999 [0.917663–0.921001] | 10.0 [7.0–14.0] | 10.4 [10.0–11.0] | 5.8 [5.0–7.0] |
+| off | L0+FPs-only | 0.627850 [0.567196–0.669699] | 0.570737 [0.568289–0.575800] | 11.6 [9.0–16.0] | 15.2 [14.0–16.0] | 4.0 [2.0–5.0] |
+| on005 | cal500 | 0.598214 | 0.740473 | 9.0 | 13.0 | 6.0 |
+| on005 | L0 | 0.870440 | 0.988317 | 7.0 | 10.0 | 7.0 |
+| on005 | L1 | 0.784997 [0.662371–0.852966] | 0.936968 [0.935744–0.938526] | 9.0 [8.0–11.0] | 10.0 [9.0–11.0] | 7.0 [6.0–8.0] |
+| on005 | L0+FPs-only | 0.674006 [0.634481–0.739021] | 0.679944 [0.658971–0.743533] | 10.0 [9.0–12.0] | 12.2 [12.0–13.0] | 5.8 [5.0–7.0] |
+| on010 | cal500 | 0.598214 | 0.740473 | 9.0 | 13.0 | 6.0 |
+| on010 | L0 | 0.870440 | 0.988317 | 7.0 | 10.0 | 7.0 |
+| on010 | L1 | 0.784997 [0.662371–0.852966] | 0.936968 [0.935744–0.938526] | 9.0 [8.0–11.0] | 10.0 [9.0–11.0] | 7.0 [6.0–8.0] |
+| on010 | L0+FPs-only | 0.674244 [0.635672–0.739021] | 0.681001 [0.658971–0.743533] | 10.0 [9.0–12.0] | 12.2 [12.0–13.0] | 5.8 [5.0–7.0] |
+| on020 | cal500 | 0.598214 | 0.740473 | 9.0 | 13.0 | 6.0 |
+| on020 | L0 | 0.870440 | 0.988317 | 7.0 | 10.0 | 7.0 |
+| on020 | L1 | 0.784997 [0.662371–0.852966] | 0.936968 [0.935744–0.938526] | 9.0 [8.0–11.0] | 10.0 [9.0–11.0] | 7.0 [6.0–8.0] |
+| on020 | L0+FPs-only | 0.674244 [0.635672–0.739021] | 0.681001 [0.658971–0.743533] | 10.0 [9.0–12.0] | 12.2 [12.0–13.0] | 5.8 [5.0–7.0] |
+
+LOVO selects movement threshold using the two training videos’ pooled cal500 IDF1, then training returns, then a prespecified .10/.05/.20 tie preference. All three thresholds tie in every training fold. Held-out cal500 results:
+
+| Held out | Chosen movement boxes | cal500 OFF → ON IDF1 | IDSW | IDs | Returns |
+|---|---:|---:|---:|---:|---:|
+| easy | 0.1 | 0.903306 → 0.905707 | 3 → 3 | 3 → 3 | 0/1 → 0/1 |
+| medium | 0.1 | 0.797732 → 0.557704 | 1 → 2 | 4 → 4 | 1/1 → 1/1 |
+| hard | 0.1 | 0.760902 → 0.495092 | 5 → 4 | 5 → 6 | 3/9 → 5/9 |
+
+Easy and medium are the same recording; folds are dependent and all data are reused practice data, not blind. Per-seed held-out results for every dataset are in [.agent/out/lovo.json](../.agent/out/lovo.json).
+
+Tracker-only timing, five interleaved whole-cal500 replays, mean [min–max]: before 0.157705 [0.152670–0.174900]; off 0.157383 [0.153005–0.169615]; on 0.156512 [0.154642–0.159835] ms/frame. Excludes detection, decoding, stabilization, cache I/O and MOT writing; differences fall within run variability and do not establish a speed gain.
+
+Verdict: KEEP OFF. cal500 IDF1 falls despite returns4/11→6/11; medium/hard LOVO IDF1 regress. L0 and mean L1 improve, but L1 seed2 falls .750326→.727638. Hard L0 988→1015 becomes same-ID after reuse at986; 1314→1341 remains no-ID-before-exit because every lost ID fails the existing size-ratio gate at1314. No wider-gate fix was added. The static guard defers genuinely hovering new drones as well as branches; confirmed IDs are never retracted.
+
+OFF matched frozen MOT bytes for all36 cache/sequence pairs plus a pre-change synthetic SHA256 fixture. Full host suite509passed,7skipped;16new tests. [Handoff](../.agent/summary.md), [full report](../.agent/out/report.md), per-variant JSON/MOT, target diagnostics, input hashes, source hashes and timing evidence remain under .agent/out/. No commits, installs, network, training or Pi access.
+
+- 2026-11-21 combined tracker fixes — Apple M3 Pro CPU, Darwin arm64; reused practice data, not blind: cal500 OFF/continuity+birth/all IDF1 .800330/.699318/.699318, MOTA 0.749374/0.710709/0.710709, IDSW9/11/11, IDs12/11/11, returns4/11 each; best combo combo_0_wide_0.1, LOVO has regressions, all flags KEEP OFF; tracker ms/frame OFF 0.159749 [0.157993–0.163545] vs best ON 0.178037 [0.176461–0.179684]; end-to-end FPS/mAP@50 not measured; 545 tests passed,7skipped;36 OFF MOTs byte-identical. Full evidence: [TRACKER_FIXES.md](TRACKER_FIXES.md), external report and JSON.

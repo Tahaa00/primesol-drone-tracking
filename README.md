@@ -325,3 +325,20 @@ event protocol; it performs no tuning.
 Task: [tasks/reentry-cal500-cache.md](tasks/reentry-cal500-cache.md).
 Coverage: [tests/test_reentry_diagnosis.py](tests/test_reentry_diagnosis.py) and
 [tests/test_pipeline.py](tests/test_pipeline.py).
+
+Oracle detector ceiling (analysis only; reused practice data, not blind):
+[report summary](docs/ORACLE_TEST.md), [GT cache generator](scripts/oracle_detections.py),
+[study runner](scripts/eval_oracle.py), [tests](tests/test_oracle_detections.py),
+[task](tasks/oracle-detector-test.md), [handoff](.agent/codex-report.md).
+
+Opt-in size-gate experiment: [task and scope](tasks/fix-sizegate.md),
+[offline evaluation runner](scripts/eval_sizegate.py), [focused tests](tests/test_sizegate.py).
+Use `reentry_size_gate_mode="growing"` with explicit `reentry_gate_growth` and
+`reentry_size_gate_max`; `fixed` preserves the deployed gate. Evidence is recorded
+in [RESULTS](docs/RESULTS.md); generated evidence stays under `.agent/out/`.
+Opt-in continuity experiment: `TrackerConfig(continuity="on")` prioritizes missed active IDs over tentatives inside physical match gates, widens active Mahalanobis gates up to twice the base gate, and allows stale active IDs into joint reuse. Defaults remain `continuity="off"`; `continuity_reuse_frames=2` counts completed missed frames (strictly greater for reuse), and `continuity_gate_growth=0.5` adds a fraction of the base gate per completed missed frame. Output remains six columns. Task: [continuity](tasks/fix-continuity.md); tests: [test_continuity.py](tests/test_continuity.py); offline evaluator: [eval_continuity.py](scripts/eval_continuity.py); evidence: `.agent/out/eval/report.md`, handoff: `.agent/summary.md`.
+Opt-in birth guard (default OFF; KEEP OFF after reused-practice scoring):
+[tracker](src/primesol/skytrack.py), [behavioral and byte-regression tests](tests/test_birth_guard.py),
+[task](tasks/fix-birthguard.md), [handoff](.agent/summary.md), [full evidence](.agent/out/report.md).
+
+Combined optional tracker controls: [summary/default verdict](docs/TRACKER_FIXES.md), [reproducible evaluator](scripts/eval_tracker_fixes.py), [size-gate regression coverage](tests/test_sizegate.py). All three remain OFF.
