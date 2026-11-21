@@ -5,6 +5,20 @@
 - **Slide idea:** BoT-SORT vs ours on the medium clip: drone exits the right edge and returns, 1 ID vs new ID; plus a crossing clip with 2 boxes kept.
 - **Honest limits:** only 3 practice videos; hard video still has 4 switches from a near-threshold re-entry cascade; no appearance cue yet; end-to-end and Pi FPS not re-measured.
 
+## 2026-11-21 14:08 · Drone confidence checker trains on Colab GPU · Taha (AI: Codex wrote it, Claude reviewed)
+- **What:** one resumable Colab notebook mines patches (harder false-alarm examples at YOLO conf 0.001), trains the three-frame and one-frame checkers, and scores them on the practice videos.
+- **Why it matters:** full-data training on a GPU instead of a laptop, so the false-alarm numbers we show for track and monitor come from the real model.
+- **Proof:** `notebooks/train_cnn_colab.ipynb`; Mac partial run (3 epochs, stopped): Fara val AUC 0.960, 98.0% recall, 69% negatives rejected.
+- **Slide idea:** before/after false alarms per minute with the same recall, three-frame vs one-frame.
+- **Honest limits:** Colab results pending; Pi/Hailo timing not measured.
+
+## 2026-11-21 13:36 · Faster drone confidence checks with a fixed gate · Taha (AI: Codex GPT-6)
+- **What:** made image crops cheaper, added a fixed confidence gate and workload cap, and preserved patch selections for fast recropping.
+- **Why it matters:** reduces checking time for track and monitor while keeping false-alarm comparisons reproducible.
+- **Proof:** Mac M3 CPU: 84 tests passed; 16-box crop time 34.02→4.71 ms; easy-video 150-frame CNN mean B/G/GG 1.92/0.13/0.09 ms per frame.
+- **Slide idea:** show identical boxes with the crop-time reduction and the fixed-gate timing comparison.
+- **Honest limits:** smoke model did not reduce false alarms; full Fara accuracy and Pi/Hailo timing remain unmeasured.
+
 ## 2026-11-21 13:30 · Check tuning across held-out videos · Taha (AI: Codex gpt-6)
 - **What:** replayed a three-knob grid with one practice video held out at a time and measured single-knob resets.
 - **Why it matters:** exposes fragile tuning before we track and monitor unfamiliar drone footage.
@@ -19,12 +33,20 @@
 - **Slide idea:** compare BoT-SORT / untuned / final: 36 / 27 / 2 switches, beside the same leave-and-return clip.
 - **Honest limits:** 9 IDs for 6 GT IDs, persistent clutter and close-overlap ambiguity; extra videos have no GT and lose 8 output frames; live/Pi speed is not measured.
 
+## 2026-11-21 13:10 · Three-frame drone confidence checker ready for full training · Taha (AI: Codex GPT-6)
+- **What:** added an aligned three-frame CNN checker, Fara-only patch mining and threshold selection, static ONNX exports, and an evaluation with a one-frame comparison.
+- **Why it matters:** gives us a measurable way to reduce false alarms while preserving drone boxes for track and monitor.
+- **Proof:** Mac arm64 CPU: 58 tests passed; 200 images per split and one training epoch completed; Fara smoke val retained 98.13% of positives, rejected 6.15% of negatives; easy-video 150-frame CNN mean 4.94 ms/frame.
+- **Slide idea:** compare YOLO and CNN confidence on a branch crop and a moving drone, alongside recall and false-alarm counts.
+- **Honest limits:** smoke only: easy-video baseline FP removal was 0%, and the lower YOLO cutoff added false boxes; full training, Pi timing and Hailo compilation remain unmeasured.
+
 ## 2026-11-21 13:10 · Recover drone IDs after a gap · Taha (AI: Codex gpt-6)
 - **What:** added a sky-coordinate tracker with joint ID recovery, a cache-only evaluator, and synthetic tests at different frame rates.
 - **Why it matters:** helps track and monitor the same drones after they leave and return, with comparable evidence for the judges.
 - **Proof:** Mac arm64 CPU: 77 tests passed; 10 synthetic drones averaged 0.245 ms/frame (p95 0.262), measured over 3,000 frames; GT/no-GT smoke recovered 1 ID across a 2-second gap.
 - **Slide idea:** show a drone leave and return with its ID, beside the tracker latency and later practice-video scores.
 - **Honest limits:** practice-video accuracy, real stabilization latency, end-to-end FPS and Pi performance are not measured; appearance and belief-grid hooks are empty.
+
 
 ## 2026-11-21 12:20 · One-command tracking baseline (ByteTrack + BoT-SORT) · Taha (AI: Codex gpt-6.1-sol wrote it, Claude Opus reviewed)
 - **What:** one command scores any YOLO weights with ByteTrack or BoT-SORT on the practice videos, or re-scores saved MOT files (`--score-dir`) so every teammate's numbers are comparable.
