@@ -287,6 +287,10 @@ Same script with `--noise-seed N`: each gt box is jittered (5 % of box size), mi
 
 - Calibration follow-up execution verified on the same dedicated Colab CPU: the SDK accepts explicit batch_size=1/calibset_size=500 and reports **Using dataset with 500 entries for calibration**. This confirms the flag-semantics fix, not completion or improved accuracy. New cal500 run remains in progress; the validated 64-entry artifact is retained. After rebasing the fix onto current main (including Pi pipeline and camera-correction work), the combined suite passes **289 tests, 6 skipped**.
 
+## Camera-mode parity on saved practice detections
+
+2026-11-21, Mac arm64 CPU, three existing 832px detection caches, 2,599 frames. The one-command pipeline in the Pi pipeline worktree and the ID evaluator wrote byte-identical MOT outputs on each clip with default correction off and explicit correction on. CNN and possibility cloud were off in every run. Pooled off/on IDF1 was 0.780364/0.720636, MOTA 0.772462/0.781085 and ID switches 7/4. These are cached replay results.
+
 ## 2026-11-21 Kalman and assignment audit
 
 Hardware: AMD EPYC 9V74 80-Core Processor, Linux x86_64 CPU, Python 3.12.14; NumPy 2.5.5, SciPy 1.18.1. Synthetic, default-config tracker; no detector.
@@ -342,3 +346,5 @@ External evidence: _hailo_out/cal500_validation/{comparison.json,scored64/,
 scored500/,pred64/,pred500/,hardware_validation.json,
 additional_hardware_validation.json,cal500.log,medium_cal500.mp4}. Model and raw
 outputs remain outside git. Host checks on current main: **353 passed, 6 skipped**.
+
+- Final cal500 evidence reconciliation with current tracking-default/cloud-map review: combined host suite **360 passed, 6 skipped**. Both sides of shared records retained; no new device measurements or source behavior changes in this documentation follow-up.

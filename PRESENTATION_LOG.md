@@ -1,9 +1,28 @@
+## 2026-11-21 15:50 · Reconciled model validation with current tracking records · Taha (AI: Codex GPT-6)
+- **What:** retained the paired calibration results alongside the latest tracking-default review records.
+- **Why it matters:** keeps the measured model tradeoff and current track and monitor pipeline review consistent.
+- **Proof:** merged current-main host suite: 360 passed, 6 skipped; all original device evidence retained.
+- **Slide idea:** show the two detector variants with their full paired practice scores.
+- **Honest limits:** async hardware timings refer to the frozen staged source documented in the handoff.
+
 ## 2026-11-21 15:46 · Completed 500-image calibration and measured all three clips · Taha (AI: Codex GPT-6)
 - **What:** compiled the corrected 500-entry model, retained the original 64-entry model, and evaluated both on all three complete practice videos with identical pipeline controls.
 - **Why it matters:** gives track and monitor a measured hardware model choice with its tradeoffs visible.
 - **Proof:** Pi 5 + Hailo-8: 500/64 pooled IDF1 0.800330/0.738428, MOTA 0.749374/0.753547, nine switches each; new model 39.84 FPS including medium 720p radar encode. All 2,599 frames processed; host suite 353 passed, 6 skipped.
 - **Slide idea:** show all three paired identity scores and keep the medium-video/MOTA regression visible.
 - **Honest limits:** reused practice clips, CNN/cloud off, mAP unmeasured; 500 improves hard/pooled identity but is not uniformly better.
+## 2026-11-21 15:46 · Cloud-off replay ignores stale map paths · Taha
+- **What:** The offline baseline skips probability maps whenever the cloud is disabled and reports that setting in its metadata.
+- **Why it matters:** A saved experiment command can run the baseline even after its map directory moves.
+- **Proof:** The CLI and direct replay produced identical files with a missing map directory. The combined Mac arm64 suite passed 366 tests.
+- **Slide idea:** Show the baseline run beside its recorded settings.
+
+## 2026-11-21 15:29 · Matched the tracker’s practice replay outputs · Taha (AI: Codex GPT-6)
+- **What:** The offline evaluation and demo commands keep the experimental cloud off by default.
+- **Why it matters:** The team can reproduce the IDs and boxes shown in a replay.
+- **Proof:** Both entry points produced identical tracking files across three practice clips in each camera mode on Mac arm64. The cloud-defaults branch passed 301 tests.
+- **Slide idea:** Show the same clip and its matching evaluation output side by side.
+- **Honest limits:** All six comparisons used cached detections.
 
 ## 2026-11-21 15:28 · Kalman and matching stress tests · Almoez (AI: Codex GPT-6)
 - **What:** added independent filter/matching tests and reproducible synthetic tracking checks.
