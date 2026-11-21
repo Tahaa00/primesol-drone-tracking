@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 17:00 · Scene mode: drones fly 3D paths and hide behind real obstacles in rendered clips · Marc-Antoine (AI: Codex drafts, Claude Opus 5.5 integration, Claude Sonnet 5.5 review)
+- **What:** the generator has a scene mode that composes background photos with metric obstacles, 3D drone paths and per-pixel occlusion, writes exact labels from the visible part only, and logs hidden intervals; `check_scene` verifies each clip.
+- **Why it matters:** we can make "lost behind an obstacle, found again with the same ID" on demand with exact labels, the recovery case in tracking and monitoring.
+- **Proof:** 8 clips, 2880 frames, 155.5 ms/frame (4 workers); check_scene 8/8 pass, 4 clips with a planned pass-behind pass; 0 leak frames; box width vs f*w/Z 0.91-1.01; grader projection_consistency 100 on 8/8, occlusion_realism 100 on 7/8 (90 on 1), longest full hide 0.97 s, training_value 61-80; full suite 155 passed.
+- **Slide idea:** 3-frame strip: drone in front, hidden behind the obstacle, back with the same ID box.
+- **Honest limits:** drone width p50 is 48 px vs 79 px real because path3d's 15 m minimum depth caps size; 1.5 s full-hide limit is not enforced in the compositor; dist_map lookup assumes 1920x1080.
 ## 2026-11-21 16:35 · Review reproductions kept as regression tests for scene, matte and paths · Marc-Antoine (AI: Codex review, Claude Sonnet 5.5)
 - **What:** `tests/test_review_scene.py` keeps the Codex review reproductions (pitch convention, pass-behind crossing, thin-branch speed, matte edge cases) as permanent tests.
 - **Why it matters:** the bugs found by the review cannot come back unnoticed before the demo.

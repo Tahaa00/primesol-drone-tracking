@@ -28,7 +28,7 @@ Output goes to `runs\synth\<preset>_<time>\`.
 
 - `fara_like`: looks like the Fara challenge footage (default).
 - `moving_camera`: strong handheld shake, drones fly nearer and farther, mostly photo backgrounds.
-- `demo`: 12-second clips that are nice to watch: 2 to 3 drones, forest / city / mountain photo backgrounds, strong shake, drones change distance.
+- `demo`: 12-second clips that are nice to watch: 2 to 3 drones on `scene` backgrounds (below), strong shake, at least half the clips with a drone flying behind a tree or building.
 - `stress`: harder: more drones, faster, more blur and shake.
 - `n_drones`: many drones at once (1 to 10), to test ID stability.
 
@@ -66,6 +66,24 @@ Choose **5** after making clips. It scores every clip of the last output from 0 
 Two totals: `training_value` (is it good training data) and `tracker_stress_value` (is it a good tracker test). The first time, the menu asks once for the Python with torch + ultralytics and for the weights file, and remembers them in `synth\local_settings.txt`. Without them the detector score is skipped and the totals use the rest.
 
 Command line: `python -m synth.grade_clips runs\synth\RUN --real PRACTICE_FOLDER --weights best.pt --out runs\synth\RUN\grades`.
+
+## Scene mode (`background: scene`)
+
+The `demo` preset uses it; any preset can with `--set background=scene` (or a `scene:` weight in `background`).
+Each photo gets a metric scene (`synth/scene.py`: obstacles with distance and size in metres, cached in
+`datasets/synth_assets/bg_photo_scene/`). Each drone has a wingspan of 0.3 to 0.6 m and a smooth 3D path in metres
+(`synth/path3d.py`: `free`, `exit_return` or `pass_behind` a real obstacle). Pixel size, on-screen speed, haze and
+blur all follow from the drone's distance; there is no `depth_change` knob. The drone is hidden pixel by pixel by every
+obstacle that is nearer than it, so a branch covers only the part of the drone behind it. Phone camera effects
+(`synth/camera_fx.py`): exposure blur, rolling shutter, sensor noise, sharpening, x264 at a phone-like CRF.
+
+**Label rule (unchanged):** the box is the bounding box of the drone's *visible* sharp alpha (> 0.3) after occlusion.
+No box when less than 30 % of the drone is visible (15 % once it is already labelled, so boxes do not flicker at an edge).
+
+Extra files per clip: `topdown.png` (bird's-eye map: obstacles, drone paths, camera wedge), `scene_sheet.jpg` (the
+photo's obstacles with distances), `scene_track.json` (per drone and frame: position, distance, visible share), and in
+`conditions.json` the `hidden_intervals` per drone with the id of the obstacle that hid it.
+Check a run with numbers: `python -m synth.check_scene runs\synth\<run>` (prints a FAIL list per clip).
 
 ## Backgrounds
 

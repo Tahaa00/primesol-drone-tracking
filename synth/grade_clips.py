@@ -229,7 +229,7 @@ def scene_metrics(conditions, tracks, n_frames, fps, shape):
     measured = False
     partial_count = full_count = unexplained = longest = 0
     errors = []
-    focal_px = 1663 * shape[1] / 1920
+    focal_px = conditions.get("focal_px") or 1663 * shape[1] / 1920   # scene mode writes the output focal length
     for drone_id, drone in drones.items():
         if not isinstance(drone, dict) or not drone_id.isdecimal():
             continue

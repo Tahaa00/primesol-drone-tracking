@@ -3,13 +3,13 @@ seconds: [12, 12]
 fps: 30
 n_drones: [2, 3]
 tone: {dark: 1.0}                      # real test clips show dark drones only; the light cut-outs carry coloured rims
-size_px: [35, 125]                     # real test clips: box width p10/p50/p90 = 48/73/116 px
+size_px: [50, 125]                     # real test clips: box width p10/p50/p90 = 46/79/138 px; scene mode caps near Z = 15 m (path3d), about 83 px at 0.6 m
 speed_mps: [3, 14]
 exit_rate_per_min: [0.3, 1.2]
 exit_seconds: [1, 6]
 crossing_prob: 0.4
 brightness: [0.85, 1.1]
-background: {photo: 1.0}
+background: {scene: 1.0}                # metric scene model: drones fly 3D paths behind real obstacles (synth/compose_scene.py)
 photo_category: []                     # e.g. [forest, city, mountains, overcast, sunset, snow]; empty = all
 motion_blur: [0.03, 0.2]               # shutter share of the frame time (daylight phone: short)
 crop_sources: [practice]               # cut-outs from clean real footage only (web cut-outs carry background rims)
@@ -20,12 +20,14 @@ roll_deg: [0.5, 2]                     # slow roll
 pan_events_per_min: [1, 3]             # quick pans
 pan_px: [80, 250]
 camera_move: [50, 70]                   # visible parallax (hard cap 70: more tears the foliage)
-depth_change: [0.5, 1.0]
 jpeg_quality: [70, 92]
 haze_beta: [0.0, 0.01]
 air_light: [0.08, 0.2]                 # lift the drone toward the local sky (real: drone-vs-sky contrast ~0.73)
 occlusion: 0.5
 pass_behind_prob: 0.55                 # per drone: scripted flight behind a tree/building (photo backgrounds)
+pass_behind_clip_share: 0.6            # scene mode: share of clips on a photo with a pass-behind target (>= 1 such drone)
+pass_behind_photos: [forest_01, forest_02, city_07, city_08, mountains_02, sunset_04]   # tried first when they have a target
+distractors: {bird: 0.3, aircraft: 0.1, insect: 0.1}   # scene mode: hard negatives, never in gt
 camouflage: [0.0, 0.0]
 weather: {none: 0.9, fog: 0.1}
 lookalike: 0.3

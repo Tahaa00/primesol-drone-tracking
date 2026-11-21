@@ -73,8 +73,9 @@ RANGE_KNOBS = {"seconds", "n_drones", "size_px", "speed_mps", "exit_rate_per_min
                "pan_events_per_min", "pan_px", "depth_change", "camera_move", "exit_seconds"}
 CHOICE_KNOBS = {"background", "weather"}          # str or {name: weight}
 BOOL_KNOBS = {"crossing", "occlusion", "lookalike"}
-OTHER_KNOBS = {"fps", "tone", "light_share", "photo_category", "soft_share", "crossing_prob", "pass_behind_prob"}
-BG_KINDS = ("video", "still", "photo")
+OTHER_KNOBS = {"fps", "tone", "light_share", "photo_category", "soft_share", "crossing_prob", "pass_behind_prob",
+               "distractors", "pass_behind_clip_share", "pass_behind_photos"}
+BG_KINDS = ("video", "still", "photo", "scene")   # scene = photo + metric scene model (synth/compose_scene.py)
 
 
 def _is_num(x) -> bool:
@@ -167,6 +168,7 @@ def sample_conditions(preset: dict, rng: np.random.Generator, overrides: dict | 
     c["air_light"] = _pick(rng, preset.get("air_light", 0.0))
     c["crop_sources"] = list(preset.get("crop_sources") or [])
     c["crop_min_sharpness"] = float(preset.get("crop_min_sharpness", 0.0) or 0.0)
+    c["distractors"] = dict(preset.get("distractors") or {})     # scene mode: {bird: p, aircraft: p, ...} per clip
     cat = preset.get("photo_category")
     c["photo_category"] = [cat] if isinstance(cat, str) else (list(cat) if cat else [])
     c["seconds"] = round(c["seconds"], 1)
@@ -547,6 +549,7 @@ class PhotoBG:
     def __init__(self, path: str, n: int, rng: np.random.Generator, camera_move: float = 60.0,
                  horizon: float | None = None, depth: np.ndarray | None = None):
         img = cv2.imread(path)
+        oh, ow = img.shape[:2]
         m = min(max(float(camera_move), 0.0), 70.0)             # limit: bigger moves open disocclusion strips
         t = np.linspace(0, 1, max(n, 2))[:n]
         nu, ph = rng.uniform(0.4, 0.9), rng.uniform(0, 6.28)
@@ -566,6 +569,7 @@ class PhotoBG:
         img = cv2.resize(img, (sw, sh_), interpolation=cv2.INTER_AREA if sc < 1 else cv2.INTER_CUBIC)
         y0, x0 = (img.shape[0] - Hb) // 2, (img.shape[1] - Wb) // 2
         self.big = np.ascontiguousarray(img[y0:y0 + Hb, x0:x0 + Wb])
+        self.cover = (ow, oh, sw, sh_, x0, y0)                    # original size, resized size, crop offset (scene mode)
         self.cb = np.array([Wb / 2, Hb / 2])
         # depth -> shift gain at half resolution, cropped exactly like the image
         if depth is None:
@@ -860,10 +864,12 @@ def soft_occlusion(z_scene: np.ndarray, z_drone: float) -> np.ndarray:
 
 
 def render_drone(frame, crop, meta, cx, cy, wpx, angle, vel_px, d: Drone, c, z, occl_mask, rng,
-                 scene=None, lap_ref=None):
+                 scene=None, lap_ref=None, occ_fn=None):
     """Composite one drone; return GT box (l, t, w, h) of the sharp visible body, or None.
     occl_mask: low-res sky mask (video/still backgrounds); scene: low-res shift-gain map of the photo scene (photo
-    backgrounds, depth based occlusion by trees/buildings); lap_ref: Laplacian variance of the photo (sharpness match)."""
+    backgrounds, depth based occlusion by trees/buildings); lap_ref: Laplacian variance of the photo (sharpness match).
+    occ_fn(x0, y0, pw, ph) -> (occluder, info) (scene mode): applied AFTER motion blur and feather, so a branch in front
+    of a moving drone stays sharp; sets d.vis_frac, d.occ_id, d.leak, d.px_leak, d.px_vis."""
     ch0, cw0 = crop.shape[:2]
     wpx = max(wpx, 3.0)
     s = wpx / cw0
@@ -940,7 +946,9 @@ def render_drone(frame, crop, meta, cx, cy, wpx, angle, vel_px, d: Drone, c, z, 
             a = cv2.GaussianBlur(a, (0, 0), sg_)
             rgb = pm / np.maximum(a[..., None], 1e-4)
     a_sharp = a.copy()
-    if scene is not None:
+    if occ_fn is not None:
+        pass
+    elif scene is not None:
         zs = scene_metres(mask_roi(scene, x0, y0, pw, ph))
         a = a * soft_occlusion(zs, z)
         a_sharp = a.copy()
@@ -957,13 +965,32 @@ def render_drone(frame, crop, meta, cx, cy, wpx, angle, vel_px, d: Drone, c, z, 
         rgb = pm / np.maximum(a[..., None], 1e-4)
     a = cv2.GaussianBlur(a, (0, 0), 0.7 if wpx >= 12 else float(rng.uniform(0.3, 0.5)))   # ~0.7 px feather
     sl = (slice(ya - y0, yb - y0), slice(xa - x0, xb - x0))
+    if occ_fn is not None:
+        occ, info = occ_fn(x0, y0, pw, ph)
+        a_pre = a.copy()
+        pre = max(float(a_pre.sum()), 1e-6)
+        a = a * (1.0 - occ)
+        a_sharp = a_sharp * (1.0 - occ)
+        d.vis_frac = float(a.sum()) / pre if pre > 1e-3 else 1.0          # nothing drawn: nothing hidden
+        ids, wt = info["ids"], a_pre * occ
+        sel = ids >= 0
+        if sel.any() and wt[sel].sum() > 1e-6:
+            u_, inv = np.unique(ids[sel], return_inverse=True)
+            d.occ_id = int(u_[np.bincount(inv, weights=wt[sel]).argmax()])
+        d.leak = float((a * info["core"]).sum()) / pre
     roi = frame[ya:yb, xa:xb].astype(np.float32)
     aa = a[sl][..., None]
     # sensor noise matched to the background
     hp = roi - cv2.GaussianBlur(roi, (0, 0), 1.5)
     sig = float(np.clip(hp.std(), 0.8, 8.0))
     out = aa * (rgb[sl] + rng.normal(0, sig, rgb[sl].shape)) + (1 - aa) * roi
-    frame[ya:yb, xa:xb] = np.clip(out, 0, 255).astype(np.uint8)
+    new = np.clip(out, 0, 255).astype(np.uint8)
+    if occ_fn is not None:            # pixel check: which pixels did this drone actually change?
+        changed = np.abs(new.astype(np.int16) - frame[ya:yb, xa:xb].astype(np.int16)).sum(2) > 6
+        foot = max(int(np.count_nonzero(a_pre[sl] > 0.3)), 1)
+        d.px_leak = float(np.count_nonzero(changed & info["core"][sl])) / foot
+        d.px_vis = float(np.count_nonzero(changed & (a_pre[sl] > 0.3))) / foot
+    frame[ya:yb, xa:xb] = new
     # GT box from the sharp (unblurred) alpha after occlusion = the visible part only
     full = a_sharp
     ys, xs = np.nonzero(full > 0.3)
@@ -1099,6 +1126,12 @@ def _make_clip(job: dict) -> dict:
     out = Path(job["out"]) / "clips" / name
     (out / "preview").mkdir(parents=True, exist_ok=True)
 
+    if c["background"] == "scene":
+        if assets.photos:
+            from synth.compose_scene import make_scene_clip
+            return make_scene_clip(job, c, assets, rng)
+        print(f"[warn] {job['name']}: no photos for scene mode; using another background", flush=True)
+        c["background"] = "video" if assets.videos else "still"
     if c["background"] == "photo":
         photos = assets.photo_choices(c["photo_category"])
         if any(c["pass_behind_drones"]):      # pass-behind clips need trees/buildings near enough to hide behind
@@ -1288,14 +1321,14 @@ def _make_clip(job: dict) -> dict:
 class VideoOut:
     """H.264 via an ffmpeg pipe (fast, runs in its own process); falls back to OpenCV mp4v."""
 
-    def __init__(self, path: Path, fps: int, use_ffmpeg: bool = True):
+    def __init__(self, path: Path, fps: int, use_ffmpeg: bool = True, crf: int = 20):
         import shutil
         import subprocess
         self.p = None
         if use_ffmpeg and shutil.which("ffmpeg"):
             self.p = subprocess.Popen(
                 ["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}",
-                 "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-threads", "2",
+                 "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", str(int(crf)), "-threads", "2",
                  "-pix_fmt", "yuv420p", str(path)], stdin=subprocess.PIPE)
         else:
             self.vw = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), fps, (W, H))
@@ -1385,6 +1418,16 @@ def main() -> None:
     jobs = [dict(assets=a.assets, out=str(out), preset=preset, seed=a.seed * 100000 + i, name=f"{pname}_s{a.seed}_{i:04d}",
                  overrides=overrides, idx=i, run_seed=a.seed, yolo_every=a.yolo_every, yolo_class=a.yolo_class,
                  preview_window=a.preview and i == 0) for i in range(a.clips)]
+    bgw = overrides.get("background", preset.get("background"))
+    if (bgw == "scene" or (isinstance(bgw, dict) and bgw.get("scene", 0) > 0)) and pre.photos:
+        # scene mode: each photo once per run, a share of the clips on photos with a pass-behind target
+        from synth.compose_scene import plan_scene_photos
+        cats = overrides.get("photo_category", preset.get("photo_category"))
+        cats = [cats] if isinstance(cats, str) else (cats or [])
+        plan = plan_scene_photos(pre, a.clips, a.seed, cats, float(preset.get("pass_behind_clip_share", 0.5)),
+                                 preset.get("pass_behind_photos") or [])
+        for j, (ph, fpb) in zip(jobs, plan):
+            j["scene_photo"], j["scene_force_pb"] = ph, fpb
     t0 = time.time()
     res = []
 
