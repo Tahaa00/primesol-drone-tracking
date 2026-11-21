@@ -2,12 +2,19 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 14:28 · Located and checked the existing detector exports · Taha (AI: Codex GPT-6)
+- **What:** found existing ONNX exports missed by the first search and corrected the deployment handoff.
+- **Why it matters:** the detector export is ready for compiler translation once the matching compiler environment is available.
+- **Proof:** two ONNX graphs pass structural checks; 576×1024 export matches all six expected detection heads; host tests 44 passed, 4 skipped.
+- **Slide idea:** show the verified export before the remaining HEF compilation step.
+- **Honest limits:** graph validation does not establish DFC translation, detector accuracy or device compatibility; DFC 3.33 is still missing.
+
 ## 2026-11-21 14:22 · Revalidated the Pi fallback and compile handoff · Taha (AI: Codex GPT-6)
 - **What:** checked the Pi before restarting work, repeated the stock benchmark and documented the missing custom compile artifacts.
 - **Why it matters:** preserves a measured track and monitor fallback and makes the remaining deployment step reproducible.
 - **Proof:** Pi 5 + Hailo-8 stock model: 124.61 FPS, 21.71 ms median latency, 683 measured frames; Mac host suite: 44 passed, 4 skipped.
 - **Slide idea:** show measured Pi throughput beside the custom detector compile checkpoint still needed.
-- **Honest limits:** custom HEF unavailable; DFC 3.33 and drone ONNX/checkpoint missing; stock placeholder tracker does not measure the full pipeline.
+- **Honest limits:** custom HEF unavailable; DFC 3.33 missing (existing ONNX exports subsequently located); stock placeholder tracker does not measure the full pipeline.
 
 ## 2026-11-21 13:03 · Queued Hailo inference with ordered tracking · Taha (AI: Codex GPT-6)
 - **What:** added reusable async inference slots, ordered frame delivery, and an optional decoder process; repaired the results table.

@@ -2,7 +2,7 @@
 
 Claim a task here **before** you start. One owner per task. Update when done or blocked.
 
-Pi continuation (Taha, task/hailo-pi): inspecting existing device and compiler state; scope includes task/compiler/benchmark scripts, scripts/hailo/HANDOFF.md, and required workflow records. Pi checked over SSH before resuming: idle Hailo service, existing stock HEFs only. Another SSH user remains connected; coordinate before shutdown. DFC 3.33 wheel and custom compile handoff not found locally; no live compiler notebook or accessible Drive checkpoint found. Stock benchmark revalidated at 124.61 FPS; custom compilation is blocked on the DFC 3.33 wheel and custom ONNX/checkpoint. Exact recovery steps: scripts/hailo/HANDOFF.md.
+Pi continuation (Taha, task/hailo-pi): inspecting existing device and compiler state; scope includes task/compiler/benchmark scripts, scripts/hailo/HANDOFF.md, and required workflow records. Pi checked over SSH before resuming: idle Hailo service, existing stock HEFs only. Another SSH user remains connected; coordinate before shutdown. DFC 3.33 wheel and custom compile handoff not found locally; no live compiler notebook or accessible Drive checkpoint found. Stock benchmark revalidated at 124.61 FPS; custom compilation is blocked on the DFC 3.33 wheel and x86 compiler session; existing ignored dataset ONNX exports were found and validated. Exact recovery steps: scripts/hailo/HANDOFF.md.
 
 | Task | Owner | Branch | State | Notes |
 |---|---|---|---|---|

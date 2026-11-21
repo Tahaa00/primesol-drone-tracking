@@ -5,12 +5,16 @@
 - Pi 5 + Hailo-8 is reachable over the existing SSH key. Firmware/HailoRT is 4.23.0.
 - Before restarting anything, inspected running processes and model files: Hailo service idle; stock HEFs installed; no custom HEF, HAR or ONNX found under Pi home or temporary directories.
 - No `hailo_compile/HANDOFF.md` exists in the inspected local project directories. No live compiler notebook was found in the browser. Accessible Drive searches for Hailo, HEF/HAR, DFC 3.33 and HANDOFF returned no matching artifacts.
-- Local supplied wheel is **3.34.0**. The requested **3.33** wheel and drone ONNX/checkpoint were not found. Do not claim compilation succeeded, switch compiler versions silently, or train a detector to fill this gap.
+- Local supplied wheel is **3.34.0**. The requested **3.33** wheel was not found. Existing drone ONNX exports were subsequently found in the ignored dataset run directory; both pass `onnx.checker`. Do not claim compilation succeeded, switch compiler versions silently, or train a detector to fill this gap.
 - Another SSH user and the desktop session are connected. Coordinate before shutting down; never power-cycle.
 
 ## Resume on x86 Linux / Colab
 
-Keep training in Colab. Compilation also needs an x86 Linux DFC environment; the Pi and Mac are not supported compile hosts. Obtain the existing trained detector export from Waleed and the requested DFC 3.33 wheel through the team's existing approved source. No detector retraining is needed.
+Keep training in Colab. Compilation also needs an x86 Linux DFC environment; the Pi and Mac are not supported compile hosts. Use the existing detector export described below and obtain the requested DFC 3.33 wheel through the team's existing approved source. No detector retraining is needed.
+
+The existing `fara_dataset/runs/v8s_mac/weights/best_576x1024.onnx` export has SHA256 `29f77838728df257784dbdea06bd059018be10e27e29eba985fb7507756f4428`: opset 11, input `images [1,3,576,1024]`, output `output0 [1,5,12096]`, metadata class `{0: drone}`, and all six expected head nodes. `best_736x1280.onnx` also passes ONNX checking with its matching static input/output dimensions. This validates graph structure, not DFC translation or detector accuracy. Existing filenames include historical training labels; no new training was started.
+
+The supplied DFC 3.34 wheel is not a drop-in assumption: a [Hailo staff compatibility reply](https://community.hailo.ai/t/download-problem/19749) lists DFC 3.34 together with HailoRT 4.24 and Model Zoo 2.19. The Pi currently has HailoRT 4.23; compatibility of a 3.34-produced HEF on 4.23 is unverified. Keep the requested 3.33 path; do not upgrade the working Pi runtime implicitly.
 
 1. Check whether an existing compile process or saved quantized HAR exists before starting a duplicate. Preserve all compiler logs and checkpoints.
 2. Follow [README.md](README.md) to install the wheel in a Python 3.10 environment. Keep the Colab tab open and the laptop awake.
