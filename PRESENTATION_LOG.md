@@ -9,6 +9,13 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 13:20 · Train with or without synthetic images · Waleed (AI: Claude)
+- **What:** one switch in the training notebook (`USE_SYNTH`) trains the detector with or without our synthetic drone images, and each version saves to its own run folder.
+- **Why it matters:** we can show the judges whether pasting synthetic drones onto Pixel frames actually improves detection and tracking, instead of assuming it.
+- **Proof:** settings change only; repo tests `python -m pytest -q tests` 39 passed, 2 not run (Ultralytics not installed in this cloud container). Comparison scores: not measured yet.
+- **Slide idea:** two bars per practice video: real only vs real + synthetic (IDF1, detection F1).
+- **Honest limits:** running both costs two training runs (about 40 Colab units each on an A100 for 6 h).
+
 ## 2026-11-21 13:05 · Extra public drone datasets checked and ranked · Waleed (AI: Claude)
 - **What:** we reviewed about 30 public drone, bird and multi-drone datasets against their own pages, papers or repos and ranked them against the test footage (ground-filmed Pixel, small drones, open sky) in `docs/research/DATASETS.md`, with a Top 3 to add (MAV-VID, FBD-SV-2024 birds, MCL USC) and a rejected list with one-line reasons.
 - **Why it matters:** more of the right data means fewer missed small drones and fewer false alarms on birds, and every licence is written down, so the judges and Fara can see what the detector learned from.
