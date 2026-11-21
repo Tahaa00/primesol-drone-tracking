@@ -1,3 +1,10 @@
+## 2026-11-21 20:34 · Suppressed short clutter identities · Tahaa00 (AI: Codex GPT-6)
+- **What:** added optional measured-output confirmation that buffers early boxes and releases them only for sustained identities.
+- **Why it matters:** track and monitor with fewer false alarms while preserving measured drone coverage.
+- **Proof:** Apple M3 Pro replay of Pi5/Hailo8 caches:67 unmatched boxes removed, pooled IDF1 .872192→.880974;625 tests passed,7 skipped;14 default-output byte checks.
+- **Slide idea:** show hard short clutter tracks disappearing beside unchanged drone tracks and pooled accuracy.
+- **Honest limits:** initial output delay; brief real sightings may disappear; reused clips, no new Pi validation.
+
 ## 2026-11-21 20:23 · Verified optional recovery on hardware · Tahaa00 (AI: Codex GPT-6)
 - **What:** added the optional motion bridge pipeline flag and measured paired real Pi runs.
 - **Why it matters:** track and monitor fast drones with hardware-verified identity continuity and speed.
