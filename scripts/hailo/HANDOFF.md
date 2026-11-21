@@ -1,6 +1,46 @@
 # Hailo compile continuation — 2026-11-21
 
-## Completed outcome
+## Completed 500-entry follow-up
+
+The corrected compiler consumed **all 500 train calibration entries**. Statistics
+collection completed in **15m30.47s**; total optimization was **1000.38 s**.
+Mapping took **2m26s**, kernel compilation **55s**, and the compile call **273.78 s**.
+No detector retraining or practice-data calibration occurred.
+
+New artifact: `yolov8s_drone_576x1024_cal500.hef`, **9,766,143 bytes**, SHA256
+`91c091216b53c1a2ec0e67002b5db37e4f8e9ffc7039513c1decc70b192d426c`.
+It uses header **2** and the same HAILO8 single-context, RGB UINT8 576×1024×3 /
+one-class FLOAT32 NMS-by-class schema as the initial variant. Existing Pi
+HailoRT/firmware **4.23** parsed and executed it without upgrades. The original
+64-entry model's checksum was verified unchanged; both variants are retained.
+
+All three complete practice videos were evaluated on the same frozen async
+pipeline (source SHA256 `f1d6b8bed15e166d2c5d570d0e2ce2060bd46a304d6a2904390ef67556a4d9ec`),
+OpenCV decoder, four inference slots, four OpenCV threads, camera correction OFF,
+CNN/cloud OFF, unchanged score/NMS/tracker controls. This staged async path is
+reviewed in [PR 23](https://github.com/Tahaa00/primesol-drone-tracking/pull/23).
+The later HUD-only update preserves inference/MOT behavior.
+
+- **64 entries:** pooled IDF1 **0.738428**, MOTA **0.753547**, **9 switches**, **12 IDs**.
+- **500 entries:** pooled IDF1 **0.800330**, MOTA **0.749374**, **9 switches**, **12 IDs**.
+- Easy IDF1: **0.903990 → 0.903306**; medium: **0.956802 → 0.797732**; hard: **0.590397 → 0.760902** (64 → 500).
+- Overall false positives **462 → 487**, misses **415 → 405**. The 500-entry variant helps hard/pooled identity but worsens medium and pooled MOTA; it is not a uniform accuracy improvement.
+
+The new model's measured full pipeline throughput was **39.84 FPS** on medium
+with 1280×720 radar MP4 encoding (p50/p95 **100.33/105.16 ms**, queue-inclusive).
+Headless easy/hard runs measured **83.28/73.99 FPS**. These are separate modes;
+do not pool their speeds. All **2,599 source frames** were decoded and all
+**3,677 MOT rows** had six columns. The complete medium MP4 decoded to 713 frames.
+Current Pi thermal-limit bits stayed clear during these runs (50.5→66.4°C on
+medium; hard ended 71.9°C; flags 0xe0000 contain historical bits only).
+
+Evidence: external `_hailo_out/cal500_validation/` contains both three-video
+prediction/score sets, `comparison.json`, input/source/thermal manifests, complete
+compiler log and recorded medium MP4. No model/video/raw dataset is committed.
+These reused practice videos do not establish independent generalization;
+quantized mAP remains unmeasured. No thresholds or tracker knobs were fitted.
+
+## Initial 64-entry outcome
 
 The custom detector compiled with DFC **3.34** and ran successfully on the Pi's
 existing HailoRT/firmware **4.23.0**. No OS, driver or firmware upgrade was needed.

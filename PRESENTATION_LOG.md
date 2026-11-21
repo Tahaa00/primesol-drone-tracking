@@ -1,3 +1,10 @@
+## 2026-11-21 15:46 · Completed 500-image calibration and measured all three clips · Taha (AI: Codex GPT-6)
+- **What:** compiled the corrected 500-entry model, retained the original 64-entry model, and evaluated both on all three complete practice videos with identical pipeline controls.
+- **Why it matters:** gives track and monitor a measured hardware model choice with its tradeoffs visible.
+- **Proof:** Pi 5 + Hailo-8: 500/64 pooled IDF1 0.800330/0.738428, MOTA 0.749374/0.753547, nine switches each; new model 39.84 FPS including medium 720p radar encode. All 2,599 frames processed; host suite 353 passed, 6 skipped.
+- **Slide idea:** show all three paired identity scores and keep the medium-video/MOTA regression visible.
+- **Honest limits:** reused practice clips, CNN/cloud off, mAP unmeasured; 500 improves hard/pooled identity but is not uniformly better.
+
 ## 2026-11-21 15:28 · Kalman and matching stress tests · Almoez (AI: Codex GPT-6)
 - **What:** added independent filter/matching tests and reproducible synthetic tracking checks.
 - **Why it matters:** measures when we retain drone IDs and where close passes cause confusion.

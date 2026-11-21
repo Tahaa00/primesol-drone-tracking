@@ -198,3 +198,10 @@ Hailo calibration count fix and separate 500-entry run: [scripts/hailo/run_cal50
 ## Kalman and assignment audit
 
 [Measured synthetic audit](docs/KALMAN_HUNGARIAN_AUDIT.md), [per-run results](docs/kalman_hungarian_results.json), [reproducer](scripts/bench_kalman_hungarian.py), [independent tests](tests/test_kalman_hungarian.py), and [task scope](tasks/kalman-hungarian-audit.md). Existing tracking defaults are unchanged; real-video accuracy remains a separate validation.
+
+The completed 500-entry Hailo variant runs on existing Pi runtime 4.23. With the
+[async pipeline](https://github.com/Tahaa00/primesol-drone-tracking/pull/23), fixed
+camera correction OFF and CNN/cloud OFF, its three-video pooled IDF1 is 0.800330
+(64-entry model: 0.738428), with a MOTA/medium-video tradeoff. Medium throughput is
+39.84 FPS including 720p radar encoding. Both models are retained; checksums and
+full paired results are in [scripts/hailo/HANDOFF.md](scripts/hailo/HANDOFF.md).
