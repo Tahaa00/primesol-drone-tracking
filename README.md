@@ -330,3 +330,7 @@ Oracle detector ceiling (analysis only; reused practice data, not blind):
 [report summary](docs/ORACLE_TEST.md), [GT cache generator](scripts/oracle_detections.py),
 [study runner](scripts/eval_oracle.py), [tests](tests/test_oracle_detections.py),
 [task](tasks/oracle-detector-test.md), [handoff](.agent/codex-report.md).
+
+Opt-in birth guard (default OFF; KEEP OFF after reused-practice scoring):
+[tracker](src/primesol/skytrack.py), [behavioral and byte-regression tests](tests/test_birth_guard.py),
+[task](tasks/fix-birthguard.md), [handoff](.agent/summary.md), [full evidence](.agent/out/report.md).

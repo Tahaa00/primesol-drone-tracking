@@ -1,3 +1,10 @@
+## 2026-11-21 18:18 · Optional birth guard scored · Taha (AI: Codex gpt-6.1-sol)
+- **What:** Added an opt-in movement guard for new IDs and retroactive reuse of lost IDs during short appearances.
+- **Why it matters:** Shows when extra same-ID returns help us track and monitor, and when identity continuity gets worse.
+- **Proof:** Apple M3 Pro CPU, reused practice data, not blind: cal500 IDF1 0.800330→0.598214, returns 4/11→6/11; 509 tests passed, 7 skipped; .agent/summary.md.
+- **Slide idea:** Show the improved oracle return beside the real-detector regression and the KEEP OFF verdict.
+- **Honest limits:** Hovering new drones wait for movement; two held-out folds regress; 1341 still fails the unchanged size gate.
+
 ## 2026-11-21 18:00 · Measured the perfect-box tracking ceiling · Tahaa00 (AI: Codex gpt-6.1-sol)
 - **What:** compared deployed detections with perfect and degraded GT-box detectors without changing tracking behavior.
 - **Why it matters:** separates detection gaps from identity-layer limits when we track and monitor returning drones.

@@ -1,7 +1,7 @@
 """Detector-independent identity tracking in camera-stabilised sky coordinates.
 
-Only measured detections are emitted. ``backfill`` additionally returns earlier
-tentative observations on confirmation; consumers must sort by Track.frame.
+Only measured detections are emitted. ``backfill`` and opt-in ``birth_guard``
+LOST reuse can return earlier tentative observations; sort by Track.frame.
 No image, detector, or stabilizer dependency is needed to run this module.
 """
 from collections import deque
@@ -66,6 +66,8 @@ class TrackerConfig:
     appearance_tiebreak: dict | None = None  # margin, weight (0=rank only), pooling
     low_revive_score: float = 0.0  # zero disables LOST-only weak recovery
     revival_size_gate: float = 0.0  # zero disables conditional wider gate
+    birth_guard: str = "off"  # on: movement-gated birth + short LOST reuse
+    birth_guard_motion_boxes: float = 0.1  # measured displacement / box size
     backfill: bool = False
     reentry_terms: list["ReentryTerm"] = field(default_factory=list)
 
@@ -74,6 +76,8 @@ class TrackerConfig:
         return bool(self.appearance_weight or self.appearance_tiebreak is not None)
 
     def __post_init__(self):
+        if self.birth_guard not in {"off", "on"}:
+            raise ValueError("birth_guard must be off or on")
         if not 0 <= self.lo <= self.hi <= 1 or not self.lo <= self.birth <= 1:
             raise ValueError("Require 0 <= lo <= hi <= 1 and lo <= birth <= 1")
         if (not np.isfinite(self.low_revive_score) or
@@ -99,7 +103,7 @@ class TrackerConfig:
         nonnegative = ("confirm_s", "match_size_weight", "speed_margin_boxes",
                        "position_weight", "size_weight", "motion_weight", "reuse_margin",
                        "cardinality_slack", "cardinality_penalty", "match_motion_weight",
-                       "appearance_weight", "reentry_gate_growth")
+                       "appearance_weight", "reentry_gate_growth", "birth_guard_motion_boxes")
         if any(not np.isfinite(getattr(self, k)) or getattr(self, k) <= 0 for k in positive):
             raise ValueError("Time scales, noise, gates and birth_cost must be finite and positive")
         if any(not np.isfinite(getattr(self, k)) or getattr(self, k) < 0 for k in nonnegative):
@@ -138,6 +142,9 @@ class TrackState:
     appearance_sampled: float = -np.inf
     appearance_box: np.ndarray | None = None
     appearance_query: np.ndarray | None = None
+
+    birth_origin: np.ndarray | None = None  # last movement anchor: image + sky
+    birth_motion_at: float = -np.inf
 
     @property
     def id(self):
@@ -289,8 +296,12 @@ class SkyTracker:
         track.history.append({"time_s": now, "centre": centre.copy(), "crop": None, "feature": None,
                               "motion_reliable": bool(motion_reliable)})
         observation = Track(track.track_id or 0, self.frame, box.copy(), float(score))
-        if track.status == "tentative" and self.cfg.backfill:
+        if track.status == "tentative" and (self.cfg.backfill or self.cfg.birth_guard == "on"):
             track.pending.append(observation)
+            # Guard buffering is bounded; only a short LOST reuse is backfilled.
+            if not self.cfg.backfill:
+                while track.pending and self.frame - track.pending[0].frame > self.cfg.confirm_window_s * self.fps:
+                    track.pending.pop(0)
         return observation
 
     def _history_prediction(self, track):
@@ -502,12 +513,24 @@ class SkyTracker:
                 self.reentries += 1
                 self._notify_terms("on_drop", previous.id, "reacquired")
             else:
-                if not allow_birth:
+                if not allow_birth or (cfg.birth_guard == "on" and
+                        (not self._birth_moving(candidate, ctx.time_s) or not candidate.hits
+                         or ctx.time_s - candidate.hits[0] + 1e-9 < cfg.confirm_s)):
                     continue
                 self.ids_created += 1
                 candidate.track_id = self.ids_created
             candidate.status = "active"
         self.tracks = [t for t in self.tracks if id(t) not in reused]
+
+    def _birth_moving(self, track, now):
+        """Birth requires observed movement in both image and sky coordinates.
+
+        Static candidates wait from the start, so clutter cannot confirm before
+        one second of evidence. Movement expires after 1s: an older motion burst
+        cannot license a later static birth. Genuine hovering drones also wait.
+        Only an anchor and timestamp are kept, with O(1) work per observation.
+        """
+        return now - track.birth_motion_at <= 1.0 + 1e-9
 
     def _appearance_eligible(self, track):
         box = track.appearance_box
@@ -518,8 +541,9 @@ class SkyTracker:
     def step(self, dets, T_img2sky, blind=False, frame_bgr=None) -> list[Track]:
         """Advance one frame; dets are image-space [x1,y1,x2,y2,score].
 
-        T maps image points into first-frame sky coordinates. With backfill=True,
-        returned Tracks can refer to previous frames; each (frame, ID) occurs once.
+        T maps image points into first-frame sky coordinates. With backfill=True
+        or short birth_guard LOST reuse, Tracks can refer to previous frames;
+        each (frame, ID) occurs once.
         on_frame runs once before joint re-entry; visible IDs are excluded.
         """
         dets = np.asarray(dets, dtype=float)
@@ -603,6 +627,7 @@ class SkyTracker:
             self.tracks.append(track)
             matches.append((track, index))
         observations, candidates = [], []
+        short_candidates = []
         weak_candidates = []
         if cfg.low_revive_score:
             for index in [*remaining_high, *remaining_low]:
@@ -635,10 +660,27 @@ class SkyTracker:
                 reliable = not np.any(nearby & (visible_objects != id(track)))
             observation = self._observe(track, centres[index], sizes[index], dets[index, :4],
                                         dets[index, 4], now, motion_reliable=reliable)
-            if cfg.appearance_enabled or cfg.revival_size_gate:
+            if cfg.appearance_enabled or cfg.revival_size_gate or cfg.birth_guard == "on":
                 track.appearance_box = dets[index, :4].copy()
                 track.appearance_query = None
             observations.append((track, observation))
+            if cfg.birth_guard == "on" and track.status == "tentative":
+                # Measured displacement only; predicted drift is not evidence.
+                image_centre = (dets[index, :2] + dets[index, 2:4]) / 2
+                point = np.r_[image_centre, centres[index]]
+                if track.birth_origin is None:
+                    track.birth_origin = point
+                else:
+                    image_scale = max(dets[index, 2:4] - dets[index, :2])
+                    scale = np.array([image_scale, image_scale, max(sizes[index]), max(sizes[index])])
+                    motion = (point - track.birth_origin) / scale
+                    if (np.linalg.norm(motion[:2]) > cfg.birth_guard_motion_boxes
+                            and np.linalg.norm(motion[2:]) > cfg.birth_guard_motion_boxes):
+                        track.birth_origin = point
+                        track.birth_motion_at = now
+                if (now - track.created + 1e-9 < cfg.confirm_s
+                        and track.hits and dets[index, 4] >= cfg.birth):
+                    short_candidates.append(track)
             if (track.status == "tentative" and track.hits
                     and now - track.hits[0] + 1e-9 >= cfg.confirm_s
                     and dets[index, 4] >= cfg.birth):
@@ -648,7 +690,7 @@ class SkyTracker:
         self.max_simultaneous = max(self.max_simultaneous, visible)
         ctx = ReentryContext(self.frame, now, self.fps, self.img_w, self.img_h, T.copy(), bool(blind),
                              frozenset(t.track_id for t in self.tracks if t.status == "active"))
-        self._confirm(candidates, ctx)
+        self._confirm([*candidates, *short_candidates] if cfg.birth_guard == "on" else candidates, ctx)
         if weak_candidates:
             self._confirm(weak_candidates, ctx, allow_birth=False)
             self.tracks.extend(t for t in weak_candidates if t.status == "active")
@@ -675,6 +717,9 @@ class SkyTracker:
         for track, observation in observations:
             if track.status != "active":
                 continue
+            if (cfg.birth_guard == "on" and not cfg.backfill and track.pending
+                    and not (track.created == now or now - track.created + 1e-9 < cfg.confirm_s)):
+                track.pending.clear()
             if track.pending:
                 output.extend(Track(track.track_id, t.frame, t.xyxy, t.conf) for t in track.pending)
                 track.pending.clear()
