@@ -1,3 +1,10 @@
+## 2026-11-21 15:02 · Reconciled deployment status with measured device results · Taha (AI: Codex GPT-6)
+- **What:** updated the earlier pending-status notes to the completed custom HEF benchmark and retained artifact-specific compatibility limits.
+- **Why it matters:** keeps the team's deployment handoff consistent with the measured track and monitor demo.
+- **Proof:** Mac arm64 host suite: 203 passed, 6 skipped; Pi deployment evidence is recorded in docs/RESULTS.md.
+- **Slide idea:** use the completed custom detector deployment status beside its measured throughput.
+- **Honest limits:** compatibility is verified for this artifact; quantized accuracy and full pipeline validation remain separate.
+
 ## 2026-11-21 15:00 · Ran our custom drone detector on the Pi · Taha (AI: Codex GPT-6)
 - **What:** compiled the existing drone ONNX with DFC 3.34, recovered from a runtime setup failure using its saved checkpoint, and verified real Pi execution on existing HailoRT 4.23.
 - **Why it matters:** replaces the stock model speed estimate with a measured custom detector deployment for track and monitor.

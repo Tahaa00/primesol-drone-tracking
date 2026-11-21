@@ -47,7 +47,7 @@ Keep training in Colab. Compilation also needs an x86 Linux DFC environment; the
 
 The existing `fara_dataset/runs/v8s_mac/weights/best_576x1024.onnx` export has SHA256 `29f77838728df257784dbdea06bd059018be10e27e29eba985fb7507756f4428`: opset 11, input `images [1,3,576,1024]`, output `output0 [1,5,12096]`, metadata class `{0: drone}`, and all six expected head nodes. `best_736x1280.onnx` also passes ONNX checking with its matching static input/output dimensions. This validates graph structure, not DFC translation or detector accuracy. Existing filenames include historical training labels; no new training was started.
 
-The supplied DFC 3.34 wheel is not a drop-in assumption: a [Hailo staff compatibility reply](https://community.hailo.ai/t/download-problem/19749) lists DFC 3.34 together with HailoRT 4.24 and Model Zoo 2.19. The Pi currently has HailoRT 4.23; compatibility of a 3.34-produced HEF on 4.23 is unverified. The user authorized 3.34 compilation; first test the resulting HEF on existing 4.23, and do not upgrade the working Pi runtime implicitly.
+The supplied DFC 3.34 wheel is not a drop-in assumption: a [Hailo staff compatibility reply](https://community.hailo.ai/t/download-problem/19749) lists DFC 3.34 together with HailoRT 4.24 and Model Zoo 2.19. The initial cross-version uncertainty was subsequently resolved for this artifact: the generated header-2 HEF parses and executes on installed 4.23. Other artifacts still require their own validation; do not upgrade the working Pi runtime implicitly.
 
 1. Check whether an existing compile process or saved quantized HAR exists before starting a duplicate. Preserve all compiler logs and checkpoints.
 2. Follow [README.md](README.md) to install the wheel in a Python 3.10 environment. Keep the Colab tab open and the laptop awake.
@@ -105,7 +105,7 @@ folder while the direct driver wrote the mounted path. Both copies are preserved
 one compiler process was confirmed. The updated helper detects mounted Drive
 and avoids a second API watcher. Persistence checks passed for direct-mounted
 operation (no API writes) and API fallback preserving logs/error evidence on a
-simulated compiler exception. Compilation and Pi compatibility are still pending.
+simulated compiler exception. Compilation and Pi compatibility were subsequently verified as recorded in the completed outcome above.
 
 ### Quantized checkpoint and compile-only retry
 

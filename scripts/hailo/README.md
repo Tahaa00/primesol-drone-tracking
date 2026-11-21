@@ -74,7 +74,7 @@ inside the separately created Python 3.10 environment.
 
 Do not assume DFC 3.34 requires a Pi upgrade: compile first, then inspect/test the
 HEF with installed HailoRT 4.23. [Hailo's compatibility reply](https://community.hailo.ai/t/download-problem/19749)
-pairs 3.34 with 4.24; cross-version execution remains unverified. The [4.23 HEF parser](https://github.com/hailo-ai/hailort/blob/v4.23.0/hailort/libhailort/src/hef/hef.cpp#L565)
+pairs 3.34 with 4.24; this specific generated HEF subsequently parsed and ran on installed 4.23. Other artifacts need their own validation. The [4.23 HEF parser](https://github.com/hailo-ai/hailort/blob/v4.23.0/hailort/libhailort/src/hef/hef.cpp#L565)
 handles file-header versions 0–3. The DFC's internal platform HEF-version values
 are not assumed to map directly to those header numbers; no speculative override
 or runtime upgrade is applied.
