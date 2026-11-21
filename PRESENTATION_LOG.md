@@ -1,3 +1,10 @@
+## 2026-11-21 16:52 · Completed one-frame CNN ablation · Taha (AI: Codex GPT-6)
+- **What:** completed the second 20-epoch L4 Colab run, verified both model exports and backed up the full evaluation.
+- **Why it matters:** the demo configuration follows measured stable-ID results rather than patch-filter accuracy alone.
+- **Proof:** one-frame CPU export error 8.46e-6; final tree 432 tests passed, six skipped; real Pi kept nine switches with only one fewer false-positive row.
+- **Slide idea:** show why CNN off remains the global recommendation after both ablations.
+- **Honest limits:** three reused practice clips; no claim of unseen-video generalization.
+
 ## 2026-11-21 16:38 · Checked the final pipeline with motion history off · Taha
 - **What:** Integrated the restored deployment default and linked the README to its measured Pi comparison.
 - **Why it matters:** The demo setup and its documentation now agree on the setting used for the stable-ID baseline.
