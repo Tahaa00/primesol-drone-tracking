@@ -1,0 +1,12 @@
+# Run the Cartesian product with: sh synth3d/shots/sweep_example.sh
+seed: 17
+look: same
+drones: 1
+rain: 0
+camera:
+  spot: cam_street
+  duration: 2
+  fps: 24
+distractors:
+  birds: {count: 2, flock: true}
+  flying: [{kind: leaf}, {kind: plastic_bag}]

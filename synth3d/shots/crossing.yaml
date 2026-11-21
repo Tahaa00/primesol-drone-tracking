@@ -1,0 +1,20 @@
+scene: base_village
+camera: cam_street
+scenario: cross
+seconds: 4
+fps: 30
+drones:
+  - id: 1
+    model: x500
+    wingspan_m: 0.96
+    path:
+      - {at: 0, pos: [0.665, 0.07], dist_m: 19}
+      - {at: 2, pos: [0.785, 0.07]}
+      - {at: 4, pos: [0.93, 0.07]}
+  - id: 2
+    model: mavic
+    wingspan_m: 0.39
+    path:
+      - {at: 0, pos: [0.93, 0.07], dist_m: 11}
+      - {at: 2, cross_in_front_of: 1, dist_m: 11}
+      - {at: 4, pos: [0.665, 0.07]}

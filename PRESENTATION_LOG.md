@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 17:10 · Directable 3D shots: depth-correct hiding with exact labels · Marc-Antoine (AI: Codex gpt-6.2-sol, Claude Sonnet 5.5 review)
+- **What:** `python -m synth3d.shot shots/<name>.yaml` renders a Blender shot (drone crossing in front of another, hidden behind a house, seen through tree leaves) with boxes taken from the visible pixels only; every test factor (drones, birds, env, camera, hazards) is a YAML field with a default and a `--set` override.
+- **Why it matters:** the tracker is tested on real occlusion and re-appearance with the same ID, and the team can sweep one variable at a time (track and monitor under controlled conditions).
+- **Proof:** 3 clips x 48 frames at 1280x720 EEVEE, 4.0 s/frame average (2.5 s/frame steady); `synth.check_labels` 3/3 OK; visible fraction min/mean: crossing far drone 0.67/0.98, house 0.00/0.45 (hidden frames 10-35, same ID back), tree 0.23/0.78; 250 tests pass.
+- **Slide idea:** contact sheet of the three shots with the visible-fraction curve.
+- **Honest limits:** stand-in village, not the forest world yet; rain, lens dirt, rolling shutter, fog and wind are stubs; the clip name in conditions.json is the output folder name; no real drone photos, flat PBR drone materials.
 ## 2026-11-21 21:00 · One recipe sheet drives still pictures and training videos · Marc-Antoine (AI: Claude Sonnet 5.5 + Codex gpt-6.2-sol tests + Claude Opus review)
 - **What:** a CSV row (environment, drones, size, path, hazards, seed) now makes 12 still pictures with labels, a scored contact sheet next to 12 real frames, and the same row also makes 2d or 3d training clips (`synth/stills.py`, `synth/recipe.py`).
 - **Why it matters:** the team can change one cell, see in seconds how close the synthetic data is to the real clips, then render videos from the same row; `recipe.json` records row and seed for every clip (tracking and monitoring data we can reproduce).

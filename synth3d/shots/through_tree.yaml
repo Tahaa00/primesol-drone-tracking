@@ -1,0 +1,13 @@
+scene: base_village
+camera: cam_street
+scenario: pass_behind_tree
+seconds: 4
+fps: 30
+drones:
+  - id: 1
+    model: x500
+    wingspan_m: 0.85
+    path:
+      - {at: 0, pos: [0.035, 0.64], dist_m: 15}
+      - {at: 2, through_tree: tree_2, dist_m: 15}
+      - {at: 4, pos: [0.27, 0.64], dist_m: 15}

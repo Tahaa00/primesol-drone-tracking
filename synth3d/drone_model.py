@@ -1,4 +1,4 @@
-"""Original procedural UAV meshes, dedicated to the public domain under CC0.
+"""Procedural UAV meshes (CC0) and assemblies from local airframe assets.
 
 Coordinates are in metres, with +Y forward and +Z up. Motor-to-motor
 diagonals exclude the propellers. All parts are parented to a central empty.
@@ -9,7 +9,10 @@ import random
 
 import bmesh
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Euler, Matrix, Vector
+import numpy as np
+
+from dae_import import import_dae
 
 
 _SHELL_COLORS = (
@@ -388,3 +391,70 @@ def build_drone(kind, seed, *, prop_blur=False):
     _BUILDERS[kind](root, rng, materials)
     set_prop_blur(root, prop_blur)
     return root
+
+
+def _placement(xyz, yaw=0, scale=1):
+    return Matrix.Translation(xyz) @ Euler((0, 0, yaw)).to_matrix().to_4x4() @ Matrix.Scale(scale, 4)
+
+
+def _x500(root, directory, carbon, motor, prop):
+    # PX4 x500_base/model.sdf visual poses, relative to the base link (BSD-3-Clause).
+    import_dae(directory / "NXP-HGD-CF.dae", root, carbon, _placement((0, 0, .025), math.pi))
+    prop_meshes = {}
+    for x, y in ((.174, -.174), (-.174, .174), (.174, .174), (-.174, -.174)):
+        import_dae(directory / "5010Base.dae", root, motor, _placement((x, y, .032), -.45))
+        import_dae(directory / "5010Bell.dae", root, motor, _placement((x, y, .028)))
+        direction = "cw" if x * y > 0 else "ccw"
+        pose = _placement((x - .022, y - .14638461538461536, .044), scale=.8461538461538461)
+        if direction in prop_meshes:
+            obj = bpy.data.objects.new(f"1345 {direction}", prop_meshes[direction])
+            root.users_collection[0].objects.link(obj)
+        else:
+            bpy.ops.wm.stl_import(filepath=str(directory / f"1345_prop_{direction}.stl"))
+            obj = bpy.context.selected_objects[0]
+            obj.data.materials.append(prop)
+            prop_meshes[direction] = obj.data
+        obj.parent = root
+        obj.matrix_local = pose
+
+
+def _mesh_bounds(root):
+    bpy.context.view_layer.update()
+    lower, upper = np.full(3, np.inf), np.full(3, -np.inf)
+    for part in root.children:
+        if part.type != 'MESH' or part.hide_render or not part.data.vertices:
+            continue
+        coords = np.empty(len(part.data.vertices) * 3, dtype=np.float32)
+        part.data.vertices.foreach_get("co", coords)
+        matrix = np.array(part.matrix_local)
+        points = coords.reshape(-1, 3) @ matrix[:3, :3].T + matrix[:3, 3]
+        lower = np.minimum(lower, points.min(axis=0))
+        upper = np.maximum(upper, points.max(axis=0))
+    return lower, upper
+
+
+def sized_drone(kind, seed, wingspan, assets_root):
+    """Build an airframe and return it with its original horizontal extent in metres."""
+    if kind in _BUILDERS:
+        root = build_drone(kind, seed)
+    else:
+        root = bpy.data.objects.new(kind, None)
+        bpy.context.scene.collection.objects.link(root)
+        carbon = _material("Dark carbon", (.023, .026, .031), .34)
+        prop = _material("Dark nylon", (.034, .036, .04), .42)
+        if kind == "x500":
+            motor = _material("Motor alloy", (.11, .12, .13), .33, .65)
+            _x500(root, assets_root / "px4_x500_base" / "meshes", carbon, motor, prop)
+        elif kind == "cf2":
+            import_dae(assets_root / "cf2_gym_pybullet_drones" / "cf2.dae", root, carbon)
+        else:
+            raise ValueError(f"Unknown drone model {kind!r}")
+    lower, upper = _mesh_bounds(root)
+    original_span = float(max((upper - lower)[:2]))
+    if not math.isfinite(original_span) or original_span <= 0:
+        raise ValueError(f"Cannot measure the horizontal mesh extent of {kind}")
+    center = Vector((lower + upper) / 2)
+    for part in root.children:
+        part.location -= center
+    root.scale = (wingspan / original_span,) * 3
+    return root, original_span
