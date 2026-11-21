@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 12:20 · Synthetic drones now as sharp and as big as real ones · Marc-Antoine (AI: Claude Opus 5.5, Claude Fable review subagent)
+- **What:** measured 60 real vs 64 synthetic drone crops, found the blur came from an over-eager edge-colour fix, too much motion blur, soft source cut-outs and oversized drones, and fixed all four.
+- **Why it matters:** blurry fake drones teach a detector the wrong thing; matching real stats is the minimum before synthetic data can help.
+- **Proof:** box width p50 114 -> 75 px (real 73); edge sharpness p50 0.26 -> 0.42 (real 0.46); 8 demo clips `runs/synth/demo_v5`, label check 8/8 OK, 45 tests pass, 91.9 ms/frame.
+- **Slide idea:** three rows of crop tiles: real / before / after.
+- **Honest limits:** some source cut-outs still carry speckled or green rims (3 of 8 clips); synthetic drones are darker than real (contrast 0.85 vs 0.73); only the demo preset changed.
 ## 2026-11-21 11:55 · Clip grader reviewed: leak fixed, background check added · Marc-Antoine (AI: Claude Opus 5.5, Claude Fable review subagent)
 - **What:** a second AI review of the clip grader fixed 6 bugs (incl. a data leak in the real-clip calibration) and added a "background" sub-score that flags fake-looking backgrounds.
 - **Why it matters:** the grader decides which synthetic clips are good enough to show or train on; a leaky grader would have flattered our own clips.

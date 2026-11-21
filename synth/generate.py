@@ -164,6 +164,8 @@ def sample_conditions(preset: dict, rng: np.random.Generator, overrides: dict | 
     c["pan_px"] = _pick(rng, preset.get("pan_px", 0.0))
     c["camera_move"] = _pick(rng, preset.get("camera_move", 60.0))
     c["depth_change"] = _pick(rng, preset["depth_change"]) if "depth_change" in preset else None
+    c["crop_sources"] = list(preset.get("crop_sources") or [])
+    c["crop_min_sharpness"] = float(preset.get("crop_min_sharpness", 0.0) or 0.0)
     cat = preset.get("photo_category")
     c["photo_category"] = [cat] if isinstance(cat, str) else (list(cat) if cat else [])
     c["seconds"] = round(c["seconds"], 1)
@@ -754,6 +756,9 @@ class Drone:
         self.roll = 0.85 * self.roll + 0.15 * float(np.clip(acc[0] / 9.81 * 57.3, -25, 25))  # bank tilt
 
 
+ALPHA_TIGHT = (0.35, 0.9)
+
+
 def line_kernel(length: float, angle_deg: float) -> np.ndarray:
     n = max(3, int(round(length))) | 1
     k = np.zeros((n, n), np.float32)
@@ -794,13 +799,19 @@ def render_drone(frame, crop, meta, cx, cy, wpx, angle, vel_px, d: Drone, c, z, 
     patch = cv2.warpAffine(patch, R, (patch.shape[1], patch.shape[0]), flags=cv2.INTER_LINEAR, borderValue=0)
     rgb = patch[..., :3].astype(np.float32)
     a = patch[..., 3].astype(np.float32) / 255.0
+    # tighten the matte: the soft outer rim of the cut-outs is mostly old background (pale halo on a blue sky)
+    a = np.clip((a - ALPHA_TIGHT[0]) / (ALPHA_TIGHT[1] - ALPHA_TIGHT[0]), 0.0, 1.0)
     # decontaminate edge colours: partly transparent pixels take the colour of the solid interior (no bright/dark fringe)
     core = cv2.erode((a > 0.92).astype(np.float32), np.ones((3, 3), np.uint8))
     if core.sum() > 4:
         den = cv2.GaussianBlur(core, (0, 0), 3.0)
         inner = cv2.GaussianBlur(rgb * core[..., None], (0, 0), 3.0) / np.maximum(den[..., None], 1e-3)
-        edge = ((core < 0.5) & (den > 0.003))[..., None]
-        rgb = np.where(edge, inner, rgb)
+        # the partly transparent rim, plus opaque rim pixels whose colour is far from the interior (contaminated).
+        # Opaque thin parts (arms, props, legs) keep their own pixels: replacing everything outside the eroded core
+        # smeared them into a soft blob (measured: edge sharpness 0.33 -> 0.38)
+        dl = np.abs((rgb - inner).mean(2))
+        mix = np.maximum(np.clip((0.92 - a) / 0.25, 0, 1), (core < 0.5) * np.clip((dl - 25) / 25, 0, 1))
+        rgb = rgb + (inner - rgb) * (mix * (den > 0.003))[..., None]
     ph, pw = a.shape
     x0, y0 = int(round(cx - pw / 2)), int(round(cy - ph / 2))
     xa, ya, xb, yb = max(x0, 0), max(y0, 0), min(x0 + pw, W), min(y0 + ph, H)
@@ -1039,10 +1050,15 @@ def _make_clip(job: dict) -> dict:
         tone = "light" if rng.random() < c["light_share"] and assets.crops["light"] else "dark"
         pool = assets.crops[tone] or assets.crops["dark"]
         # prefer crops at least ~as wide as the drone will be drawn (upscaling blurs; real drones are sharp)
-        big = [m for m in pool if m["w"] >= 0.8 * c["size_px"]] or pool
+        # crop_sources / crop_min_sharpness (preset knobs): only clean, sharp cut-outs, e.g. for the watchable demo
+        srcs, min_sh = c.get("crop_sources") or [], float(c.get("crop_min_sharpness", 0.0) or 0.0)
+        good = [m for m in pool if (not srcs or any(m["source"].startswith(s_) for s_ in srcs))
+                and m["sharpness"] >= min_sh] or pool
+        big = [m for m in good if m["w"] >= 0.8 * c["size_px"]] or good
         meta = lookalike_meta if (c["lookalike"] and lookalike_meta) else big[int(rng.integers(len(big)))]
         lookalike_meta = lookalike_meta or meta
         s_lo, s_hi = max(lo, c["size_px"] * 0.5), min(hi, c["size_px"] * 2.0)
+        s_hi = max(min(s_hi, 1.25 * meta["w"]), s_lo * 1.05)       # never draw a cut-out much above its own resolution
         size_m = 0.36
         zr = (F_PX * size_m / s_hi, F_PX * size_m / max(s_lo, 1.0))
         drones.append(Drone(i + 1, c, meta, rng, zr, getattr(bg, "sky_out", None)))
