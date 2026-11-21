@@ -1,3 +1,10 @@
+## 2026-11-21 21:33 · Headless Pi pipeline, videos drawn from the output · Almoez (AI: Claude Opus 5.5)
+- **What:** removed the pipeline's built-in demo video; a separate script now draws each tracked box on its own frame from the output file.
+- **Why it matters:** the Pi does only what is scored (track and monitor → six-column output), and demo videos can no longer show late boxes on the wrong frame.
+- **Proof:** Pi 5 + Hailo-8 medium clip 82.5 FPS, output byte-identical to main (IDF1 0.944, 0 switches, 2 IDs); 640 tests passed; 0.75 s confirmation sweep kept (lower adds false boxes only).
+- **Slide idea:** the medium clip video with ID 1 / ID 3 boxes and the frame counter, beside "IDF1 0.944, 0 ID switches, 82.5 FPS on the Pi".
+- **Honest limits:** one clip, one timing run; sweep on practice clips used in design.
+
 ## 2026-11-21 20:48 · Combo measured on the real Pi · Tahaa00 (AI: Codex GPT-6)
 - **What:** paired Pi runs of bridge-only vs combo (bridge + velocity evidence + 0.75 s output support).
 - **Why it matters:** the accuracy gain holds on the actual edge hardware at full speed.
