@@ -1,0 +1,75 @@
+# Expert hints for sunset photos. Pixel rows refer to the 1920x1080 cover-crop.
+# horizon_frac_ok compares photo_horizons.yaml with the TRUE horizon (far waterline / flat far land);
+# suggested_horizon_frac gives the value measured by eye where the hand-set one is off.
+sunset_03:
+  camera_height_m: 1.6
+  horizon_frac_ok: false
+  suggested_horizon_frac: 0.78
+  scene: "Lake at sunset, big sun disc upper left, black forested far shore with spruces, reeds in foreground, small boat with two people."
+  obstacles:
+    - {type: tree, where: "far shore treeline, full width, ridge rises to left (tallest pine at about x 0.19, y 0.23-0.38)", approx_dist_m: [250, 600], approx_height_m: [15, 30], thin_parts: true, note: "pure black silhouette, spiky conifer tops; hand-set 0.25 is the tree top, not the horizon"}
+    - {type: other, where: "boat with two people, centre right, just below far shore", approx_dist_m: [60, 120], approx_height_m: [1.5, 2], thin_parts: false, note: "small, only on water row"}
+    - {type: other, where: "reeds along the bottom edge", approx_dist_m: [3, 8], approx_height_m: [0.8, 1.5], thin_parts: true, note: "bottom 10 percent only, below any drone"}
+  pass_behind_candidates: ["tall pine top at left, x 0.14-0.25", "spruce tips on the right ridge at x 0.6-0.75"]
+  sky_traps: ["sun disc at x 0.27, y 0.07-0.22 is pure white, not an obstacle", "orange glare halo around the sun", "dark red cloud bands look like a dark edge", "far-shore black is almost flat: matte edge is the only structure"]
+  drone_band_px_y: [40, 420]
+sunset_04:
+  camera_height_m: 1.6
+  horizon_frac_ok: true
+  scene: "HDR dusk over a polder: canal with jetty left, green grass dyke right, low houses and poplars on the skyline, setting sun low left behind clouds."
+  obstacles:
+    - {type: tree, where: "poplar group centre, x 0.37-0.48, tops at y 0.56", approx_dist_m: [120, 250], approx_height_m: [18, 25], thin_parts: true, note: "dark against bright orange sky, thin tops"}
+    - {type: building, where: "row of houses at left skyline x 0-0.32", approx_dist_m: [80, 200], approx_height_m: [8, 12], thin_parts: false, note: "small, low"}
+    - {type: tree, where: "tree and bush group right, x 0.72-1.0", approx_dist_m: [80, 200], approx_height_m: [8, 15], thin_parts: false, note: "dark blobs on the skyline"}
+    - {type: ground, where: "dyke slope bottom right and canal bottom left", approx_dist_m: [3, 100], approx_height_m: [0, 2], thin_parts: false, note: "water has bright reflections"}
+  pass_behind_candidates: ["poplar group at x 0.37-0.48", "tree clump at right x 0.73-0.82"]
+  sky_traps: ["very strong HDR clouds, dark cloud blobs can look like objects", "low sun glare at lower left x 0.05, y 0.64", "orange glow band along the horizon"]
+  drone_band_px_y: [40, 720]
+sunset_05:
+  camera_height_m: 1.6
+  horizon_frac_ok: false
+  suggested_horizon_frac: 0.83
+  scene: "HDR meadow at sunset under dense criss-crossing contrails, bare trees and a barn at left, tree group with low sun at right, flat far horizon."
+  obstacles:
+    - {type: tree, where: "left tree group x 0-0.30, tops reach y 0.43", approx_dist_m: [25, 60], approx_height_m: [12, 18], thin_parts: true, note: "bare branches, fine twigs against the sky, drone can sit between branches"}
+    - {type: building, where: "barn and fence at left x 0-0.32, y 0.78-0.83", approx_dist_m: [30, 70], approx_height_m: [4, 7], thin_parts: false, note: "red roof"}
+    - {type: tree, where: "right tree group x 0.73-1.0, tops at y 0.59", approx_dist_m: [60, 120], approx_height_m: [12, 20], thin_parts: true, note: "sun disc shines through the branches at x 0.91, y 0.64"}
+    - {type: ground, where: "flat meadow below y 0.83", approx_dist_m: [3, 400], approx_height_m: [0, 0.5], thin_parts: false, note: "hand-set 0.50 is far too high, real horizon at about 0.83"}
+  pass_behind_candidates: ["left tree crowns x 0.05-0.25", "right tree group x 0.74-0.85"]
+  sky_traps: ["white contrails and a thin plane trail at x 0.5-0.6 look like thin bright structures", "sun disc inside the right tree crown", "glow band at lower right y 0.57"]
+  drone_band_px_y: [60, 880]
+sunset_06:
+  camera_height_m: 1.6
+  horizon_frac_ok: false
+  suggested_horizon_frac: 0.60
+  scene: "Golden-hour coastal scene: lone tree in front right, tidal flat and lake on the left, forested hill with wind turbines behind, sun hidden in the tree crown."
+  obstacles:
+    - {type: tree, where: "big tree centre right, x 0.50-0.89, crown y 0.19-0.80, trunk at x 0.70", approx_dist_m: [12, 25], approx_height_m: [8, 12], thin_parts: true, note: "dense crown with sun gaps, leaf holes show sky"}
+    - {type: hill, where: "forested hill left, x 0-0.51, ridge y 0.37-0.42", approx_dist_m: [800, 2000], approx_height_m: [60, 150], thin_parts: false, note: "hazy, low contrast"}
+    - {type: other, where: "wind turbines on the ridge x 0.29-0.52, y 0.19-0.40", approx_dist_m: [1500, 3000], approx_height_m: [80, 120], thin_parts: true, note: "very thin blades, tiny"}
+    - {type: tree, where: "bush at right edge x 0.89-1.0, y 0.45-0.75", approx_dist_m: [6, 12], approx_height_m: [3, 5], thin_parts: true, note: "leaves"}
+    - {type: ground, where: "grass bank and tidal flat below y 0.60", approx_dist_m: [5, 150], approx_height_m: [0, 1], thin_parts: false, note: "hand-set 0.40 is the ridge top, not the horizon"}
+  pass_behind_candidates: ["tree crown centre right", "hill ridge left"]
+  sky_traps: ["warm low contrast haze: cloud streaks are soft", "bright sun spot inside the tree crown at x 0.73, y 0.34", "turbine blades are easily confused with thin drone arms"]
+  drone_band_px_y: [40, 640]
+sunset_07:
+  camera_height_m: 1.6
+  horizon_frac_ok: true
+  scene: "Calm sea with mirror reflection at dusk, orange layered sky, black boat with two people, small sun low centre right. No obstacles besides the boat."
+  obstacles:
+    - {type: other, where: "boat with two people centre, x 0.39-0.50, y 0.51-0.58", approx_dist_m: [60, 150], approx_height_m: [2, 3], thin_parts: true, note: "pole held by standing person; sits on the water below the horizon"}
+  pass_behind_candidates: ["boat silhouette (low, only about 3 m high)"]
+  sky_traps: ["sun glow at x 0.63, y 0.49 is soft, not an edge", "reflection mirror: sky colours repeat in the water, no real horizon line", "dark cloud bands at the top look like dark edges", "horizon is soft, 0.45 is acceptable but really between 0.44 and 0.50"]
+  drone_band_px_y: [40, 480]
+sunset_09:
+  camera_height_m: 30
+  horizon_frac_ok: false
+  suggested_horizon_frac: 0.38
+  scene: "Elevated view over a fishing village on a sea bay at sunset: palms and rooftops at bottom, wide calm sea, orange sky, setting sun low left."
+  obstacles:
+    - {type: tree, where: "palm group bottom centre x 0.52-0.75, tops at y 0.67-0.75", approx_dist_m: [60, 150], approx_height_m: [10, 18], thin_parts: true, note: "fronds are thin; camera is elevated so trees lie below the horizon, drone seen against sea"}
+    - {type: building, where: "roofs bottom row y 0.83-1.0", approx_dist_m: [40, 120], approx_height_m: [4, 8], thin_parts: false, note: "red roofs"}
+    - {type: ground, where: "sea from y 0.40 to 0.75", approx_dist_m: [200, 5000], approx_height_m: [0, 0], thin_parts: false, note: "photo shot from about 30 m up, so a 1.6 m ground plane is wrong here; hand-set 0.50 is wrong, horizon line at about 0.38"}
+  pass_behind_candidates: ["palm fronds bottom right x 0.52-0.75", "rooftops at the bottom (drone must be lower than y 0.80)"]
+  sky_traps: ["sun disc x 0.22, y 0.36 is small, near the horizon", "orange gradient is smooth: no edges except the horizon line", "sea glitter is not an obstacle"]
+  drone_band_px_y: [30, 400]

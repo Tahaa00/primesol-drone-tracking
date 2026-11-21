@@ -1,0 +1,85 @@
+# Expert hints, forest group. Pixel values in 1920x1080 after 16:9 cover crop.
+# drone_dist_m upper bound ~23 m keeps a 0.35 m drone >= 25 px wide (px = 1663*0.35/Z).
+forest_01:
+  camera_height_m: 1.6
+  horizon_frac_ok: true
+  scene: "Roadside bog with sparse tall black spruce (some dead, spindly) behind a low green scrub band; pale overcast sky, a power line across the top."
+  obstacles:
+    - {type: tree, where: "tall spruces, x 230-1100 px, tops y 140-420", approx_dist_m: [30, 60], approx_height_m: [10, 20], thin_parts: true, note: "bare spindly trunks and sparse crowns; sky shows through, matte must be soft"}
+    - {type: tree, where: "right spruce cluster x 1300-1920, tops y 430-560", approx_dist_m: [30, 70], approx_height_m: [8, 15], thin_parts: true, note: "fallen leaning dead trunks at far right"}
+    - {type: other, where: "shrub band y 650-1000", approx_dist_m: [6, 20], approx_height_m: [1.5, 4], thin_parts: false, note: "blurry (motion) bushes, low and near"}
+    - {type: ground, where: "grass strip y 940-1080", approx_dist_m: [2, 6], approx_height_m: [0, 0.5], thin_parts: false, note: "very blurry foreground"}
+  pass_behind_candidates: ["right spruce cluster x 1350-1900 (crowns y 440-700)", "central spruce group x 700-1100"]
+  sky_traps: ["thin power line across top (y 0-80) is not an obstacle", "gaps between spindly trunks are sky, not tree", "pale cloud patch right x 1450-1920, y 180-420"]
+  drone_dist_m: [6, 22]
+  drone_band_px_y: [60, 520]
+forest_02:
+  suggested_horizon_frac: 0.42
+  camera_height_m: 1.6
+  horizon_frac_ok: true
+  scene: "Open meadow with low shrubs; broad deciduous/aspen tree line across the middle, partly cloudy sky strip at top. Horizon is hidden behind trees."
+  obstacles:
+    - {type: tree, where: "tree line x 0-1920, tops y 170-330", approx_dist_m: [25, 60], approx_height_m: [12, 20], thin_parts: true, note: "aspen canopy is leafy but sky shows between crowns, esp. x 1550-1750 top"}
+    - {type: tree, where: "large tree right x 1400-1920 top, y 0-700", approx_dist_m: [15, 35], approx_height_m: [12, 20], thin_parts: true, note: "frame-edge tree, base not visible"}
+    - {type: other, where: "shrubs x 1050-1920, y 560-780", approx_dist_m: [10, 20], approx_height_m: [1.5, 3], thin_parts: false, note: "dense bush with red leaves"}
+    - {type: ground, where: "meadow y 520-1080", approx_dist_m: [3, 40], approx_height_m: [0, 0.8], thin_parts: false, note: "tall grass; ground plane valid"}
+  pass_behind_candidates: ["right aspen crown x 1450-1900, y 120-500", "central tall trees x 800-1300, y 170-330"]
+  sky_traps: ["sky strip is only y 0-190; gaps between crowns look like sky", "horizon 0.08 is the tree-top line, real ground horizon is behind trees near y 450"]
+  drone_dist_m: [7, 22]
+  drone_band_px_y: [10, 300]
+forest_04:
+  camera_height_m: 1.6
+  horizon_frac_ok: true
+  scene: "Panoramic canyon: large rocky ridge with sparse juniper far away, forested slope in the mid-ground, dark shadowed rock/bush silhouette in the near foreground; deep blue clear sky."
+  obstacles:
+    - {type: hill, where: "ridge x 0-1920, crest y 380-420, base y 600-700", approx_dist_m: [1500, 4000], approx_height_m: [250, 600], thin_parts: false, note: "very far; must stay on far depth, not near"}
+    - {type: tree, where: "juniper slope y 650-1000", approx_dist_m: [150, 800], approx_height_m: [3, 8], thin_parts: false, note: "trees are tiny dots, a texture"}
+    - {type: other, where: "dark rock silhouette bottom-left x 0-1000, y 700-1080", approx_dist_m: [3, 10], approx_height_m: [3, 8], thin_parts: false, note: "backlit, near black"}
+    - {type: other, where: "dry bush stalks bottom-right x 1150-1920, y 700-1080", approx_dist_m: [1, 5], approx_height_m: [1, 3], thin_parts: true, note: "thin stalks; semi-transparent against the slope"}
+  pass_behind_candidates: ["near rock silhouette bottom-left (partial)", "bush stalks bottom-right"]
+  sky_traps: ["small white clouds left y 340-410 and tiny specks near x 1600 are not drones/obstacles", "sky is clean, no thin sky objects"]
+  drone_dist_m: [8, 23]
+  drone_band_px_y: [20, 360]
+forest_07:
+  suggested_horizon_frac: 0.6
+  camera_height_m: 1.6
+  horizon_frac_ok: false
+  scene: "Dense mixed forest edge (pine, birch, aspen) filling the frame; clearing with grass and juniper in the foreground; only a small pale sky sliver at top."
+  obstacles:
+    - {type: tree, where: "big pine left x 30-400, y 0-650", approx_dist_m: [15, 30], approx_height_m: [18, 28], thin_parts: true, note: "sparse branches, sky shows through top-left"}
+    - {type: tree, where: "large broadleaf centre-right x 880-1340, y 0-650", approx_dist_m: [20, 35], approx_height_m: [15, 22], thin_parts: false, note: "dense crown; tops cut by frame"}
+    - {type: tree, where: "birch stand right x 1350-1920, y 0-760", approx_dist_m: [15, 30], approx_height_m: [12, 20], thin_parts: true, note: "pale trunks, thin branches"}
+    - {type: other, where: "juniper bushes y 800-1080", approx_dist_m: [2, 8], approx_height_m: [0.5, 1.5], thin_parts: true, note: "foreground low shrubs"}
+    - {type: ground, where: "grassy clearing y 640-1080", approx_dist_m: [4, 25], approx_height_m: [0, 0.5], thin_parts: false, note: "ground plane valid"}
+  pass_behind_candidates: ["birch stand x 1350-1900", "pine x 50-400", "central broadleaf crown"]
+  sky_traps: ["sky is only y 0-120 top strip; hardly any free sky", "horizon 0.03 is the sky/tree edge, true ground horizon is hidden behind trees near y 650"]
+  drone_dist_m: [6, 20]
+  drone_band_px_y: [0, 110]
+forest_09:
+  camera_height_m: 1.6
+  horizon_frac_ok: false
+  scene: "Viewpoint over a river valley: foreground cliff on the right with a conifer, a conifer top at left, forest in the valley, far ridges, heavy grey overcast sky."
+  obstacles:
+    - {type: other, where: "cliff right x 1560-1920, y 0-1080", approx_dist_m: [3, 12], approx_height_m: [30, 80], thin_parts: false, note: "rock wall, near"}
+    - {type: tree, where: "foreground conifer left x 50-480, y 510-1080", approx_dist_m: [5, 15], approx_height_m: [15, 30], thin_parts: true, note: "branch tips are fine and sparse"}
+    - {type: tree, where: "conifer on cliff x 1450-1760, y 0-560", approx_dist_m: [8, 20], approx_height_m: [10, 25], thin_parts: true, note: "wispy branches against sky"}
+    - {type: hill, where: "ridges x 0-1500, crests y 230-480", approx_dist_m: [3000, 8000], approx_height_m: [300, 800], thin_parts: false, note: "very far, keep far depth"}
+    - {type: tree, where: "valley forest y 560-1080 centre", approx_dist_m: [100, 600], approx_height_m: [20, 40], thin_parts: false, note: "below camera, aerial view; not on the ground plane"}
+  pass_behind_candidates: ["conifer branches at the cliff edge x 1450-1760", "left foreground conifer top (y 510-700)"]
+  sky_traps: ["dark grey clouds are similar in tone to hills; ridge crest at y 230-480 is the real skyline", "horizon 0.25 is not on the ground plane (elevated viewpoint): ground-plane distance formula is invalid here", "small blue patch x 1330-1450, y 190-230 is sky"]
+  drone_dist_m: [8, 22]
+  drone_band_px_y: [0, 380]
+forest_10:
+  suggested_horizon_frac: 0.68
+  camera_height_m: 1.6
+  horizon_frac_ok: false
+  scene: "River/lake view with forested bank left, tree island right, distant misty mountains, dark overcast sky; water fills the bottom 30 percent."
+  obstacles:
+    - {type: hill, where: "mountains x 0-1920, crests y 400-700", approx_dist_m: [3000, 10000], approx_height_m: [500, 1000], thin_parts: false, note: "far; low-cloud mist at the tops"}
+    - {type: tree, where: "left forested bank x 0-640, y 440-720", approx_dist_m: [150, 400], approx_height_m: [20, 40], thin_parts: false, note: "conifers dark, dense"}
+    - {type: tree, where: "island right x 1050-1920, y 580-770", approx_dist_m: [80, 200], approx_height_m: [8, 18], thin_parts: false, note: "bright deciduous, low"}
+    - {type: ground, where: "water y 740-1080", approx_dist_m: [10, 2000], approx_height_m: [0, 0], thin_parts: false, note: "water surface; ground-plane formula valid with the horizon at the water line y ~735, not 432"}
+  pass_behind_candidates: ["right island crowns x 1100-1700 (low, y 580-770)", "left forest edge x 400-640"]
+  sky_traps: ["hand horizon 0.40 (y 432) is near the mountain crest, true water horizon is y ~735 (0.68): treat the horizon for ground distances with care", "cloud mist over mountains looks like hill, same tone"]
+  drone_dist_m: [8, 23]
+  drone_band_px_y: [0, 560]

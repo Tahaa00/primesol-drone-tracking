@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 16:10 · Scene builder: every background photo gets obstacles with metric distance · Marc-Antoine (AI: Codex gpt-6.2-sol draft, Claude Sonnet 5.5 review, Haiku visual checks)
+- **What:** `synth/scene.py` splits each background photo into obstacles (trees, buildings, hills) with distance in metres, plus hand hints per photo set, so drones can fly behind them.
+- **Why it matters:** exact "hidden behind obstacle X from frame A to B" labels for the recovery case in tracking and monitoring.
+- **Proof:** 35 scenes built, validation table in the dev notes; full suite 153 passed (70 s) incl. scene tests; pitch sign bug in ground distance fixed.
+- **Slide idea:** annotated photo "tree 3 · 42 m · 14 m tall".
+- **Honest limits:** many scenes still list problems (e.g. one tree split into 12 regions, far ridges at implausible distances, unmasked foliage); distances are estimates, not measured.
 ## 2026-11-21 15:45 · Sharp sky-vs-obstacle matte for drones hiding behind trees · Marc-Antoine (AI: Claude Fable fix subagent, Codex review)
 - **What:** `synth/matte.py` computes a pixel-sharp obstacle-vs-sky alpha from the photo itself, so a drone passes behind a twig but stays visible in the open sky next to it; 5 review bugs fixed (tiny photos, zero horizon, integer sky masks, speed).
 - **Why it matters:** soft depth blobs made drones vanish too early; clean occlusion edges give honest "hidden then found again" labels for tracking and monitoring.

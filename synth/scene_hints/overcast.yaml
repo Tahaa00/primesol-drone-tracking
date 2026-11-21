@@ -1,0 +1,62 @@
+overcast_02:
+  camera_height_m: 1.6
+  horizon_frac_ok: true   # hand-set 0.35 sits at the bridge deck line; true horizon behind bridge is about 0.38-0.40, drones above 0.35 stay safe
+  scene: "River bank at dusk-grey: scrub and tamarisk in the foreground, wide river on the right, suspension bridge with two towers and a few palms on the far bank, flat desert beyond."
+  obstacles:
+    - {type: ground, where: "bottom-left sand/gravel mound", approx_dist_m: [1, 6], approx_height_m: [0, 2], thin_parts: false, note: "near, fills lower-left corner; never in the drone band"}
+    - {type: tree, where: "right foreground tamarisk/shrub, x 55-100%", approx_dist_m: [4, 10], approx_height_m: [3, 5], thin_parts: true, note: "feathery crown, soft edges; top reaches about y 0.50 of frame"}
+    - {type: tree, where: "mid-bank palms and reeds, x 30-55%", approx_dist_m: [25, 60], approx_height_m: [6, 12], thin_parts: true, note: "fan palms and tall reed clump, tops around the horizon line"}
+    - {type: other, where: "suspension bridge, towers at x 13% and 68%, thin cables across x 0-90%", approx_dist_m: [250, 400], approx_height_m: [30, 40], thin_parts: true, note: "thin cables and white/red towers, hard to matte; bridge deck sits right at the horizon"}
+    - {type: tree, where: "far bank tree line right, x 70-100%", approx_dist_m: [200, 350], approx_height_m: [8, 15], thin_parts: true, note: "low, small in frame"}
+  pass_behind_candidates: ["right foreground tamarisk crown (drone slips behind from the left)", "mid-bank palm crowns near x 40-45%", "bridge tower at x 68% (far, only for distant small drones)"]
+  sky_traps: ["pale grey-white river surface and the bright horizon band below the clouds are close in tone to a light grey drone, keep drones above the bridge line", "thin bridge cables cross the sky and can be mistaken for matte edges", "yellowish glow band just above the horizon is the brightest sky area"]
+  drone_band_px_y: [0, 380]
+overcast_04:
+  camera_height_m: 1.6
+  horizon_frac_ok: true   # equirect pano, horizon at 0.50 of height; 16:9 crop of width keeps full height
+  scene: "360-degree equirectangular panorama from a rocky hillside: dry grass and rock slabs, a large bush in the middle, distant hazy suburbs and a ridge, heavy overcast sky."
+  obstacles:
+    - {type: ground, where: "bottom rock slabs and slope", approx_dist_m: [1, 8], approx_height_m: [0, 1], thin_parts: false, note: "ground only, below the horizon"}
+    - {type: tree, where: "central large shrub x 35-60%", approx_dist_m: [5, 12], approx_height_m: [2, 3.5], thin_parts: false, note: "dense dark bush, crown ends well below horizon"}
+    - {type: tree, where: "right shrub x 80-95% and small bush x 20%", approx_dist_m: [8, 20], approx_height_m: [1.5, 3], thin_parts: false, note: "stay below horizon"}
+    - {type: hill, where: "distant ridge and suburbs along the horizon", approx_dist_m: [1500, 5000], approx_height_m: [40, 120], thin_parts: false, note: "hazy, low contrast, barely above horizon"}
+  pass_behind_candidates: ["central shrub (only for a drone flying low near the horizon)", "distant ridge at x 60-70% (drone vanishes behind the skyline)"]
+  sky_traps: ["pale grey-white cloud overlaps the hazy grey horizon, a light-grey drone loses contrast near the horizon", "bright cloud patch right of centre"]
+  drone_band_px_y: [0, 520]
+overcast_05:
+  suggested_horizon_frac: 0.55
+  camera_height_m: 1.6
+  horizon_frac_ok: false   # aerial from a summit with horizon at about 0.55 after crop; hand-set 0.50 is slightly high, keep drones above 0.45
+  scene: "Mountain-top view (Snowdonia style) with big cumulus over a blue sky, valleys, a lake at lower right and a rocky ridge in the foreground. Not really overcast, patchy cloud with blue gaps."
+  obstacles:
+    - {type: hill, where: "foreground rocky ridge, bottom centre-left", approx_dist_m: [50, 300], approx_height_m: [30, 150], thin_parts: false, note: "elevated viewpoint, ground drops away below the camera"}
+    - {type: hill, where: "mid mountains and distant peaks across the frame, peak at x 45%", approx_dist_m: [2000, 8000], approx_height_m: [300, 700], thin_parts: false, note: "peak at x 45% is the highest skyline point"}
+  pass_behind_candidates: ["central peak at x 45% (skyline, far)", "dark cloud base is not an occluder, no drone passes behind it"]
+  sky_traps: ["white cumulus clouds, a white drone vanishes against them", "bright rimlit cloud bases just above the horizon haze", "viewpoint is high so a 1.6 m phone assumption is physically wrong, treat as an elevated vantage"]
+  drone_band_px_y: [0, 480]
+overcast_06:
+  camera_height_m: 1.6
+  horizon_frac_ok: true   # no ground visible, 0.90 is a pure-sky convention
+  scene: "Sunset storm sky: purple and orange clouds with a bare leafless tree at lower right, no ground."
+  obstacles:
+    - {type: tree, where: "bare tree lower right, x 57-100%, y 35-100%", approx_dist_m: [10, 25], approx_height_m: [10, 15], thin_parts: true, note: "extremely thin twigs and branches, rough matte, large black silhouette"}
+  pass_behind_candidates: ["bare tree crown (thin branches, partial occlusion)"]
+  sky_traps: ["no horizon or ground in frame, use the pure-sky convention", "dark purple clouds on left make a dark drone low-contrast", "orange glow behind the tree is saturated, drone colours drift"]
+  drone_band_px_y: [0, 970]
+overcast_07:
+  camera_height_m: 1.6
+  horizon_frac_ok: true   # pure sky, 1.0
+  scene: "Pure cloud sky, blue-grey with pale pink lit clouds, no horizon or ground, fine film grain."
+  obstacles: []
+  pass_behind_candidates: []
+  sky_traps: ["very soft clouds with grain, drone edges blend with noise", "pale pink clouds at x 50-90% match a white drone", "dark blue-grey lower-left is low contrast for dark drones"]
+  drone_band_px_y: [0, 1080]
+overcast_08:
+  camera_height_m: 1.6
+  horizon_frac_ok: true   # tree line top at about 0.85 after crop, matches hand-set 0.85
+  scene: "Dusk sky: blue with streaky cloud, a sun low behind a dense pine tree line in silhouette."
+  obstacles:
+    - {type: tree, where: "pine tree line across the full width, bottom 15-20%", approx_dist_m: [40, 100], approx_height_m: [15, 25], thin_parts: true, note: "dense dark silhouette, thin spiky crowns, sun glow bleeds through between trunks at x 48%"}
+  pass_behind_candidates: ["pine tree line (drone descends behind the crowns, any x)", "bright sun at x 49% on the horizon"]
+  sky_traps: ["sun at x 49% blows out nearby drones", "pale cirrus streak near the horizon at x 30-100% is white and close to a white drone", "not truly overcast, mostly clear blue"]
+  drone_band_px_y: [0, 900]

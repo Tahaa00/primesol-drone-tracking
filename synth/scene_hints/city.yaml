@@ -1,0 +1,90 @@
+# Expert hints for city_* photos. Pixel rows are in the 1080-high cover-cropped frame.
+# horizon_frac_ok refers to the yaml value as "where sky ends"; horizon_frac_suggest is the eye-level line (distant water/hills).
+city_02:
+  camera_height_m: 100   # shot from a high-rise window/rooftop, looking down on the city
+  horizon_frac_ok: false
+  horizon_frac_suggest: 0.49   # sea horizon behind the bridge; towers top out near 0.47-0.52
+  scene: "Hazy tropical downtown from a skyscraper, dense towers mid-distance, low-rise roofs and tree patches below, big blue sky with clouds"
+  obstacles:
+    - {type: building, where: "bottom left, domed teal-roof church/hotel, bottom 25 percent", approx_dist_m: [60, 150], approx_height_m: [30, 60], thin_parts: false, note: "very near, cut off by frame bottom, below horizon"}
+    - {type: building, where: "left third, dark glass towers from y=0.5 to 0.85", approx_dist_m: [300, 600], approx_height_m: [80, 160], thin_parts: false, note: "tall block, tops reach about horizon"}
+    - {type: building, where: "centre-right, slim tower at x=0.70", approx_dist_m: [500, 900], approx_height_m: [100, 180], thin_parts: false, note: "top slightly above horizon line"}
+    - {type: other, where: "whole bottom half, low-rise roofs and tree clumps", approx_dist_m: [100, 800], approx_height_m: [5, 20], thin_parts: false, note: "texture only, all below horizon; camera looks down, depth map gives strong gradient"}
+    - {type: hill, where: "far right, y=0.48-0.55", approx_dist_m: [5000, 10000], approx_height_m: [200, 400], thin_parts: false, note: "faint hazy ridge"}
+  pass_behind_candidates: ["slim tower right of centre x=0.70", "dark glass tower left x=0.20", "church dome bottom left"]
+  sky_traps: ["thin cloud band just above skyline at y=0.43 (soft low-contrast cirrus)", "hazy horizon blends with sea and distant buildings", "cloud blob at x=0.42,y=0.43 sits directly on the skyline"]
+  drone_band_px_y: [0, 470]
+city_04:
+  camera_height_m: 35   # elevated bank across the river, Manhattan skyline over water
+  horizon_frac_ok: false
+  horizon_frac_suggest: 0.56   # far shore waterline; fog top at skyline 0.40, line 0.30 lies inside fog sky
+  scene: "Foggy overcast river view of a Manhattan-like skyline fading into mist, dark leafy trees in the foreground bottom"
+  obstacles:
+    - {type: tree, where: "left edge, tall leafy trees full height from y=0.35 to bottom", approx_dist_m: [8, 20], approx_height_m: [10, 18], thin_parts: true, note: "dark, leafy; top-left foliage against grey sky"}
+    - {type: tree, where: "bottom centre to right, bushy tree crowns y=0.62-1.0", approx_dist_m: [10, 25], approx_height_m: [8, 15], thin_parts: true, note: "fine twigs and leaves against water/fog"}
+    - {type: tree, where: "right edge bare branches y=0.65-1.0", approx_dist_m: [10, 20], approx_height_m: [8, 14], thin_parts: true, note: "very thin twigs, low contrast"}
+    - {type: building, where: "left bottom, small brick house x=0.2,y=0.65", approx_dist_m: [30, 60], approx_height_m: [10, 15], thin_parts: false, note: "partly hidden by trees"}
+    - {type: building, where: "centre band, skyline y=0.40-0.57", approx_dist_m: [1500, 3000], approx_height_m: [100, 250], thin_parts: false, note: "fog-faded, low contrast"}
+  pass_behind_candidates: ["tree crown left edge", "tree crown bottom centre-right"]
+  sky_traps: ["fog makes skyline tops fade into sky, buildings above y=0.45 are almost invisible", "grey sky and grey water have nearly same brightness"]
+  drone_band_px_y: [0, 400]
+city_05:
+  camera_height_m: 2   # waterfront, across a mirror-calm river to the city
+  horizon_frac_ok: false
+  horizon_frac_suggest: 0.78   # waterline at far shore; 0.25 is only the tallest tower top
+  scene: "Dusk skyline across calm river, glass towers lit up, strong reflections in the water in the bottom quarter"
+  obstacles:
+    - {type: building, where: "left-centre, dark lattice tower x=0.33, y=0.27-0.72", approx_dist_m: [800, 1500], approx_height_m: [150, 250], thin_parts: false, note: "tallest, steel crown on top is thin"}
+    - {type: building, where: "centre, tower with spire x=0.47, y=0.28-0.68", approx_dist_m: [800, 1500], approx_height_m: [150, 230], thin_parts: true, note: "needle antenna on top"}
+    - {type: building, where: "centre-right, wedge tower x=0.60, y=0.31-0.62", approx_dist_m: [800, 1500], approx_height_m: [120, 200], thin_parts: true, note: "antenna on top"}
+    - {type: building, where: "right, towers x=0.72 and 0.83, y=0.44-0.70", approx_dist_m: [900, 1600], approx_height_m: [100, 200], thin_parts: false, note: ""}
+    - {type: tree, where: "thin dark tree line at waterfront, y=0.68-0.78", approx_dist_m: [600, 1000], approx_height_m: [8, 15], thin_parts: false, note: "small, strip below towers"}
+    - {type: ground, where: "bottom quarter is water with reflection", approx_dist_m: [3, 800], approx_height_m: [0, 0], thin_parts: false, note: "reflection must not become an obstacle; drones should not fly here"}
+  pass_behind_candidates: ["dark lattice tower x=0.33", "slim spire tower x=0.47", "wedge tower x=0.60"]
+  sky_traps: ["bright lit lower sky near skyline", "glowing building lights and spires could look like sky"]
+  drone_band_px_y: [0, 280]
+city_07:
+  camera_height_m: 60   # hillside lookout above a night-lit city
+  horizon_frac_ok: true   # yaml 0.30 is slightly above the hill ridge top (0.35); fine for sky area
+  scene: "Dusk/blue hour over a city from a hill, floodlit clock tower right, dark hills behind, roofs and autumn trees in foreground"
+  obstacles:
+    - {type: building, where: "right third, tall lit tower x=0.63-0.76, y=0.03-0.78", approx_dist_m: [150, 300], approx_height_m: [60, 100], thin_parts: true, note: "pink spire on top; brightest object"}
+    - {type: tree, where: "right edge, bare/orange trees x=0.85-1.0, y=0.45-1.0", approx_dist_m: [15, 40], approx_height_m: [10, 20], thin_parts: true, note: "branches silhouetted against city glow"}
+    - {type: tree, where: "bottom, orange foliage x=0.55-0.8, y=0.78-1.0", approx_dist_m: [10, 30], approx_height_m: [8, 15], thin_parts: true, note: "bottom edge"}
+    - {type: building, where: "bottom left, grey roofs x=0.1-0.4, y=0.7-1.0", approx_dist_m: [30, 80], approx_height_m: [10, 20], thin_parts: false, note: "steep roofs, below horizon"}
+    - {type: hill, where: "full width, ridge y=0.35-0.50", approx_dist_m: [5000, 15000], approx_height_m: [300, 600], thin_parts: false, note: "dark ridge, nearly black"}
+    - {type: tree, where: "left edge dark foliage x=0-0.15, y=0.45-1.0", approx_dist_m: [5, 15], approx_height_m: [8, 12], thin_parts: true, note: "dark blur"}
+  pass_behind_candidates: ["floodlit tower x=0.70", "trees at right edge x=0.9"]
+  sky_traps: ["dusk sky is dark blue, drones would be low contrast", "pink glow at tower top blends with sky"]
+  drone_band_px_y: [0, 360]
+city_08:
+  suggested_horizon_frac: 0.45
+  camera_height_m: 4   # riverbank, slightly raised (bridge or levee)
+  horizon_frac_ok: true   # yaml 0.20 is sky above the tower tops; skyline body at 0.40, eye level about 0.45
+  scene: "Late-afternoon river bank with bare shrubs and dark pond, city skyline behind with several mid-rise and two tall towers, pale sky"
+  obstacles:
+    - {type: tree, where: "right half, dense brush/bare trees x=0.45-1.0, y=0.25-0.75", approx_dist_m: [30, 80], approx_height_m: [8, 15], thin_parts: true, note: "bare branches, orange tree at x=0.78,y=0.35-0.60 sticks up into skyline"}
+    - {type: tree, where: "left edge, bare trees x=0-0.07, y=0.30-0.95", approx_dist_m: [8, 20], approx_height_m: [8, 12], thin_parts: true, note: "branches against sky"}
+    - {type: building, where: "centre-right, tall tower x=0.76-0.83, y=0.05-0.35", approx_dist_m: [700, 1500], approx_height_m: [120, 200], thin_parts: true, note: "antenna top"}
+    - {type: building, where: "centre, grey block x=0.63-0.70, y=0.15-0.38", approx_dist_m: [700, 1500], approx_height_m: [80, 130], thin_parts: false, note: ""}
+    - {type: building, where: "left-centre, crane tower x=0.33-0.39, y=0.20-0.40", approx_dist_m: [600, 1200], approx_height_m: [70, 120], thin_parts: true, note: "tower crane on top"}
+    - {type: other, where: "left, low bridge/pier x=0.05-0.28, y=0.58-0.65", approx_dist_m: [60, 120], approx_height_m: [5, 8], thin_parts: false, note: "railing structure"}
+    - {type: ground, where: "bottom, river and mud banks y=0.70-1.0", approx_dist_m: [4, 60], approx_height_m: [0, 0], thin_parts: false, note: "reflective water"}
+  pass_behind_candidates: ["tall tower x=0.79", "grey block x=0.66", "orange tree x=0.78", "crane tower x=0.36"]
+  sky_traps: ["pale low sky near skyline, thin cloud streak at left x=0.0-0.3,y=0.35", "bright haze behind the buildings on the left"]
+  drone_band_px_y: [0, 330]
+city_09:
+  suggested_horizon_frac: 0.6
+  camera_height_m: 25   # elevated hill/park, looking over lawn and path to a campus and towers
+  horizon_frac_ok: true   # yaml 0.50 is sky above building tops; true eye-level about 0.60
+  scene: "Autumn park panorama under heavy cumulus, lawn and path in front, campus buildings and two towers on the skyline (extreme wide crop of a panorama)"
+  obstacles:
+    - {type: building, where: "right, tall tower with antenna x=0.85-0.93, y=0.27-0.64", approx_dist_m: [300, 500], approx_height_m: [80, 120], thin_parts: true, note: "antenna on top"}
+    - {type: building, where: "left-centre, round-top tower x=0.43-0.50, y=0.43-0.62", approx_dist_m: [300, 500], approx_height_m: [60, 90], thin_parts: false, note: ""}
+    - {type: building, where: "centre-right, stone campus buildings x=0.55-0.95, y=0.60-0.76", approx_dist_m: [150, 300], approx_height_m: [20, 40], thin_parts: false, note: "steep green roofs"}
+    - {type: tree, where: "centre-right, orange trees x=0.62-0.80, y=0.65-0.80", approx_dist_m: [100, 200], approx_height_m: [10, 15], thin_parts: false, note: ""}
+    - {type: tree, where: "left, autumn trees x=0.0-0.45, y=0.58-0.85", approx_dist_m: [80, 300], approx_height_m: [8, 15], thin_parts: true, note: "bare branches and orange foliage"}
+    - {type: ground, where: "bottom, grass slope and road y=0.78-1.0", approx_dist_m: [3, 150], approx_height_m: [0, 0], thin_parts: false, note: "no flying here"}
+  pass_behind_candidates: ["tower right x=0.88", "round tower centre-left x=0.46", "orange trees x=0.7"]
+  sky_traps: ["white and grey clouds fill nearly the whole sky and look like buildings or ground haze", "dark cloud bases just above skyline at y=0.5-0.6"]
+  drone_band_px_y: [0, 480]

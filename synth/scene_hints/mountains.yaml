@@ -1,0 +1,77 @@
+mountains_01:
+  camera_height_m: 25      # shot from a steep slope / trail, looking across a snowy valley
+  horizon_frac_ok: true
+  scene: "Snowy alpine valley seen from a slope; rock walls left and right, distant ridge in the centre gap, blue sky with small clouds."
+  obstacles:
+    - {type: ground, where: "right-hand slope with snow-dusted dwarf pine / larch, bottom right half", approx_dist_m: [10, 80], approx_height_m: [1, 4], thin_parts: true, note: "bare larch trunks and branches in bottom-left and bottom-centre"}
+    - {type: hill, where: "left mountain flank and rock summit", approx_dist_m: [600, 2000], approx_height_m: [300, 800], thin_parts: false, note: "huge, far beyond drone range"}
+    - {type: hill, where: "right rock wall top right", approx_dist_m: [400, 1500], approx_height_m: [200, 600], thin_parts: false, note: "rock cuts diagonally into sky"}
+    - {type: hill, where: "distant ridge in the centre gap", approx_dist_m: [8000, 15000], approx_height_m: [1000, 2000], thin_parts: false, note: "backdrop only"}
+  pass_behind_candidates: ["sparse larch trees on the lower left slope (about 30-120 m)"]
+  sky_traps: ["sky is only a V-shaped wedge between two rock walls; drone must stay in the blue wedge", "white clouds vs snowy summit tops similar brightness", "right rock wall edge crosses the sky diagonally"]
+  drone_band_px_y: [0, 210]
+
+mountains_02:
+  camera_height_m: 1.2     # at lake shore level
+  horizon_frac_ok: true
+  scene: "Calm mountain lake at dusk, conifer forest on both shores, snowy volcano peak in the distance, overcast purple-grey sky, strong mirror reflection."
+  obstacles:
+    - {type: tree, where: "tall conifers on the right edge", approx_dist_m: [25, 60], approx_height_m: [25, 40], thin_parts: true, note: "spiky tops and dead snags with bare branches near x 1000-1050 of 1280"}
+    - {type: tree, where: "far forest line across the lake, left and centre", approx_dist_m: [150, 400], approx_height_m: [20, 35], thin_parts: true, note: "dead snags visible below the treeline"}
+    - {type: hill, where: "forested ridge rising on the right of the lake", approx_dist_m: [300, 800], approx_height_m: [100, 250], thin_parts: false, note: "dark green slope"}
+    - {type: hill, where: "snow-capped volcano at left-centre", approx_dist_m: [10000, 40000], approx_height_m: [2000, 3000], thin_parts: false, note: "backdrop only"}
+    - {type: other, where: "water surface and reflection, bottom half", approx_dist_m: [3, 400], approx_height_m: [0, 0], thin_parts: false, note: "not a place for drones; reflections of forest and mountain"}
+  pass_behind_candidates: ["right-hand conifer wall (25-60 m)", "far shore treeline (150-200 m, only at upper edge)"]
+  sky_traps: ["sky is flat pale purple-grey and low contrast; bright drones wash out", "conifer spikes and bare snag branches poke into the sky on the right", "reflection mirrors the sky in the water; do not place drones there"]
+  drone_band_px_y: [0, 420]
+
+mountains_03:
+  camera_height_m: 15      # hillside viewpoint above scrubland
+  horizon_frac_ok: true
+  scene: "Dry chaparral hillside looking over a rural valley with houses; low hills and a far snowy ridge on the horizon, high thin cirrus sky."
+  obstacles:
+    - {type: other, where: "dense scrub bushes filling the bottom 55 percent of the image", approx_dist_m: [3, 40], approx_height_m: [1, 3], thin_parts: true, note: "twiggy bushes with thin branches, cacti"}
+    - {type: building, where: "small houses and trees in the valley, left-centre just below the horizon", approx_dist_m: [300, 1200], approx_height_m: [5, 10], thin_parts: false, note: "tiny at that distance"}
+    - {type: hill, where: "rocky hills along the horizon", approx_dist_m: [1500, 5000], approx_height_m: [100, 300], thin_parts: false, note: "backdrop"}
+    - {type: hill, where: "snowy range centre-right behind the hills", approx_dist_m: [30000, 60000], approx_height_m: [2000, 3000], thin_parts: false, note: "backdrop"}
+  pass_behind_candidates: ["large foreground bushes (4-30 m) on lower left and right, low flight only"]
+  sky_traps: ["cirrus streaks against blue and white are low contrast", "horizon is low and busy with hills and a power-line tower on the far left"]
+  drone_band_px_y: [0, 260]
+
+mountains_06:
+  camera_height_m: 12      # hilltop viewpoint; ultra-wide panorama (about 2.9:1)
+  horizon_frac_ok: true
+  scene: "Wide panorama of a boulder-strewn scrub valley under wispy cirrus sky; low rocky hills across the valley, far snowy ridge at centre."
+  obstacles:
+    - {type: other, where: "large granite boulders and bushes in the lower foreground, right and left-centre", approx_dist_m: [4, 30], approx_height_m: [1, 3], thin_parts: false, note: "boulders are solid; bushes are bushy"}
+    - {type: tree, where: "trees and houses on the far left edge", approx_dist_m: [100, 400], approx_height_m: [6, 12], thin_parts: true, note: "also a utility pole at far left"}
+    - {type: hill, where: "rocky hill band across the valley", approx_dist_m: [800, 3000], approx_height_m: [80, 250], thin_parts: false, note: "backdrop"}
+    - {type: hill, where: "snow ridge at centre", approx_dist_m: [30000, 60000], approx_height_m: [2000, 3000], thin_parts: false, note: "tiny sliver, backdrop"}
+  pass_behind_candidates: ["large boulders lower right (10-30 m), low flight only", "trees at far left edge (100-200 m)"]
+  sky_traps: ["image is a 2.9:1 panorama with a grey padding bar at the bottom (about 5 percent); the 16:9 cover crop cuts heavily on the sides and may include the grey bar, check the crop", "wispy cirrus low contrast against blue", "horizon_frac may shift depending on the crop window"]
+  drone_band_px_y: [0, 420]
+
+mountains_07:
+  camera_height_m: 1800    # summit of a high peak over hazy valleys; foreground rocks just below the camera
+  horizon_frac_ok: true
+  scene: "Hazy layered mountain ridges and forested valleys seen from an alpine summit; rocky foreground with cairns at the bottom, pale overcast sky."
+  obstacles:
+    - {type: ground, where: "summit rock and alpine grass, bottom strip", approx_dist_m: [3, 30], approx_height_m: [0.5, 2], thin_parts: false, note: "stone cairns at bottom left and right"}
+    - {type: hill, where: "nearest dark forested ridges, left and right", approx_dist_m: [1500, 4000], approx_height_m: [300, 700], thin_parts: false, note: "far beyond drone range"}
+    - {type: hill, where: "layered hazy ridges", approx_dist_m: [5000, 40000], approx_height_m: [300, 1000], thin_parts: false, note: "atmospheric haze, backdrop only"}
+  pass_behind_candidates: ["stone cairns at bottom edge (5-20 m), drone must be very low"]
+  sky_traps: ["sky and distant ridges merge in haze, very low contrast near the horizon", "sky is pale; a bright drone vanishes", "camera is far above the valley floor; keep drones above the horizon"]
+  drone_band_px_y: [0, 370]
+
+mountains_09:
+  camera_height_m: 3       # valley floor / boulder field in front of a cliff and mist
+  horizon_frac_ok: true
+  scene: "Dark rocky valley with waterfalls, craggy peak half hidden in low cloud, stormy blue-grey sky, boulder-strewn grass foreground."
+  obstacles:
+    - {type: ground, where: "boulder field and grass slope covering the bottom 45 percent", approx_dist_m: [3, 100], approx_height_m: [0.5, 3], thin_parts: false, note: "many individual boulders"}
+    - {type: hill, where: "right grassy ridge with rock outcrop", approx_dist_m: [80, 250], approx_height_m: [30, 80], thin_parts: false, note: "a drone could pass behind its crest"}
+    - {type: hill, where: "left cliff face and rock wall with waterfall", approx_dist_m: [300, 700], approx_height_m: [150, 300], thin_parts: false, note: "too far to pass behind"}
+    - {type: hill, where: "central peak in cloud", approx_dist_m: [1500, 3000], approx_height_m: [500, 900], thin_parts: false, note: "backdrop, top shrouded in mist"}
+  pass_behind_candidates: ["right grassy ridge crest (80-250 m)", "largest foreground boulders (5-25 m)"]
+  sky_traps: ["sky is only the top ~15 percent, mostly dark cloud fading into mist near the peak", "mist boundary is soft: a drone near the peak blurs into cloud", "bright cloud patch top centre vs dark sky: contrast varies strongly"]
+  drone_band_px_y: [0, 125]

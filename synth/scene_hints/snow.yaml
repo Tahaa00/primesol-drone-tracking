@@ -1,0 +1,59 @@
+snow_04:
+  camera_height_m: 1.6
+  horizon_frac_ok: true
+  scene: "Snowy field with old wooden barn (right) and smaller shed (left), bare deciduous trees, conifers behind, deep blue clear sky."
+  obstacles:
+    - {type: building, where: "big barn, centre-right, roof edge ~y 0.52-0.65 of image", approx_dist_m: [35, 50], approx_height_m: [8, 12], thin_parts: false, note: "cupola on ridge pokes up; roof is snow-white"}
+    - {type: tree, where: "large bare birch/maple left of centre, x 0.05-0.38", approx_dist_m: [25, 40], approx_height_m: [14, 20], thin_parts: true, note: "fine bare twigs, sky shows through; matte unreliable"}
+    - {type: tree, where: "bare branches top-right corner, x 0.65-1.0, y 0-0.45", approx_dist_m: [3, 8], approx_height_m: [6, 12], thin_parts: true, note: "very thin near branches against sky"}
+    - {type: tree, where: "conifer and mixed forest line behind barn, right half", approx_dist_m: [60, 120], approx_height_m: [15, 25], thin_parts: false, note: "dark pines"}
+    - {type: ground, where: "bottom third, snow field", approx_dist_m: [3, 60], approx_height_m: [0, 0], thin_parts: false, note: "sunlit white snow, bluish shadows"}
+  pass_behind_candidates: ["barn roof and cupola (right)", "large bare tree crown (left, thin twigs: partial see-through)", "conifers behind barn"]
+  sky_traps: ["snow-covered barn and shed roofs are near-white and may key as sky", "snow ground may key as sky if brightness-only", "thin twigs mix blue sky into the matte"]
+  drone_band_px_y: [0, 430]
+snow_05:
+  camera_height_m: 1.6
+  horizon_frac_ok: true
+  scene: "Autumn meadow with red shrubs, conifer forest, large snow- and glacier-capped volcano summit, saturated deep blue sky."
+  obstacles:
+    - {type: hill, where: "volcano massif, centre-right, summit ~y 0.28 of image", approx_dist_m: [8000, 15000], approx_height_m: [1500, 2500], thin_parts: false, note: "snow and glaciers on summit, brown rock below"}
+    - {type: tree, where: "conifer line across the middle, y 0.40-0.75", approx_dist_m: [40, 200], approx_height_m: [10, 25], thin_parts: true, note: "spiky spruce tops against sky at left, x 0-0.4; individual tips are thin"}
+    - {type: ground, where: "red/green meadow, lower 40%", approx_dist_m: [3, 40], approx_height_m: [0, 0], thin_parts: false, note: "slopes up to the forest"}
+  pass_behind_candidates: ["tall spruce at x~0.39 poking above treeline", "forest line on the right", "summit ridge is far, drone cannot pass behind it"]
+  sky_traps: ["white snowfields and glacier on the summit look like sky/cloud to a colour key", "pale haze edge at top of mountain ridge", "sky is clean blue so key works well elsewhere"]
+  drone_band_px_y: [0, 250]
+snow_06:
+  suggested_horizon_frac: 0.52
+  camera_height_m: 1.6
+  horizon_frac_ok: true
+  scene: "Mediterranean hill with olive groves in foreground, valley, then dark mountains with snow-capped peaks, cloudy sky."
+  obstacles:
+    - {type: hill, where: "snow-capped range, y 0.2-0.5 of image, full width", approx_dist_m: [10000, 25000], approx_height_m: [1500, 2400], thin_parts: false, note: "jagged ridge line"}
+    - {type: hill, where: "dark green mid hills below the range, y 0.3-0.55", approx_dist_m: [3000, 8000], approx_height_m: [300, 800], thin_parts: false, note: "hazy"}
+    - {type: tree, where: "olive trees scattered on foreground slope, y 0.5-1.0", approx_dist_m: [30, 400], approx_height_m: [3, 6], thin_parts: false, note: "small round crowns, far ones on skyline at y~0.5"}
+    - {type: ground, where: "foreground hillside lower half, ridge line at y~0.5-0.55", approx_dist_m: [20, 600], approx_height_m: [0, 0], thin_parts: false, note: "slopes away; horizon is behind ridge"}
+  pass_behind_candidates: ["foreground ridge with olive trees along its top edge (y~0.5-0.55)", "far mountains are too distant to pass behind"]
+  sky_traps: ["snow peaks and white cloud bank are the same colour; cloud meets snow with no clear edge", "bright cumulus covering top-left looks like snow"]
+  drone_band_px_y: [0, 200]
+snow_07:
+  camera_height_m: 1.6
+  horizon_frac_ok: true
+  scene: "Dry rocky mountain with light dusting of snow on upper slopes, low sun, hazy grey-blue cloudy sky, shrubs at bottom."
+  obstacles:
+    - {type: hill, where: "main mountain, summit at x 0.47, y 0.2 of image; spans entire width", approx_dist_m: [3000, 8000], approx_height_m: [500, 1200], thin_parts: false, note: "snow dusting on ridge crest and upper right"}
+    - {type: tree, where: "shrubs and dry bush bottom edge, y 0.8-1.0", approx_dist_m: [3, 15], approx_height_m: [2, 5], thin_parts: true, note: "twiggy bare branches at left and right, near camera"}
+    - {type: hill, where: "nearer ridge in lower half", approx_dist_m: [1000, 3000], approx_height_m: [100, 300], thin_parts: false, note: "shadowed slopes"}
+  pass_behind_candidates: ["bottom shrubs/branches (partial)", "mountain summit is too far; drone would be in front of it"]
+  sky_traps: ["pale snow strips along the crest are close in colour to the hazy sky", "low-contrast haze/cloud touches the ridge so sky edge is soft", "sky is grey-blue not saturated, colour key is weak"]
+  drone_band_px_y: [0, 150]
+snow_08:
+  camera_height_m: 1.6
+  horizon_frac_ok: true
+  scene: "Telephoto view of snowy Alpine peaks over autumn larch slopes, thin cirrus streaks in blue sky."
+  obstacles:
+    - {type: hill, where: "central massif, jagged peaks y 0.38-0.75 of image", approx_dist_m: [6000, 12000], approx_height_m: [1200, 2200], thin_parts: false, note: "white snow faces and grey rock, very bright"}
+    - {type: hill, where: "nearer ridge lower right and left, y 0.6-1.0", approx_dist_m: [1500, 4000], approx_height_m: [400, 900], thin_parts: false, note: "orange larches on brown slope with snow patches"}
+    - {type: tree, where: "larch forest lower centre, y 0.85-1.0", approx_dist_m: [500, 2000], approx_height_m: [15, 25], thin_parts: false, note: "orange texture only, no distinct trees"}
+  pass_behind_candidates: ["right foreground ridge (x 0.85-1.0, y 0.55-0.7)", "left snowy ridge (x 0-0.25)"]
+  sky_traps: ["bright snow slopes are as light as the cirrus haze", "wispy white clouds touch peaks, ambiguous edge", "large hazy sky region is mid-blue with white streaks"]
+  drone_band_px_y: [0, 330]
