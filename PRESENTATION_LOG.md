@@ -1,3 +1,31 @@
+## 2026-11-21 14:30 · Drone IDs survive close passes; reviewed and checked for overfitting · Taha (AI: Codex gpt-6.1-sol + Antigravity, reviewed by Claude)
+- **What:** sky-coordinate tracker with joint re-entry matching; cross-model review fixed 8 bugs (incl. two crossing drones being merged into one box); leave-one-video-out tuning check.
+- **Why it matters:** a drone that leaves and comes back keeps its ID, and two drones crossing both stay visible. That is what the CTOs will test with 5-10 drones.
+- **Proof:** Mac arm64 CPU, practice videos: IDF1 0.487 → 0.721, ID switches 36 → 4, IDs 63 → 9 (BoT-SORT baseline → ours); held-out LOO IDF1 0.819 vs shared 0.820; tracker 0.16 ms/frame; 142 tests pass; docs/RESULTS.md.
+- **Slide idea:** BoT-SORT vs ours on the medium clip: drone exits the right edge and returns, 1 ID vs new ID; plus a crossing clip with 2 boxes kept.
+- **Honest limits:** only 3 practice videos; hard video still has 4 switches from a near-threshold re-entry cascade; no appearance cue yet; end-to-end and Pi FPS not re-measured.
+
+## 2026-11-21 13:30 · Check tuning across held-out videos · Taha (AI: Codex gpt-6)
+- **What:** replayed a three-knob grid with one practice video held out at a time and measured single-knob resets.
+- **Why it matters:** exposes fragile tuning before we track and monitor unfamiliar drone footage.
+- **Proof:** Darwin arm64 CPU: 288 replays in 76.712 s; LOO mean IDF1 0.688 versus final 0.770; final ranks 28/96; 105 tests passed; docs/RESULTS.md.
+- **Slide idea:** show held-out easy/medium/hard scores alongside shared final settings, including the hard-video regression.
+- **Honest limits:** only three previously used videos; cached replay measures neither live speed nor independent generalization.
+
+## 2026-11-21 13:21 · Fewer broken drone identities on real video · Taha (AI: Codex gpt-6)
+- **What:** added re-entry evidence lifecycle hooks and fixed duplicate detections, weak tentative confirmation and inconsistent motion handling using three shared settings.
+- **Why it matters:** helps track and monitor returning drones with fewer identity switches and measured evidence for the judges.
+- **Proof:** Mac arm64 CPU, practice: IDF1 0.743, MOTA 0.784, 2 switches, 9 IDs, DetF1 0.890; tracker 0.106 ms/frame; 105 tests passed; per-video results in docs/RESULTS.md.
+- **Slide idea:** compare BoT-SORT / untuned / final: 36 / 27 / 2 switches, beside the same leave-and-return clip.
+- **Honest limits:** 9 IDs for 6 GT IDs, persistent clutter and close-overlap ambiguity; extra videos have no GT and lose 8 output frames; live/Pi speed is not measured.
+
+## 2026-11-21 13:10 · Recover drone IDs after a gap · Taha (AI: Codex gpt-6)
+- **What:** added a sky-coordinate tracker with joint ID recovery, a cache-only evaluator, and synthetic tests at different frame rates.
+- **Why it matters:** helps track and monitor the same drones after they leave and return, with comparable evidence for the judges.
+- **Proof:** Mac arm64 CPU: 77 tests passed; 10 synthetic drones averaged 0.245 ms/frame (p95 0.262), measured over 3,000 frames; GT/no-GT smoke recovered 1 ID across a 2-second gap.
+- **Slide idea:** show a drone leave and return with its ID, beside the tracker latency and later practice-video scores.
+- **Honest limits:** practice-video accuracy, real stabilization latency, end-to-end FPS and Pi performance are not measured; appearance and belief-grid hooks are empty.
+
 ## 2026-11-21 13:07 · Lost-drone possibility clouds · Taha (AI: Codex GPT-6)
 - **What:** lost drones keep weighted ghosts in stabilised sky coordinates; empty sky weakens them and returning detections receive probabilities for each lost ID, a new ID, or uncertainty.
 - **Why it matters:** track and monitor through camera motion and temporary disappearances, using established negative-information tracking theory.
