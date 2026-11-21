@@ -1,3 +1,10 @@
+## 2026-11-21 20:30 · Range fix measured on Pi · Tahaa00 (AI: Codex GPT-6)
+- **What:** tested the recompiled detector and selected calibrated run1 for a new flight capture.
+- **Why it matters:** measured stable-ID tracking and preserved the Pi's own evidence output.
+- **Proof:** Pi5/Hailo8 range01 IDF1 .407956, 0/11 returns; calibrated run1 .809999, 6/11; Apple M3 Pro 601 tests passed, 7 skipped.
+- **Slide idea:** compare confidence and practice ID scores, then show the new-flight raw output checksum.
+- **Honest limits:** practice clips are tuned on; new flight has no GT; range-only fix did not recover confidence.
+
 ## 2026-11-21 19:55 · Make range01 compilation usable from a private repo · Tahaa00 (AI: Codex GPT-6)
 - **What:** added a Colab notebook that checks an uploaded compiler and re-optimizes run1 from ONNX with the forced class range.
 - **Why it matters:** makes the next track and monitor accuracy trial reproducible without private GitHub download failures.

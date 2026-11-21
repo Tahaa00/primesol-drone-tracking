@@ -115,3 +115,5 @@ Dated one-liners. Append, never rewrite. Format: `- YYYY-MM-DD (who): lesson`
 - 2026-11-21 (Tahaa00): Run1 train-only HEF/ONNX box matching gives a monotonic score repair that raises reused-practice pooled IDF1 .407619→.809999 and returns0→6 of11 without changing tracker gates; practice-derived .82/.35 scaling gives.804701/5-of11 and remains diagnostic only. Apple M3 Pro CPU replay of Pi5/Hailo8 detections; matched-only calibration can bias the low-score tail and cannot recover native-NMS discards.
 
 - 2026-11-21 (Tahaa00): For private-repository Colab compilation, upload the exact compiler and verify its committed SHA256 before mounting Drive; avoid unauthenticated raw GitHub fetches. Range changes require fresh ONNX optimization, plus completed500 calibration and logged/saved ALLS range guards; a notebook syntax check is not a successful DFC run.
+
+- 2026-11-21: Pi5/Hailo8 range01 recompile leaves matched median confidence .349020 vs ONNX .819878 and practice IDF1 .407956/0-of-11 returns; range constraint alone is insufficient. Reuse run-D primesol_moez/venv interpreter; hailo-venv lacks scipy.
