@@ -8,7 +8,7 @@ PD cache utility and synthetic tests restored unchanged from the cloud branch.
 
 Acceptance:
 - One command accepts a local detector checkpoint and video, estimates camera motion,
-  runs sky ID recovery and writes exactly six MOT columns.
+  runs sky ID recovery and writes the per-video [Fara result file](../RESULT_FORMAT.md).
 - Optional temporal CNN uses a frozen Fara-val model card. Cloud is opt-in.
 - Cached replay accepts matching NPZ detections/transforms without detector inference.
 - Optional MP4 shows observed boxes/IDs and a sky radar; lost rings are predictions.

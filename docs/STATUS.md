@@ -1,5 +1,7 @@
 # STATUS
 
+- Fara submission format — Tahaa00, `task/fara-result-format`. Ready for lead review. Timed results covered all 2,599 practice frames and reproduced all 3,062 archived Pi boxes and IDs in cached replay. The video writers, scoring and rendering tools, Colab practice export and instructions follow [RESULT_FORMAT.md](../RESULT_FORMAT.md).
+
 - Remove built-in demo video — Almoez, `task/remove-demo`: complete, PR for lead review. Scope: tasks/remove-demo.md. `run_pipeline.py` is headless (`--demo`/`--demo-height` removed); new `scripts/render_mot_video.py` draws a finished MOT offline. Pi 5 + Hailo-8 medium combo MOT byte-identical to main b7f1b73 (82.50 vs 82.81 FPS); Apple M4 640 passed/10 skipped, same 7 environment failures as main (634 passed). Confirmation sweep: keep 0.75 s.
 
 - Combo paired live Pi measurement — Taha: complete; six foreground flock-protected runs, 76 staged source/config/script hashes matched; Raspberry Pi5/Hailo8 COMBO vs BRIDGE pooled IDF1 .891092/.872192, MOTA .825313/.805285, switches3/5, returns6/11 each; FPS77.606/77.186. All six requested MOT byte comparisons pass; report .agent/report2.md, external pi_combo evidence. Pi on, no pipeline process, lock free. No Git metadata writes, commit, push or PR.

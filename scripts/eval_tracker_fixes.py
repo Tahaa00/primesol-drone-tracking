@@ -17,6 +17,7 @@ import eval_idlayer
 from eval_sizegate import pooled
 from eval_oracle import hardware_name
 from primesol.skytrack import TrackerConfig
+from primesol.mot_io import prediction_path, replay_matches
 from primesol.evaluation import discover_videos, mot_accumulator
 
 SIZE = dict(reentry_size_gate_mode='growing', reentry_gate_growth=.3, reentry_size_gate_max=5.)
@@ -68,7 +69,7 @@ def main():
                     eval_idlayer.replay_cache(caches / f'{name}.npz', ref, frozen.TrackerConfig())
                     assert pred.read_bytes() == ref.read_bytes(), (level, seed, name)
                     if level == 'cal500':
-                        assert pred.read_bytes() == (a.cal / f'{name}.txt').read_bytes()
+                        assert replay_matches(prediction_path(a.cal, name), pred.read_bytes())
                     byte_checks.append([level, seed, name])
                 finally:
                     eval_idlayer.SkyTracker = original

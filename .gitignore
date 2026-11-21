@@ -18,6 +18,8 @@ data/*
 !data/.gitkeep
 datasets/
 runs/
+detection.txt
+detection.txt.json
 *.mp4
 *.avi
 *.mov

@@ -16,4 +16,4 @@ Evaluate YOLO weights with ByteTrack or BoT-SORT, or score saved MOT predictions
 - tasks/baseline-eval.md
 
 ## Acceptance check
-Run the full pytest suite and the requested practice-video evaluation. Keep six-column MOT output unchanged. Do not commit.
+Run the full pytest suite and the requested practice-video evaluation. Verify eight-column video results and compatibility with historical six-column predictions. Do not commit.

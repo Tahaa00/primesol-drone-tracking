@@ -3,7 +3,7 @@
 Owner: Almoez · Branch: `task/remove-demo`
 
 ## Goal
-Make `run_pipeline.py` headless. The challenge scores the six-column MOT file only; videos are made separately. Remove `--demo`/`--demo-height` and the radar overlay, and give the team one offline renderer that draws a finished MOT onto its source video. The built-in recording also drew output-support releases (boxes held up to 0.75 s) on the release frame instead of their own frames.
+Make `run_pipeline.py` headless. Submit the [per-video detection.txt](../RESULT_FORMAT.md). Videos are made separately. Remove `--demo`/`--demo-height` and the radar overlay, and give the team one offline renderer that draws a finished MOT onto its source video. The built-in recording also drew output-support releases (boxes held up to 0.75 s) on the release frame instead of their own frames.
 
 ## Files you may touch
 - `scripts/run_pipeline.py` (remove demo writer, overlay, radar, `render` stage timing, `demo_size` sidecar key, the two CLI flags)

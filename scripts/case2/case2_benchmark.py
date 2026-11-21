@@ -161,6 +161,7 @@ def validated_mot(path, load_mot):
 
 def score_runs(sequences, runs, args, metadata):
     from primesol.evaluation import load_mot, mot_accumulator, score_sequences
+    from primesol.mot_io import prediction_path
 
     truth = {name: validated_mot(gt, load_mot) for name, _, gt in sequences}
     events = {
@@ -172,7 +173,7 @@ def score_runs(sequences, runs, args, metadata):
     for run, directory in runs.items():
         all_events, accumulators = [], []
         for name, _, gt in sequences:
-            prediction = directory / f"{name}.txt"
+            prediction = prediction_path(directory, name)
             data = validated_mot(prediction, load_mot)
             accumulators.append(mot_accumulator(gt, prediction, IOU))
             matches = match_frames(truth[name], data, IOU)

@@ -109,7 +109,7 @@ python3 scripts/pi/bench_pi.py --mode full \
   --json runs/pi-custom/results.json
 ```
 
-Use a clip with at least 713 frames, or adjust the frame count consistently. Preserve the JSON, six-column MOT output and HEF checksum outside git. After all device users finish, shut down cleanly with the normal shutdown command.
+Use a clip with at least 713 frames, or adjust the frame count consistently. Preserve the JSON, timed result file and HEF checksum outside git. The six-column files cited in the recorded runs below used the earlier format. After all device users finish, shut down cleanly with the normal shutdown command.
 
 ## Revalidated fallback
 

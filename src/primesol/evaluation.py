@@ -13,6 +13,8 @@ import numpy as np
 import pandas as pd
 import yaml
 
+from .mot_io import is_empty_frame, mot_rows, prediction_path
+from .result_format import open_result, result_path, write_result_frame
 from .types import Track
 
 # Same compatibility shim and MOT loading convention as scripts/eval_mot.py.
@@ -21,17 +23,27 @@ if not hasattr(np, "asfarray"):
 
 
 def load_mot(path, *, missing_ok=False):
-    columns = ["FrameId", "Id", "X", "Y", "Width", "Height", "Confidence", "ClassId", "Visibility"]
-    if missing_ok and not Path(path).is_file():
-        data = pd.DataFrame(columns=columns)
-    else:
-        try:
-            data = pd.read_csv(path, sep=r"\s+|,", header=None, names=columns, engine="python")
-        except pd.errors.EmptyDataError:
-            data = pd.DataFrame(columns=columns)
-    data["Confidence"] = data["Confidence"].fillna(1)
-    data[["X", "Y"]] -= 1
-    return data[data["Confidence"] >= -1].set_index(["FrameId", "Id"])
+    columns = ["FrameId", "Id", "X", "Y", "Width", "Height", "Confidence", "ClassId", "Visibility",
+               "TimeGotFrame", "TimeAnswer"]
+    rows, frames = [], set()
+    if not missing_ok or Path(path).is_file():
+        with Path(path).open(encoding="utf-8") as stream:
+            for row in mot_rows(stream):
+                frames.add(int(row[0]))
+                if is_empty_frame(row):
+                    continue
+                if len(row) == 8:
+                    rows.append((*row[:6], 1.0, None, None, *row[6:]))
+                else:
+                    confidence = row[6] if len(row) >= 7 else 1.0
+                    if confidence >= -1:
+                        class_id, visibility = row[7:] if len(row) == 9 else (None, None)
+                        rows.append((*row[:6], confidence, class_id, visibility, None, None))
+    data = pd.DataFrame(rows, columns=columns, dtype=float)
+    data[["X", "Y"]] -= 1  # motmetrics' coordinate convention applies to both files.
+    data = data.set_index(["FrameId", "Id"])
+    data.attrs["reported_frames"] = sorted(frames)
+    return data
 
 
 def discover_videos(directory):
@@ -105,70 +117,74 @@ def resolve_device(requested):
     return device, name
 
 
-def evaluate_video(video, prediction, args, device):
+def evaluate_video(video, prediction, args, device, *, annotated_path=None):
     import cv2
     import torch
     from ultralytics import YOLO
 
+    model = YOLO(str(args.weights))  # New tracker state for every sequence.
     cap = cv2.VideoCapture(str(video))
+    writer = None
+    durations, ids = [], set()
+    frame = 0
     try:
         if not cap.isOpened():
             raise ValueError(f"Cannot open video: {video.name}")
         width, height = (int(cap.get(prop)) for prop in (cv2.CAP_PROP_FRAME_WIDTH, cv2.CAP_PROP_FRAME_HEIGHT))
         fps = float(cap.get(cv2.CAP_PROP_FPS))
         source_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    finally:
-        cap.release()
-    model = YOLO(str(args.weights))  # New tracker state for every sequence.
-    stream = iter(model.track(source=str(video), stream=True, persist=True, tracker=args.tracker,
-                              imgsz=args.imgsz, conf=args.conf, device=device, verbose=False))
-    writer = None
-    if args.save_video:
-        if fps <= 0:
-            raise ValueError("Video FPS is unavailable; cannot write annotated video")
-        writer = cv2.VideoWriter(str(prediction.with_name(prediction.stem + "_annotated.mp4")),
-                                 cv2.VideoWriter_fourcc(*"mp4v"), fps, (width, height))
-        if not writer.isOpened():
-            raise ValueError("Cannot open annotated video writer")
-    durations, ids = [], set()
-    frame = 0
-    try:
-        with prediction.open("w") as output:
+        if args.save_video:
+            if fps <= 0:
+                raise ValueError("Video FPS is unavailable; cannot write annotated video")
+            if annotated_path is None:
+                annotated_path = prediction.with_name(prediction.stem + "_annotated.mp4")
+            if annotated_path.resolve() in {video.resolve(), prediction.resolve()}:
+                raise ValueError("Annotated video must have its own output path")
+            writer = cv2.VideoWriter(str(annotated_path), cv2.VideoWriter_fourcc(*"mp4v"), fps, (width, height))
+            if not writer.isOpened():
+                raise ValueError("Cannot open annotated video writer")
+        with open_result(prediction) as output:
             while True:
                 start = time.perf_counter()
-                try:
-                    result = next(stream)
-                except StopIteration:
+                ok, image = cap.read()
+                if not ok:
                     break
+                got = time.time()
                 frame += 1
+                result = model.track(source=image, persist=True, tracker=args.tracker,
+                                     imgsz=args.imgsz, conf=args.conf, device=device, verbose=False)[0]
                 boxes = result.boxes
                 tracks = []
                 if boxes is not None and boxes.id is not None:
                     tracks = [Track(int(identity), frame, xyxy, float(confidence))
                               for identity, xyxy, confidence in zip(
                                   boxes.id.cpu().numpy(), boxes.xyxy.cpu().numpy(), boxes.conf.cpu().numpy())]
+                lines = []
                 for track in tracks:
                     line = track.to_mot(img_w=width, img_h=height)
                     if line is not None:
-                        output.write(line + "\n")
+                        lines.append(line)
                         ids.add(track.track_id)
+                answer = time.time()
+                write_result_frame(output, frame, lines, got, answer)
                 output.flush()
                 if device == "mps":
                     torch.mps.synchronize()
                 elif device != "cpu":
                     torch.cuda.synchronize()
                 durations.append(time.perf_counter() - start)
-                # Annotation/encoding is outside the timed region.
                 if writer is not None:
-                    image = result.orig_img.copy()
+                    image = image.copy()
                     for track in tracks:
                         x1, y1, x2, y2 = map(int, track.xyxy)
                         cv2.rectangle(image, (x1, y1), (x2, y2), (0, 255, 0), 2)
                         cv2.putText(image, f"ID {track.track_id}", (x1, max(15, y1 - 5)),
                                     cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
                     writer.write(image)
+            if not frame:
+                raise ValueError(f"No frames decoded from {video}")
     finally:
-        stream.close()
+        cap.release()
         if writer is not None:
             writer.release()
     return {"frames": frame, "width": width, "height": height, "source_fps": fps,
@@ -226,17 +242,17 @@ def run_baseline(args):
     rows, accumulators, names = [], [], []
     for name, video, gt in sequences:
         print(f"Evaluating {name} on {device_name}...", flush=True)
-        prediction = (score_dir if score_dir is not None else out) / f"{name}.txt"
         if score_dir is not None:
+            prediction = prediction_path(score_dir, name)
             pred = load_mot(prediction, missing_ok=True)
             truth = load_mot(gt) if gt is not None else pred
-            frames = max([0, *pred.index.get_level_values("FrameId"),
-                          *truth.index.get_level_values("FrameId")])
+            frames = max(max(pred.attrs["reported_frames"], default=0), max(truth.attrs["reported_frames"], default=0))
             measurements = {"frames": int(frames), "predicted_ids": pred.index.get_level_values("Id").nunique(),
                             "timed_frames": 0, "seconds": 0, "fps": None, "ms_per_frame": None}
         else:
-            measurements = evaluate_video(video, prediction, args, device)
-        row = {"video": name, "prediction": prediction.name, "has_gt": gt is not None, **measurements}
+            prediction = result_path(video, out / name / "detection.txt" if args.out else None)
+            measurements = evaluate_video(video, prediction, args, device, annotated_path=out / f"{name}_annotated.mp4")
+        row = {"video": name, "prediction": str(prediction), "has_gt": gt is not None, **measurements}
         rows.append(row)
         if gt is not None:
             accumulators.append(mot_accumulator(gt, prediction, args.iou))

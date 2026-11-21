@@ -16,6 +16,7 @@ import time
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from primesol.mot_io import prediction_path, replay_matches
 from primesol.evaluation import discover_videos, load_mot, mm, score_sequences
 from primesol.skytrack import SkyTracker, TrackerConfig
 from eval_idlayer import load_cache
@@ -176,8 +177,7 @@ def run(cache_dir, videos, out, reference_dir=None, edge_mode="current"):
             raise ValueError(f"{name}: empty cache")
         truth = load_mot(gt)
         validate_truth(truth, data)
-        # Decode no frames. Check stream metadata; byte-identical reference replay
-        # is the additional provenance gate when an original Pi output is supplied.
+        # Compare stream metadata and replayed boxes with the original Pi result.
         import cv2
         cap = cv2.VideoCapture(str(video))
         try:
@@ -188,7 +188,7 @@ def run(cache_dir, videos, out, reference_dir=None, edge_mode="current"):
                 raise ValueError(f"{name}: video/cache metadata differ")
         finally:
             cap.release()
-        reference = Path(reference_dir) / f"{name}.txt" if reference_dir else None
+        reference = prediction_path(reference_dir, name) if reference_dir else None
         if reference is not None and not reference.is_file():
             raise ValueError(f"{name}: missing reference predictions")
         inputs.append((name, cache, gt, data, truth, reference))
@@ -203,7 +203,7 @@ def run(cache_dir, videos, out, reference_dir=None, edge_mode="current"):
         for mode in ("off", "on"):
             cfg = replace(base_cfg, match_uncertainty_penalty=mode == "on")
             content, timing, _ = replay(data, cfg)
-            if mode == "off" and reference is not None and content != reference.read_bytes():
+            if mode == "off" and reference is not None and not replay_matches(reference, content):
                 raise ValueError(f"{name}: baseline differs from reference; check source/cache/settings")
             acc = accumulator(truth, content)
             events[mode] = switch_events(acc, truth, data)
@@ -226,7 +226,9 @@ def run(cache_dir, videos, out, reference_dir=None, edge_mode="current"):
             record[mode]["association_evidence"] = evidence
             record[mode]["instrumentation_byte_identical"] = True
             record[mode]["switch_categories"] = dict(Counter(e["category"] for e in events[mode]))
-        record["baseline_reference_byte_identical"] = True if reference is not None else None
+        record["baseline_reference_byte_identical"] = (
+            predictions[(name, "off")] == reference.read_bytes() if reference is not None else None)
+        record["baseline_reference_tracks_identical"] = True if reference is not None else None
         record["prediction_bytes_equal"] = predictions[(name, "off")] == predictions[(name, "on")]
         records.append(record)
         names.append(name)
@@ -253,7 +255,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache-dir", required=True)
     parser.add_argument("--videos", required=True, help="Practice root with video.mp4 and gt.txt/gt/gt.txt per sequence")
-    parser.add_argument("--reference-dir", help="Original Pi baseline six-column outputs; mismatch aborts")
+    parser.add_argument("--reference-dir", help="Original Pi baseline results; mismatched tracks abort")
     parser.add_argument("--edge-mode", choices=("current", "off"), default="current",
                         help="current: preserve main's edge defaults; off: reproduce pre-edge Pi references")
     parser.add_argument("--out", required=True, help="New directory; existing results are never overwritten")

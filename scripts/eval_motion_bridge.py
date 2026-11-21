@@ -14,6 +14,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from eval_idlayer import replay_cache
 from primesol.skytrack import TrackerConfig
+from primesol.mot_io import prediction_path, replay_matches
 from primesol.evaluation import discover_videos, mot_accumulator, score_sequences
 
 
@@ -79,7 +80,7 @@ def main():
     p.add_argument('--cache-dir', required=True)
     p.add_argument('--videos', required=True)
     p.add_argument('--out', required=True)
-    p.add_argument('--baseline-pred', help='Frozen predictions for byte parity')
+    p.add_argument('--baseline-pred', help='Frozen Fara or legacy predictions for track parity')
     p.add_argument('--extra-cache-dir', help='Optional unlabelled detection caches')
     p.add_argument('--score-calibration', help='Remap RAW extra caches into output directory')
     p.add_argument('--hef', help='HEF used to verify calibration provenance')
@@ -99,7 +100,7 @@ def main():
             timing, _, _ = replay_cache(Path(args.cache_dir) / f'{name}.npz', pred, cfg)
             timings.append(timing)
             if label == 'baseline' and args.baseline_pred:
-                assert pred.read_bytes() == (Path(args.baseline_pred) / pred.name).read_bytes(), name
+                assert replay_matches(prediction_path(args.baseline_pred, name), pred.read_bytes()), name
             accumulators.append(mot_accumulator(gt, pred))
         scores = score_sequences(accumulators, names)
         training = {held: score_sequences([a for a,n in zip(accumulators,names) if n != held],

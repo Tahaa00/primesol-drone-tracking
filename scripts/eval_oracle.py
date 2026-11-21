@@ -14,6 +14,7 @@ import numpy as np
 from oracle_detections import generate, LEVELS
 from eval_idlayer import load_cache, run
 from diagnose_reentries import diagnose, DiagnosticTracker
+from primesol.mot_io import prediction_path, replay_matches
 from primesol.evaluation import discover_videos, load_mot, mot_accumulator
 from case2.case2_events import find_reentries, match_frames, score_reentries
 
@@ -53,7 +54,7 @@ def switch_evidence(cache, gt, pred, out):
             line = t.to_mot(int(data['width']), int(data['height']))
             if line:
                 emitted.append(line + '\n')
-    assert ''.join(emitted).encode() == pred.read_bytes(), 'Assignment instrumentation changed MOT'
+    assert replay_matches(pred, ''.join(emitted).encode()), 'Assignment instrumentation changed MOT'
     acc = mot_accumulator(gt, pred)
     prior = {}
     rows = []
@@ -76,7 +77,7 @@ def count_returns(videos, predictions):
     rows = []
     for name, _, gt in discover_videos(videos):
         truth = load_mot(gt)
-        events = score_reentries(find_reentries(truth), match_frames(truth, load_mot(predictions / (name + '.txt'))))
+        events = score_reentries(find_reentries(truth), match_frames(truth, load_mot(prediction_path(predictions, name))))
         rows.extend(dict(video=name, **event) for event in events)
     return dict(same_id=sum(r['outcome'] == 'same_id' for r in rows), total=len(rows), events=rows)
 
