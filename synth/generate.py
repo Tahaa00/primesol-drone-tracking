@@ -24,6 +24,8 @@ import cv2
 import numpy as np
 import yaml
 
+from synth.depth import Z_NEAR, rel_to_metres
+
 W, H = 1920, 1080
 HFOV_DEG = 60.0
 F_PX = (W / 2) / math.tan(math.radians(HFOV_DEG / 2))  # ~1663 px
@@ -71,7 +73,7 @@ RANGE_KNOBS = {"seconds", "n_drones", "size_px", "speed_mps", "exit_rate_per_min
                "pan_events_per_min", "pan_px", "depth_change", "camera_move", "exit_seconds"}
 CHOICE_KNOBS = {"background", "weather"}          # str or {name: weight}
 BOOL_KNOBS = {"crossing", "occlusion", "lookalike"}
-OTHER_KNOBS = {"fps", "tone", "light_share", "photo_category", "soft_share", "crossing_prob"}
+OTHER_KNOBS = {"fps", "tone", "light_share", "photo_category", "soft_share", "crossing_prob", "pass_behind_prob"}
 BG_KINDS = ("video", "still", "photo")
 
 
@@ -177,6 +179,10 @@ def sample_conditions(preset: dict, rng: np.random.Generator, overrides: dict | 
         else:
             c[k] = v
     c["seconds"] = round(float(c["seconds"]), 1)
+    # pass_behind_prob: chance PER DRONE that it is scripted to fly behind a tree/building (photo backgrounds only)
+    pb = float(c.get("pass_behind_prob", preset.get("pass_behind_prob", 0.0)) or 0.0)
+    c["pass_behind_prob"] = pb
+    c["pass_behind_drones"] = [bool(rng.random() < pb) for _ in range(int(c["n_drones"]))] if pb > 0 else [False] * int(c["n_drones"])
     return c
 
 
@@ -282,6 +288,28 @@ class Assets:
                 self.photos_skipped.append(f"{f.name} (sky_mask {e['sky']:.2f}, no horizon entry)")
             out.append(dict(path=str(f), category=cats.get(f.name), sky=e["sky"] if hz is None else hz, horizon=hz))
         return out
+
+    def has_occluders(self, m: dict) -> bool:
+        """Does the photo have trees/buildings near enough to hide a drone behind? (cached in <assets>/.bg_depth_score.json)"""
+        from synth.depth import depth_for_photo, occluder_score
+        f = Path(m["path"])
+        fn = self.root / ".bg_depth_score.json"
+        try:
+            cache = json.load(open(fn))
+        except Exception:
+            cache = {}
+        key = f.stem
+        e = cache.get(key)
+        if not e or e.get("mtime") != f.stat().st_mtime:
+            e = dict(mtime=f.stat().st_mtime, score=occluder_score(depth_for_photo(f)))
+            cache[key] = e
+            try:
+                tmp = self.root / f".bg_depth_score.{os.getpid()}.tmp"
+                json.dump(cache, open(tmp, "w"))
+                os.replace(tmp, fn)
+            except OSError:
+                pass
+        return e["score"] >= 0.08
 
     def photo_choices(self, categories) -> list[dict]:
         """Photos matching the category filter (mountain == mountains) with some sky for the drones."""
@@ -422,16 +450,22 @@ def fit_shake(track: np.ndarray, max_zoom: float = 1.25, min_zoom: float = 1.03)
 
 
 class PhotoBG:
-    """Photo as a cheap 2.5D scene: ONE smooth depth map (sky = infinitely far, ground by image row: higher = farther)
-    and ONE cv2.remap per frame from an oversized cover crop. The virtual camera pans/zooms a little and moves
-    sideways; pixel shift = pan + parallax * (1 / depth), so near ground moves more. A single warp cannot double
-    trunks, and the oversized crop leaves no black borders. T (for the drones) = the sky's motion (pan + zoom)."""
+    """Photo as a depth-layered 2.5D scene. A per-pixel depth map (synth/depth.py; sky = infinitely far, metres 5..400)
+    gives a shift gain sh = (5 m / Z) ** 0.7 (0 = sky, 1 = nearest). Each frame the virtual camera pans/zooms a little and
+    moves sideways: pixel shift = pan + parallax * sh. The displacement field is computed in the OUTPUT frame: the depth
+    is first looked up through the global warp, dilated by the largest possible shift (nearest wins, so a foreground edge
+    carries its own pixels and never drags its neighbour), then looked up again through the displacement. The final frame
+    is ONE backward cv2.remap from an oversized cover crop, so there are no holes and no black borders; disoccluded strips
+    are filled with the background just beside the foreground edge. T (for the drones) = the sky's motion (pan + zoom).
+    self.sh_out = half-resolution shift-gain map of the current frame (output coordinates, before the handheld shake)."""
     SKY_MIN = 0.25
+    SH_GAMMA = 0.7
+    LEVELS = 12
 
     def __init__(self, path: str, n: int, rng: np.random.Generator, camera_move: float = 60.0,
-                 horizon: float | None = None):
+                 horizon: float | None = None, depth: np.ndarray | None = None):
         img = cv2.imread(path)
-        m = max(float(camera_move), 0.0)
+        m = min(max(float(camera_move), 0.0), 70.0)             # limit: bigger moves open disocclusion strips
         t = np.linspace(0, 1, max(n, 2))[:n]
         nu, ph = rng.uniform(0.4, 0.9), rng.uniform(0, 6.28)
         f = np.sin(2 * math.pi * nu * t + ph) - math.sin(ph)
@@ -444,43 +478,92 @@ class PhotoBG:
         self.zoom = 1 + (z - z[0])
         tot = np.abs(self.pan) + np.abs(self.par)
         Wb, Hb = int(max(W * 1.15, W + 2 * (tot[:, 0].max() + 6))), int(max(H * 1.15, H + 2 * (tot[:, 1].max() + 6)))
+        Wb, Hb = Wb // 2 * 2, Hb // 2 * 2
         sc = max(Wb / img.shape[1], Hb / img.shape[0])
-        img = cv2.resize(img, (int(img.shape[1] * sc) + 1, int(img.shape[0] * sc) + 1),
-                         interpolation=cv2.INTER_AREA if sc < 1 else cv2.INTER_CUBIC)
+        sw, sh_ = int(img.shape[1] * sc) + 1, int(img.shape[0] * sc) + 1
+        img = cv2.resize(img, (sw, sh_), interpolation=cv2.INTER_AREA if sc < 1 else cv2.INTER_CUBIC)
         y0, x0 = (img.shape[0] - Hb) // 2, (img.shape[1] - Wb) // 2
         self.big = np.ascontiguousarray(img[y0:y0 + Hb, x0:x0 + Wb])
         self.cb = np.array([Wb / 2, Hb / 2])
+        # depth -> shift gain at half resolution, cropped exactly like the image
+        if depth is None:
+            from synth.depth import depth_for_photo
+            depth = depth_for_photo(path)
+        zm = rel_to_metres(depth)
+        gain = np.where(np.isfinite(zm), np.minimum(Z_NEAR / np.maximum(zm, Z_NEAR), 1.0) ** self.SH_GAMMA, 0.0)
+        gain = cv2.resize(gain.astype(np.float32), (sw // 2, sh_ // 2), interpolation=cv2.INTER_LINEAR)
+        yh, xh = y0 // 2, x0 // 2
+        self.sh_h = np.ascontiguousarray(gain[yh:yh + Hb // 2, xh:xh + Wb // 2])
+        if self.sh_h.shape != (Hb // 2, Wb // 2):                  # rounding: pad by edge replication
+            self.sh_h = cv2.copyMakeBorder(self.sh_h, 0, Hb // 2 - self.sh_h.shape[0], 0, Wb // 2 - self.sh_h.shape[1],
+                                           cv2.BORDER_REPLICATE)
+        # thin gaps in foliage/branches move WITH the tree: close them in the depth (large sky stays sky)
+        self.sh_h = cv2.morphologyEx(self.sh_h, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (25, 25)))
+        self._grow_into_foliage()
         ml = sky_mask(self.big)
         self.sky_frac = float(ml.mean())
-        rows = (np.arange(Hb, dtype=np.float32) / Hb)[:, None]
         if horizon is not None:                                   # hand-curated horizon: rows above = sky
             hor = float(horizon)
-            sky = cv2.GaussianBlur(np.repeat((rows < hor).astype(np.float32), Wb, 1), (0, 0), 4)
         else:
-            sky = cv2.GaussianBlur(cv2.resize(ml, (Wb, Hb), interpolation=cv2.INTER_LINEAR), (0, 0), 4)
             sky_rows = np.where(ml.mean(1) > 0.5)[0]              # horizon: last mostly-sky row
             hor = float((sky_rows.max() + 1) / ml.shape[0]) if len(sky_rows) else 0.0
-        rr = np.clip((rows - hor) / max(1 - hor, 0.2), 0, 1)
-        invd = (1 - sky) * (0.2 + 0.8 * _smoothstep(rr))          # 0 = sky ... 1 = nearest ground
-        self.invd = cv2.GaussianBlur(invd.astype(np.float32), (0, 0), 6)
         self.n = n
         self.A0 = self._A(0)
         # low-res (240x135) sky mask in output coordinates at frame 0: where drones may fly
         if horizon is not None:      # drone band: rows above (horizon - 0.03) in output coordinates
-            yh = (self.A0[1, 1] * hor * Hb + self.A0[1, 2]) / H - 0.03
-            self.sky_out = np.repeat((np.arange(135)[:, None] / 135.0 < yh).astype(np.float32), 240, 1)
+            yh_ = (self.A0[1, 1] * hor * Hb + self.A0[1, 2]) / H - 0.03
+            self.sky_out = np.repeat((np.arange(135)[:, None] / 135.0 < yh_).astype(np.float32), 240, 1)
         else:
+            sky = cv2.GaussianBlur(cv2.resize(ml, (Wb, Hb), interpolation=cv2.INTER_LINEAR), (0, 0), 4)
             sk = cv2.warpAffine(sky.astype(np.float32), self.A0, (W, H), flags=cv2.INTER_LINEAR,
                                 borderMode=cv2.BORDER_REPLICATE)
             self.sky_out = cv2.resize(sk, (240, 135), interpolation=cv2.INTER_AREA)
         nz = rng.normal(0, 1.6, (H + 64, W + 64, 3)).round().astype(np.int16)
         self.npos, self.nneg = np.clip(nz, 0, 255).astype(np.uint8), np.clip(-nz, 0, 255).astype(np.uint8)
+        self.Wh, self.Hh = W // 2, H // 2
+        self.ghx = (2 * np.arange(self.Wh, dtype=np.float32) + 0.5)
+        self.ghy = (2 * np.arange(self.Hh, dtype=np.float32) + 0.5)
         self.gx, self.gy = np.arange(W, dtype=np.float32), np.arange(H, dtype=np.float32)   # base grid (1-D, cached)
         self.buf = np.empty((H, W), np.float32)
         self.mx, self.my = np.empty((H, W), np.float32), np.empty((H, W), np.float32)
+        self.hx, self.hy = np.empty((self.Hh, self.Wh), np.float32), np.empty((self.Hh, self.Wh), np.float32)
+        self.sh_out = np.zeros((self.Hh, self.Wh), np.float32)
         self.rng = rng
-        self.n = n
         self.name = Path(path).stem
+        # photo sharpness (Laplacian variance of the non-sky part) for matching the drone's blur
+        g = cv2.cvtColor(self.big, cv2.COLOR_BGR2GRAY)
+        mk = cv2.resize(self.sh_h, (g.shape[1], g.shape[0])) > 0.02
+        lap = cv2.Laplacian(g, cv2.CV_32F)
+        self.lap_var = float(lap[mk].var()) if mk.sum() > 500 else 50.0
+
+    def _grow_into_foliage(self) -> None:
+        """The depth model is blobby: thin tips/branches next to a near object still have sky depth and would stay behind
+        when the tree moves (bent spires). Pixels whose colour differs from the local open-sky colour and that touch a near
+        region take that region's gain (geodesic dilation, nearest wins)."""
+        sh = self.sh_h
+        im = cv2.resize(self.big, (sh.shape[1], sh.shape[0]), interpolation=cv2.INTER_AREA).astype(np.float32)
+        sky = cv2.erode((sh < 0.005).astype(np.uint8), np.ones((9, 9), np.uint8)).astype(np.float32)
+        if sky.sum() < 200:
+            return
+        num = cv2.GaussianBlur(im * sky[..., None], (0, 0), 18)
+        den = cv2.GaussianBlur(sky, (0, 0), 18)[..., None]
+        ref = num / np.maximum(den, 1e-3)
+        ok = den[..., 0] > 0.02                                    # reference known here
+        diff = np.abs(cv2.GaussianBlur(im, (0, 0), 0.8) - ref).max(2)
+        notsky = (diff > 5.5) & ok
+        ker = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))
+        for _ in range(8):
+            gd = cv2.dilate(sh, ker)
+            cand = (sh < 0.02) & notsky & (gd > 0.02)
+            if not cand.any():
+                break
+            sh = np.where(cand, gd, sh)
+        # rigid layers: quantise the gain (smoothed first) so a tree/building moves as one plane instead of leaning
+        lv = np.array([0, 0.06, 0.12, 0.2, 0.3, 0.45, 0.65, 1.0], np.float32)
+        sm = cv2.medianBlur(sh.astype(np.float32), 5) if False else cv2.GaussianBlur(sh.astype(np.float32), (0, 0), 3)
+        q = lv[np.abs(sm[..., None] - lv).argmin(2)]
+        q[sh < 0.002] = 0.0
+        self.sh_h = np.ascontiguousarray(q.astype(np.float32))
 
     def _A(self, k: int) -> np.ndarray:
         """Sky (far) transform: big-image coords -> output."""
@@ -493,11 +576,46 @@ class PhotoBG:
         k = min(k, self.n - 1)
         A = self._A(k)
         z = float(self.zoom[k])
-        d = cv2.warpAffine(self.invd, A, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
         px, py = self.par[k]
-        # map = base grid / z + const - displacement * depth   (float32, no per-pixel temporaries beyond 3 buffers)
-        rowx = ((self.gx - (W / 2 + self.pan[k][0])) / z + self.cb[0]).astype(np.float32)
-        rowy = ((self.gy - (H / 2 + self.pan[k][1])) / z + self.cb[1]).astype(np.float32)
+        panx, pany = self.pan[k]
+        # nearest-wins ray march in the output frame: g* = largest gain g with sh(x - c*g) >= g (c = shift per unit gain).
+        # Evaluated on L levels with cheap affine warps, then refined by linear interpolation between two levels.
+        c = np.array([px / (2 * z) / 2, py / (2 * z) / 2])                      # half-res source px per unit gain
+        a0 = 1.0 / z
+        bx = ((0.5 - W / 2 - panx) / z + self.cb[0]) / 2 - 0.5
+        by = ((0.5 - H / 2 - pany) / z + self.cb[1]) / 2 - 0.5
+        L = self.LEVELS
+
+        def look(g):
+            M = np.float32([[a0, 0, bx - c[0] * g], [0, a0, by - c[1] * g]])
+            return cv2.warpAffine(self.sh_h, M, (self.Wh, self.Hh), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP,
+                                  borderMode=cv2.BORDER_REPLICATE)
+        idx = np.zeros((self.Hh, self.Wh), np.float32)
+        for l in range(1, L + 1):
+            g = l / L
+            idx = np.where(look(g) >= g, np.float32(l), idx)
+        g0, g1 = idx / L, np.minimum(idx + 1, L) / L
+        fa = np.empty_like(idx)
+        fb = np.empty_like(idx)
+        # per-pixel shifted lookups at g0 / g1 (maps because the shift varies per pixel)
+        base_x = (np.arange(self.Wh, dtype=np.float32) * a0 + bx).astype(np.float32)
+        base_y = (np.arange(self.Hh, dtype=np.float32) * a0 + by).astype(np.float32)
+        for gg, dst in ((g0, fa), (g1, fb)):
+            mxh = base_x[None, :] - gg * np.float32(c[0])
+            myh = base_y[:, None] - gg * np.float32(c[1])
+            dst[...] = cv2.remap(self.sh_h, mxh, myh, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE) - gg
+        t = np.where(fa - fb > 1e-6, fa / np.maximum(fa - fb, 1e-6), 0.0)
+        gstar = np.where(idx >= L, np.float32(1.0), g0 + np.clip(t, 0, 1) / L).astype(np.float32)
+        # a "root" that is only a jump in the depth map (stretched edge pixels) is a disocclusion hole: show the far layer
+        mxh = base_x[None, :] - gstar * np.float32(c[0])
+        myh = base_y[:, None] - gstar * np.float32(c[1])
+        chk = cv2.remap(self.sh_h, mxh, myh, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        gstar = np.where(np.abs(chk - gstar) > 0.12, np.float32(0.0), gstar).astype(np.float32)
+        self.sh_out = gstar
+        d = cv2.resize(self.sh_out, (W, H), interpolation=cv2.INTER_LINEAR)
+        # full-res map = base grid / z + const - shift * gain
+        rowx = ((self.gx - (W / 2 + panx)) / z + self.cb[0]).astype(np.float32)
+        rowy = ((self.gy - (H / 2 + pany)) / z + self.cb[1]).astype(np.float32)
         np.multiply(d, np.float32(px / z), out=self.buf)
         np.subtract(rowx[None, :], self.buf, out=self.mx)
         np.multiply(d, np.float32(py / z), out=self.buf)
@@ -533,6 +651,8 @@ def mask_roi(mlow: np.ndarray, x0: int, y0: int, pw: int, ph: int) -> np.ndarray
 class Drone:
     def __init__(self, tid: int, c: dict, crop_meta: dict, rng: np.random.Generator, z_range, sky=None):
         self.id, self.rng, self.c = tid, rng, c
+        self.v_min = float(c.get("v_min", 0.09 * H))   # keep inside-points off the top edge (after shake)
+        self.plan, self.hold, self.pb, self.pb_frame, self.pb_done = [], 0, False, 0, False
         self.sky = sky                                # low-res sky mask: inside points stay in the open sky
         if sky is not None:                           # per column: lowest row of the sky connected to the top
             below = sky <= 0.6
@@ -560,9 +680,10 @@ class Drone:
         if u is None and v is None and self.sky is not None:
             u = self.rng.uniform(0.08 * W, 0.92 * W)
             vlim = float(np.clip(self.sky_lim[min(int(u / W * 240), 239)], 0.12 * H, 0.70 * H))
-            v = self.rng.uniform(0.05 * H, vlim - 0.02 * H)
+            lo = max(0.05 * H, self.v_min)
+            v = self.rng.uniform(lo, max(vlim - 0.02 * H, lo + 0.03 * H))
         u = self.rng.uniform(0.08 * W, 0.92 * W) if u is None else u
-        v = self.rng.uniform(0.06 * H, 0.70 * H) if v is None else v
+        v = self.rng.uniform(max(0.06 * H, self.v_min), 0.70 * H) if v is None else v
         z = self._pick_z()
         return np.array([(u - CX) * z / F_PX, (v - CY) * z / F_PX, z])
 
@@ -581,9 +702,9 @@ class Drone:
 
     def start_exit(self):
         u, v, s = self.project()
-        side = self.rng.choice(["l", "r", "t"], p=[0.42, 0.42, 0.16])
-        tu = {"l": -0.15 * W, "r": 1.15 * W, "t": u}[side]
-        tv = {"l": v, "r": v, "t": -0.2 * H}[side]
+        side = self.rng.choice(["l", "r"])          # never off the top edge
+        tu = {"l": -0.15 * W, "r": 1.15 * W}[side]
+        tv = v
         z = self.pos[2]
         self.goal = np.array([(tu - CX) * z / F_PX, (tv - CY) * z / F_PX, z])
         self.mode = "leaving"
@@ -600,15 +721,26 @@ class Drone:
                 self.mode = "in"
                 self.goal = self._inside_point()
         vmax = self.vmax * (1.6 if self.mode == "leaving" else 1.0)
+        if self.plan and self.mode == "in":           # scripted pass-behind: go there, hover hidden, go on
+            self.goal = self.plan[0][0]
         d = self.goal - self.pos
         dist = float(np.linalg.norm(d))
-        if self.mode == "in" and dist < 1.0:
+        hovering = False
+        if self.plan and self.mode == "in":
+            if dist < max(1.0, 0.04 * self.goal[2]):
+                if self.hold < self.plan[0][1]:
+                    self.hold += 1
+                    hovering = True
+                else:
+                    self.plan.pop(0)
+                    self.hold = 0
+        elif self.mode == "in" and dist < 1.0:
             self.goal = self._inside_point()
             d = self.goal - self.pos
             dist = float(np.linalg.norm(d))
         desired = d / max(dist, 1e-6) * vmax * min(1.0, dist / 3.0)
-        desired[2] *= 0.5
-        if self.mode == "out":
+        desired[2] *= 1.0 if self.plan else 0.5
+        if self.mode == "out" or hovering:
             desired = np.zeros(3)
         acc = (desired - self.vel) / dt
         na = float(np.linalg.norm(acc))
@@ -630,8 +762,22 @@ def line_kernel(length: float, angle_deg: float) -> np.ndarray:
     return k / max(k.sum(), 1e-6)
 
 
-def render_drone(frame, crop, meta, cx, cy, wpx, angle, vel_px, d: Drone, c, z, occl_mask, rng):
-    """Composite one drone; return GT box (l, t, w, h) of the sharp visible body, or None."""
+def scene_metres(sh_roi: np.ndarray) -> np.ndarray:
+    """Shift-gain map (0 = sky) -> scene depth in metres (sky -> huge). Inverse of the PhotoBG gain (5 m / Z) ** 0.7."""
+    return Z_NEAR * np.power(np.maximum(sh_roi, 1e-6), -1.0 / PhotoBG.SH_GAMMA)
+
+
+def soft_occlusion(z_scene: np.ndarray, z_drone: float) -> np.ndarray:
+    """1 = drone in front of the scene, 0 = hidden behind it; soft over +-softness/2 metres (thin branches cover partly)."""
+    soft = max(0.5, 0.12 * z_drone)
+    return np.clip((z_scene - z_drone) / soft + 0.5, 0.0, 1.0).astype(np.float32)
+
+
+def render_drone(frame, crop, meta, cx, cy, wpx, angle, vel_px, d: Drone, c, z, occl_mask, rng,
+                 scene=None, lap_ref=None):
+    """Composite one drone; return GT box (l, t, w, h) of the sharp visible body, or None.
+    occl_mask: low-res sky mask (video/still backgrounds); scene: low-res shift-gain map of the photo scene (photo
+    backgrounds, depth based occlusion by trees/buildings); lap_ref: Laplacian variance of the photo (sharpness match)."""
     ch0, cw0 = crop.shape[:2]
     wpx = max(wpx, 3.0)
     s = wpx / cw0
@@ -639,6 +785,8 @@ def render_drone(frame, crop, meta, cx, cy, wpx, angle, vel_px, d: Drone, c, z, 
     patch = cv2.resize(crop, (nw, nh), interpolation=cv2.INTER_AREA if s < 1 else cv2.INTER_LINEAR)
     if d.flip:
         patch = patch[:, ::-1]
+    patch = np.array(patch)
+    patch[0, :, 3] = patch[-1, :, 3] = patch[:, 0, 3] = patch[:, -1, 3] = 0       # no opaque crop border (pale rectangle halo)
     # rotate (base +-15 deg + bank tilt) on an expanded canvas
     pad = int(max(nw, nh) * 0.3) + 2
     patch = cv2.copyMakeBorder(np.ascontiguousarray(patch), pad, pad, pad, pad, cv2.BORDER_CONSTANT, value=0)
@@ -646,15 +794,29 @@ def render_drone(frame, crop, meta, cx, cy, wpx, angle, vel_px, d: Drone, c, z, 
     patch = cv2.warpAffine(patch, R, (patch.shape[1], patch.shape[0]), flags=cv2.INTER_LINEAR, borderValue=0)
     rgb = patch[..., :3].astype(np.float32)
     a = patch[..., 3].astype(np.float32) / 255.0
+    # decontaminate edge colours: partly transparent pixels take the colour of the solid interior (no bright/dark fringe)
+    core = cv2.erode((a > 0.92).astype(np.float32), np.ones((3, 3), np.uint8))
+    if core.sum() > 4:
+        den = cv2.GaussianBlur(core, (0, 0), 3.0)
+        inner = cv2.GaussianBlur(rgb * core[..., None], (0, 0), 3.0) / np.maximum(den[..., None], 1e-3)
+        edge = ((core < 0.5) & (den > 0.003))[..., None]
+        rgb = np.where(edge, inner, rgb)
     ph, pw = a.shape
     x0, y0 = int(round(cx - pw / 2)), int(round(cy - ph / 2))
     xa, ya, xb, yb = max(x0, 0), max(y0, 0), min(x0 + pw, W), min(y0 + ph, H)
     if xb - xa < 1 or yb - ya < 1:
         return None
-    # local sky colour around the drone (ring 2x size)
+    # local colour around the drone (ring 2x size); haze uses the scene's own sky colour near the drone
     r = int(max(pw, ph))
     X0, Y0, X1, Y1 = max(x0 - r, 0), max(y0 - r, 0), min(x0 + pw + r, W), min(y0 + ph + r, H)
-    local = np.median(frame[Y0:Y1:2, X0:X1:2].reshape(-1, 3), 0).astype(np.float32)
+    ring = frame[Y0:Y1:2, X0:X1:2].reshape(-1, 3)
+    local = np.median(ring, 0).astype(np.float32)
+    haze_col = local
+    if scene is not None:
+        sg = mask_roi(scene, X0, Y0, X1 - X0, Y1 - Y0)[::2, ::2].reshape(-1)
+        sky_px = sg < 0.01
+        if sky_px.sum() > 20 and len(sky_px) == len(ring):
+            haze_col = np.median(ring[sky_px], 0).astype(np.float32)
     ref = np.maximum(np.array(meta["bg_ref"], np.float32), 1.0)
     wl = np.array([0.114, 0.587, 0.299], np.float32)
     lr = float(np.clip((local @ wl) / (ref @ wl), 0.5, 2.0))
@@ -662,11 +824,25 @@ def render_drone(frame, crop, meta, cx, cy, wpx, angle, vel_px, d: Drone, c, z, 
     rgb *= ratio                                                         # colour/brightness match (2604.19999)
     t = math.exp(-c["haze_beta"] * z)                                    # atmospheric haze
     cam = c["camouflage"]
-    rgb = rgb * t * (1 - cam) + local * (1 - t * (1 - cam))
+    rgb = rgb * t * (1 - cam) + haze_col * (1 - t * (1 - cam))
     if d.soft:
         rgb = cv2.GaussianBlur(rgb, (0, 0), 0.7)
+    if lap_ref is not None and a.sum() > 12:                             # match the photo's own sharpness
+        gy = (rgb @ wl)
+        for sg_ in (0.0, 0.5, 0.8, 1.1, 1.5):
+            gb = cv2.GaussianBlur(gy, (0, 0), sg_) if sg_ else gy
+            if float(cv2.Laplacian(gb, cv2.CV_32F)[a > 0.5].var()) <= 1.3 * lap_ref:
+                break
+        if sg_ > 0:
+            pm = cv2.GaussianBlur(rgb * a[..., None], (0, 0), sg_)
+            a = cv2.GaussianBlur(a, (0, 0), sg_)
+            rgb = pm / np.maximum(a[..., None], 1e-4)
     a_sharp = a.copy()
-    if occl_mask is not None:
+    if scene is not None:
+        zs = scene_metres(mask_roi(scene, x0, y0, pw, ph))
+        a = a * soft_occlusion(zs, z)
+        a_sharp = a.copy()
+    elif occl_mask is not None:
         a = a * mask_roi(occl_mask, x0, y0, pw, ph)
         a_sharp = a.copy()
     # motion blur along the image velocity (premultiplied)
@@ -677,7 +853,7 @@ def render_drone(frame, crop, meta, cx, cy, wpx, angle, vel_px, d: Drone, c, z, 
         pm = cv2.filter2D(pm, -1, k, borderType=cv2.BORDER_CONSTANT)
         a = cv2.filter2D(a, -1, k, borderType=cv2.BORDER_CONSTANT)
         rgb = pm / np.maximum(a[..., None], 1e-4)
-    a = cv2.GaussianBlur(a, (0, 0), float(rng.uniform(0.3, 0.5)))     # light feather (keep tiny drones crisp)
+    a = cv2.GaussianBlur(a, (0, 0), 0.7 if wpx >= 12 else float(rng.uniform(0.3, 0.5)))   # ~0.7 px feather
     sl = (slice(ya - y0, yb - y0), slice(xa - x0, xb - x0))
     roi = frame[ya:yb, xa:xb].astype(np.float32)
     aa = a[sl][..., None]
@@ -686,8 +862,8 @@ def render_drone(frame, crop, meta, cx, cy, wpx, angle, vel_px, d: Drone, c, z, 
     sig = float(np.clip(hp.std(), 0.8, 8.0))
     out = aa * (rgb[sl] + rng.normal(0, sig, rgb[sl].shape)) + (1 - aa) * roi
     frame[ya:yb, xa:xb] = np.clip(out, 0, 255).astype(np.uint8)
-    # GT box from the sharp (unblurred) alpha, visible part only
-    full = a_sharp if occl_mask is None else a_sharp
+    # GT box from the sharp (unblurred) alpha after occlusion = the visible part only
+    full = a_sharp
     ys, xs = np.nonzero(full > 0.3)
     if len(xs) == 0:
         return None
@@ -702,6 +878,46 @@ def render_drone(frame, crop, meta, cx, cy, wpx, angle, vel_px, d: Drone, c, z, 
     if np.count_nonzero(vis > 0.3) < need * max(full_area, 1):
         return None
     return float(L_), float(T_), float(R_ - L_), float(B_ - T_)
+
+
+def find_hide_spot(sh_low: np.ndarray, z_cur: float, rng: np.random.Generator, size_m: float):
+    """Where can a drone vanish behind the scene? sh_low = 135x240 shift-gain map in OUTPUT coordinates.
+    Tries drone depths from its own z up to 4x (max 70 m) and takes the smallest one for which an object nearer than
+    0.8 * z has a solid interior (drone half size + margin). -> (u, v, z, exit_uv | None) in output px, or None."""
+    zs = scene_metres(sh_low)
+    for fac in (1.0, 1.4, 2.0, 2.8, 4.0):
+        zd = max(z_cur * fac, 6.0)
+        if zd > 70:
+            break
+        M = zs < zd * 0.8
+        M[:int(0.10 * 135)] = False
+        M[int(0.88 * 135):] = False
+        M[:, :int(0.06 * 240)] = False
+        M[:, int(0.94 * 240):] = False
+        if not M.any():
+            continue
+        dt = cv2.distanceTransform(M.astype(np.uint8), cv2.DIST_L2, 3)
+        need = (F_PX * size_m / zd * 0.6 + 14) / (W / 240)
+        ys, xs = np.nonzero((dt >= need) & (dt >= 0.75 * dt.max()))
+        if len(xs) < 2:
+            continue
+        i = int(rng.integers(len(xs)))
+        u, v = (xs[i] + 0.5) * W / 240, (ys[i] + 0.5) * H / 135
+        free = (zs > zd * 1.3)
+        free[:int(0.10 * 135)] = False
+        free[int(0.65 * 135):] = False
+        free[:, :int(0.06 * 240)] = False
+        free[:, int(0.94 * 240):] = False
+        fy, fx = np.nonzero(free)
+        ex = None
+        if len(fx):
+            dd = np.hypot((fx + 0.5) * W / 240 - u, (fy + 0.5) * H / 135 - v)
+            ok = np.nonzero((dd > 150) & (dd < 700))[0]
+            if len(ok):
+                j = int(ok[int(rng.integers(len(ok)))])
+                ex = ((fx[j] + 0.5) * W / 240, (fy[j] + 0.5) * H / 135)
+        return float(u), float(v), float(zd), ex
+    return None
 
 
 # ---------------------------------------------------------------- distractors / weather
@@ -783,6 +999,8 @@ def _make_clip(job: dict) -> dict:
 
     if c["background"] == "photo":
         photos = assets.photo_choices(c["photo_category"])
+        if any(c["pass_behind_drones"]):      # pass-behind clips need trees/buildings near enough to hide behind
+            photos = [m for m in photos if assets.has_occluders(m)] or photos
         if photos:
             if "idx" in job:     # no repeats within a run: permute the pool with the run seed, index by clip number
                 perm = np.random.default_rng(job.get("run_seed", 0)).permutation(len(photos))
@@ -807,6 +1025,11 @@ def _make_clip(job: dict) -> dict:
         bg = StillBG(assets.stills[int(rng.integers(len(assets.stills)))], n, rng)
         c["background"] = "still"
     c["background_name"] = bg.name
+    shake, zoom_s = fit_shake(shake_track(n, c["shake_px"], rng, fps, c["drift_px"], c["roll_deg"],
+                                          c["pan_events_per_min"], c["pan_px"]))
+    # lowest top-edge excursion of a world point (shake dy, roll at the side, pan margin) -> inside points stay >= 0.09 H
+    lo2 = float(np.min(shake[:, 1] - np.abs(np.radians(shake[:, 2])) * W / 2)) - 25.0
+    c["v_min"] = float(np.clip(H / 2 + (0.09 * H - H / 2 - lo2) / zoom_s, 0.06 * H, 0.45 * H))
 
     # drones: depth range from the size knob (clip target size; individual drones 0.5x-2x around it)
     lo, hi = c["size_px_range"]
@@ -823,14 +1046,18 @@ def _make_clip(job: dict) -> dict:
         size_m = 0.36
         zr = (F_PX * size_m / s_hi, F_PX * size_m / max(s_lo, 1.0))
         drones.append(Drone(i + 1, c, meta, rng, zr, getattr(bg, "sky_out", None)))
+    photo = c["background"] == "photo"
+    for d_, fl in zip(drones, c["pass_behind_drones"]):
+        d_.pb = bool(fl and photo)
+        if d_.pb:
+            d_.pb_frame = int(rng.uniform(0.08, 0.4) * n)
+    hid_events = []
     # crossings: pairs swap places a few times per clip
     cross_frames = set()
     if c["crossing"] and len(drones) >= 2:
         cross_frames = {int(x) for x in rng.uniform(fps, max(n - 2 * fps, fps + 1), max(1, int(c["seconds"] // 5)))}
     exit_p = c["exit_rate_per_min"] / (60.0 * fps)
     birds = [Bird(rng) for _ in range(c["birds"])]
-    shake, zoom_s = fit_shake(shake_track(n, c["shake_px"], rng, fps, c["drift_px"], c["roll_deg"],
-                                          c["pan_events_per_min"], c["pan_px"]))
     wstate: dict = {}
 
     vw = VideoOut(out / "clip.mp4", fps, job.get("writer", "ffmpeg") == "ffmpeg")
@@ -859,7 +1086,12 @@ def _make_clip(job: dict) -> dict:
                     A.goal, B.goal = B.pos.copy(), A.pos.copy()
         mask = None
         fb = []
-        if c["occlusion"]:
+        scene = None
+        if photo:      # depth map of this frame (shift gain, 0 = sky) in final output coordinates
+            Sh = np.diag([0.5, 0.5, 1.0]) @ np.vstack([S, [0, 0, 1]]) @ np.diag([2.0, 2.0, 1.0])
+            scene = cv2.warpAffine(bg.sh_out, Sh[:2], (bg.Wh, bg.Hh), flags=cv2.INTER_LINEAR,
+                                   borderMode=cv2.BORDER_REPLICATE)
+        if c["occlusion"] and not photo:
             m_new = sky_mask(frame)
             mask = m_new if mask_prev is None else 0.7 * mask_prev + 0.3 * m_new   # temporal smoothing
             mask_prev = mask
@@ -870,6 +1102,21 @@ def _make_clip(job: dict) -> dict:
         for d in sorted(drones, key=lambda dd: -dd.pos[2]):   # far first
             if d.mode == "in" and rng.random() < exit_p:
                 d.start_exit()
+            if d.pb and not d.pb_done and d.mode == "in" and k >= d.pb_frame and k % 5 == 0 and not d.plan:
+                spot = find_hide_spot(cv2.resize(scene, (240, 135), interpolation=cv2.INTER_AREA), d.pos[2], rng, d.size_m)
+                if spot:
+                    Ti = np.linalg.inv(Tf)
+
+                    def world(uv, zz):
+                        q = Ti @ np.array([uv[0], max(uv[1], d.v_min), 1.0])
+                        return np.array([(q[0] - CX) * zz / F_PX, (q[1] - CY) * zz / F_PX, zz])
+                    zd = spot[2]
+                    d.plan = [(world(spot[:2], zd), int(rng.uniform(0.9, 2.4) * fps))]
+                    if spot[3]:
+                        d.plan.append((world(spot[3], zd), 0))
+                    d.zmax, d.logz_c, d.pb_done = max(d.zmax, zd * 1.05), math.log(zd), True
+                elif k > 0.7 * n:
+                    d.pb_done = True
             d.step(1.0 / fps, k)
             u, v, wpx = d.project()
             p = Tf @ np.array([u, v, 1.0])
@@ -879,11 +1126,19 @@ def _make_clip(job: dict) -> dict:
             wpx *= scale
             if not (-wpx * 2 < ux < W + wpx * 2 and -wpx * 2 < vy < H + wpx * 2):
                 d.labelled = False
+                d.hid_start = None
                 continue
             occ = mask if (mask is not None and d.pos[2] > occl_z) else None
             box = render_drone(frame, assets.crop(d.meta), d.meta, ux, vy, wpx, d.base_rot + d.roll - rot, vel, d, c,
-                               d.pos[2], occ, rng)
+                               d.pos[2], occ, rng, scene=scene, lap_ref=getattr(bg, "lap_var", None))
             d.labelled = box is not None
+            hs = getattr(d, "hid_start", None)
+            if box is None and hs is None:
+                d.hid_start = k + 1
+            elif box is not None and hs is not None:
+                if k - hs + 1 >= 8:
+                    hid_events.append(dict(id=d.id, from_frame=hs, to_frame=k, pass_behind=d.pb))
+                d.hid_start = None
             if box:
                 gt_lines.append((k + 1, d.id, *box))
                 fb.append((k + 1, d.id, *box))
@@ -907,6 +1162,12 @@ def _make_clip(job: dict) -> dict:
             if not preview_show(frame, fb, c, k):
                 break
     vw.release()
+    for d in drones:                      # runs still open at the end of the clip
+        hs = getattr(d, "hid_start", None)
+        if hs is not None and n - hs + 1 >= 8:
+            hid_events.append(dict(id=d.id, from_frame=hs, to_frame=n, pass_behind=d.pb))
+    c["hidden_runs"] = hid_events
+    c["pass_behind_planned"] = int(sum(d.pb_done and not d.plan or bool(d.plan) for d in drones if d.pb))
     with open(out / "gt.txt", "w") as fg:
         for (fr, tid, l, t, w, h) in gt_lines:
             fg.write(f"{fr},{tid},{l:.1f},{t:.1f},{w:.1f},{h:.1f},1,1,1\n")
@@ -996,7 +1257,7 @@ def main() -> None:
     ad = Path(a.assets)
     if not ad.is_dir() or not (ad / "crops.json").exists() or not any((ad / "crops").glob("*")):
         sys.exit(f"No assets found in '{a.assets}' (it is missing or empty).\n"
-                 "Build them once first: double-click START_SYNTH.bat and choose 4, "
+                 "Build them once first: double-click START_SYNTH.bat and choose 6, "
                  "or run python -m synth.prepare_assets (see synth/README.md).")
     preset = load_preset(a.preset)
     try:

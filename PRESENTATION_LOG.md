@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 10:32 · Work in progress: depth maps for drones hiding behind trees · Marc-Antoine (AI: Claude Opus 5.5, Claude Sonnet subagent)
+- **What:** `synth/depth.py` loads a per-pixel depth map for each background photo (Depth Anything V2 Small maps, else a height-based guess) so drones can pass behind trees and buildings; generator changes are unfinished.
+- **Why it matters:** fara's drones disappear behind trees; our synthetic clips must test that "lost then found again" case.
+- **Proof:** 38 tests pass; demo clips not rendered yet (not measured).
+- **Slide idea:** none yet.
+- **Honest limits:** unfinished, moved to a cloud session; not checked by eye.
 ## 2026-11-21 10:22 · Clip grader: a score per synthetic clip · Marc-Antoine (AI: Claude Opus 5.5, Claude Sonnet subagents, research via Gemini checked by the coordinator)
 - **What:** `python -m synth.grade_clips` (or START_SYNTH.bat option 5) gives every synthetic clip 7 sub-scores (looks real, clean edges, light match, detector difficulty, motion matches labels, plausible flight, tracker stress), two totals (training value, tracker stress value) and an HTML report with a crop strip and one plain reason per clip, worst first.
 - **Why it matters:** we keep only synthetic clips that look like fara's footage and drop broken ones before they mislead training or our tracker tests.
