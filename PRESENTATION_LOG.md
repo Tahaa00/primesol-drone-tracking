@@ -1,3 +1,10 @@
+## 2026-11-21 16:34 · Kept experimental motion matching opt-in · Taha (AI: Codex GPT-6)
+- **What:** Restored the validated zero-weight deployment default and explicitly enabled motion history in its existing feature benchmark and tests.
+- **Why it matters:** Actual deployed detections favor the baseline for overall identity continuity, despite one fewer switch with the experiment.
+- **Proof:** Pi pooled IDF1 0.800330 versus 0.778664; 413 host tests passed, four skipped; default cached outputs match explicit zero byte for byte.
+- **Slide idea:** Show both accuracy and switch counts, with the feature available for independent experiments.
+- **Honest limits:** Three reused practice clips; complete integrated-runtime Pi validation remains separate.
+
 ## 2026-11-21 16:32 · Reconciled hardware gate with CNN export records · Taha (AI: Codex GPT-6)
 - **What:** Kept the isolated Pi motion comparison alongside the newly merged training/export report without changing either source implementation.
 - **Why it matters:** Hardware adoption evidence stays separate from classifier and export validation.

@@ -1,0 +1,3 @@
+# Keep motion history opt-in after the Pi adoption check
+
+Owner: Taha. Restore the existing zero-weight baseline as the global TrackerConfig default after the fixed actual-Hailo comparison. Preserve the motion-history implementation and make its existing benchmark/tests explicitly enable weight2, rather than accidentally comparing two zero-weight trackers. Do not change assignment formulas, source-interface contracts, datasets, detectors or per-video controls. Hardware evidence belongs to the separate Pi report. Full existing tests and a tiny benchmark smoke verify both execution modes; no parameter search or Mac training.

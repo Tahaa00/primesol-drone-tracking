@@ -5,6 +5,7 @@ python scripts/bench_crossing_motion.py --out runs/crossing_motion.json
 Use --seed-start 100 after freezing the implementation for fresh-seed evaluation.
 """
 import argparse
+from dataclasses import replace
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -18,11 +19,18 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import bench_kalman_hungarian as audit
-from primesol.skytrack import SkyTracker
+from primesol.skytrack import SkyTracker, TrackerConfig
 
 BASELINE_REF = "de15ef79b0eced37426ab32e01b95948196f48b7"
 BASELINE_SHA256 = "d92a87e8d1073a84ad4b14cf43a98e626e9227c0eabddfa539e78a33abfa88bc"
 CONTROLS = ("right_angle_turn", "same_direction_overtake", "stop_restart", "crossing_turn")
+
+
+class MotionHistoryTracker(SkyTracker):
+    """Explicit experimental mode, independent of deployment defaults."""
+    def __init__(self, fps, width, height, cfg=None):
+        super().__init__(fps, width, height,
+                         replace(cfg or TrackerConfig(), match_motion_weight=2.0))
 
 
 def control_positions(scenario, t):
@@ -127,7 +135,7 @@ def main():
         for fps in args.fps:
             for seed in range(args.seed_start, args.seed_start + args.seeds):
                 # Alternate run order to reduce systematic timing-order bias.
-                order = (("baseline", baseline), ("motion", SkyTracker))
+                order = (("baseline", baseline), ("motion", MotionHistoryTracker))
                 if seed % 2:
                     order = order[::-1]
                 row = {"scenario": scenario, "fps": fps, "seed": seed}
@@ -146,6 +154,7 @@ def main():
         "benchmark_source_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         "scenario_source_sha256": hashlib.sha256((root / "scripts/bench_kalman_hungarian.py").read_bytes()).hexdigest(),
         "protocol": {"fps": args.fps, "seed_start": args.seed_start, "seeds": args.seeds,
+                     "motion_match_weight": 2.0,
                      "seconds": 6, "box_size_px": 20, "noise_px_per_axis": 3,
                      "dense_noise_px": 4, "dense_miss_rate": .15,
                      "transforms": "exact identity/pan, no camera estimator",

@@ -44,7 +44,7 @@ class TrackerConfig:
     match_gate: float = 3.5
     size_ratio_gate: float = 3.0
     match_size_weight: float = 0.6
-    match_motion_weight: float = 2.0
+    match_motion_weight: float = 0.0
     match_motion_window_s: float = 0.4
     lost_growth_boxes_s: float = 3.0
     reentry_uncertainty_boxes: float = 0.75
