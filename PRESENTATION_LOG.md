@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 16:20 · Research: open-source assets and videos we can reuse · Marc-Antoine (AI: Gemini via agy drafts, Claude Sonnet 5.5 check)
+- **What:** two notes listing open-source code, 3D drone models, datasets and videos that could replace work we would otherwise build, with licence per item.
+- **Why it matters:** saves hackathon time and keeps the track-and-monitor demo legally clean.
+- **Proof:** docs only, not measured; 0 local paths, 0 banned words; 62 items still marked UNVERIFIED in the notes.
+- **Slide idea:** table "reuse vs build" with licences.
+- **Honest limits:** licences and numbers marked UNVERIFIED must be read at the source before use; the draft checks here were light.
 ## 2026-11-21 16:10 · Scene builder: every background photo gets obstacles with metric distance · Marc-Antoine (AI: Codex gpt-6.2-sol draft, Claude Sonnet 5.5 review, Haiku visual checks)
 - **What:** `synth/scene.py` splits each background photo into obstacles (trees, buildings, hills) with distance in metres, plus hand hints per photo set, so drones can fly behind them.
 - **Why it matters:** exact "hidden behind obstacle X from frame A to B" labels for the recovery case in tracking and monitoring.
