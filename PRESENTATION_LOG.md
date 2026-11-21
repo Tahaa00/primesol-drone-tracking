@@ -1,3 +1,10 @@
+## 2026-11-21 16:02 · Reduced noisy crossing ID swaps · Almoez (AI: Codex GPT-6)
+- **What:** used reliable recent speed and direction to help assign competing drone detections.
+- **Why it matters:** keeps track and monitor identities more consistent during close passes.
+- **Proof:** AMD EPYC 9V74 Linux CPU: 203 targeted passes; full suite 404 passed/3 failed/3 skipped; fresh crossing switches 8→0 across 30 synthetic runs.
+- **Slide idea:** show before/after crossing IDs beside the paired results in docs/CROSSING_MOTION.md.
+- **Honest limits:** dense/overtaking regressions remain; synthetic only, no real-video or Pi validation; full-suite failures documented.
+
 ## 2026-11-21 16:01 · Kept training footage out of the pooled Case 2 comparison · Taha
 - **What:** The benchmark guide and teammate handoff identify which checkpoints qualify for a three-clip held-out comparison.
 - **Why it matters:** The interim B960 detector saw easy and medium during training. Including those clips would mix training performance with held-out results.
