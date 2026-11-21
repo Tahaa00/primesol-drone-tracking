@@ -734,6 +734,23 @@ Verdict: KEEP OFF. cal500 IDF1 falls despite returns4/11→6/11; medium/hard LOV
 OFF matched frozen MOT bytes for all36 cache/sequence pairs plus a pre-change synthetic SHA256 fixture. Full host suite509passed,7skipped;16new tests. [Handoff](../.agent/summary.md), [full report](../.agent/out/report.md), per-variant JSON/MOT, target diagnostics, input hashes, source hashes and timing evidence remain under .agent/out/. No commits, installs, network, training or Pi access.
 
 - 2026-11-21 combined tracker fixes — Apple M3 Pro CPU, Darwin arm64; reused practice data, not blind: cal500 OFF/continuity+birth/all IDF1 .800330/.699318/.699318, MOTA 0.749374/0.710709/0.710709, IDSW9/11/11, IDs12/11/11, returns4/11 each; best combo combo_0_wide_0.1, LOVO has regressions, all flags KEEP OFF; tracker ms/frame OFF 0.159749 [0.157993–0.163545] vs best ON 0.178037 [0.176461–0.179684]; end-to-end FPS/mAP@50 not measured; 545 tests passed,7skipped;36 OFF MOTs byte-identical. Full evidence: [TRACKER_FIXES.md](TRACKER_FIXES.md), external report and JSON.
+
+## 2026-11-21 — Visible ID retention after brief detector gaps
+
+Hardware: AMD EPYC 9V74 80-Core Processor, Linux x86_64 hosted CPU, Python 3.12.14. No detector, Hailo or Pi run; end-to-end FPS and mAP not measured. Source integrated with main09fd933; frozen comparison1b6432f. Report: [VISIBLE_ID_RETENTION.md](VISIBLE_ID_RETENTION.md); raw per-case evidence: [visible_id_results.json](visible_id_results.json).
+
+| Run | Cases per mode | Mean IDF1 off → on | Mean MOTA off → on | Switches off → on | Limits |
+|---|---:|---:|---:|---:|---|
+| Development seeds200–201, 17 synthetic scenarios | 102 | .742325 → .761748 | .663449 → .663297 | 146 → 125 | Eight improvements, two regressions; no subsequent parameter search. |
+| Fresh seeds300–309, 17 synthetic scenarios, 9.4/18.25/30FPS | 510 | .764000 → .782362 | .691677 → .691997 | 754 → 516 | 36 improved, seven worse; misses23084→23152, FP rows16068→16055. |
+| Fresh existing 13-scenario subset | 390 | .779804 → .780451 | .633798 → .634605 | 634 → 436 | Mean IDF1 gain is small; all seven regressions are dense crossings. |
+| Fresh four constructed gap scenarios | 120 | .712637 → .788576 | .879783 → .878520 | 120 → 80 | Main mean-IDF1 gain comes from the stationary/parallel regression cases. |
+| Exact stationary short-gap fixture, 30FPS | 1 | .484127 → .939759 | .893939 → .886364 | 2 → 0 | Three extra misses during reconfirmation; synthetic detector/GT, not real footage. |
+
+Fresh cohort: 1,530 replays /150,690 frames across frozen/off/on. Main integration reran that same cohort; all1,530 MOT hashes match the pre-integration run. Default-off matches pinned main on510/510 cases. Worst on-mode loss: dense/FPS18.25/seed302, IDF1 .476658→.339066, switches4→6. Host benchmark timing includes output hashing and was not isolated; no performance adoption claim.
+
+Validation on this CPU: 36 new tests pass; expanded tracker/diagnostic suite311 passed/one skipped; integrated full suite583 passed/four skipped/six failures. The six failures are two missing-Ultralytics imports, three missing-Torch imports and the existing cloud <2ms timing assertion; the same failures reproduce on unchanged main09fd933 (547 passed/four skipped). Real cal500 data and Pi access unavailable; defaults remain off. Paired cache runner validates original baseline MOT bytes, reports every official switch with costs/gates and checks instrumentation does not change output.
+
 ## Re-entry edge evidence: same-edge bonus and size gate (2026-11-21, Almoez)
 
 **Change:** `SkyTracker` records the image edges touched by a track's last box before it is lost (`exit_edges`) and by a candidate's boxes while tentative (`entry_edges`), with `edge_margin_px` 4. A shared edge lowers the re-entry cost by `edge_same_bonus` 1.0 and widens the size gate to `edge_same_size_gate` 5.0. New defaults; `edge_margin_px=0` restores the previous tracker byte for byte.
@@ -769,3 +786,7 @@ OFF matched frozen MOT bytes for all36 cache/sequence pairs plus a pre-change sy
 - Case 2 (gap ≥ 15, before 30, return 60, IoU 0.5): **7/11** same-ID (easy 1/1, medium 1/1, hard 5/9), vs 4/11 on the main 1b6432f Pi run.
 - Speed is unchanged against that run (83.53 / 82.83 / 74.06 headless, 36.87 recorded) within repeat noise. Peak temperature was 78.5 °C; throttle flags stayed `0xe0000` (historical bits only).
 - Limits: only 11 real returns, all from practice clips already used in design; the four remaining failures need better detection, not tracking.
+
+## Demo integration follow-up
+
+Main `0ab60d8e302d7df017b6c5dbc37c4af2be8ea797` adds demo utilities and changes the shared presentation log. Those changes are integrated and the log conflict is resolved. Tracker, benchmark, diagnostic and regression-test source hashes are unchanged from the tested `09fd933` integration; no synthetic remeasurement was needed. On the same AMD EPYC 9V74 Linux CPU, the combined full suite gives **593 passed, four skipped, eight failures**; unchanged main gives **557 passed, four skipped, the same eight failures**. Four tests require missing Ultralytics (including two new demo tests), three require missing Torch, and one is the unchanged cloud timing budget. The 36 new tests still pass. No unrelated code or test threshold was changed.
