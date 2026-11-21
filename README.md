@@ -325,3 +325,5 @@ event protocol; it performs no tuning.
 Task: [tasks/reentry-cal500-cache.md](tasks/reentry-cal500-cache.md).
 Coverage: [tests/test_reentry_diagnosis.py](tests/test_reentry_diagnosis.py) and
 [tests/test_pipeline.py](tests/test_pipeline.py).
+
+Run1 preparation: [CPU Colab compiler notebook](notebooks/compile_hailo_334_run1.ipynb), [task](tasks/run1-hailo.md), and saved BoT-SORT practice scoring in [RESULTS](docs/RESULTS.md). New HEF compilation and Pi validation remain pending.

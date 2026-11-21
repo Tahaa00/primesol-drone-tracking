@@ -1,5 +1,7 @@
 # STATUS
 
+- Run1 Hailo preparation — Tahaa00, `task/run1-hailo`: prepared; notebook statically verified, saved BoT-SORT scoring complete (0/11 returns; pooled IDF1 .509437/MOTA .806954); 487 host tests passed, 7 skipped. New Colab compile/Pi benchmark pending; no PR. Scope: notebooks/compile_hailo_334_run1.ipynb, minimal rectangular-input compiler/runtime fixes and tests only if needed, tasks/run1-hailo.md, README.md and required STATUS/RESULTS/LEARNINGS/PRESENTATION_LOG records. Download/ONNX inspection and saved-output evaluation only on host; no compilation, detector inference or training. Tracker worktrees untouched.
+
 - Cal500 detection cache and return diagnosis — Tahaa00, `task/reentry-cal500-cache`: capture/replay/diagnosis complete; 439 host tests passed, eight skipped. Local commit pending Git metadata sandbox access. Scope: scripts/run_pipeline.py, scripts/diagnose_reentries.py, tests/test_pipeline.py, tests/test_reentry_diagnosis.py, tasks/reentry-cal500-cache.md, README.md and required evidence logs. Actual Pi capture under shared lock, external caches/diagnosis; no training or tracker tuning.
 
 Claim a task here **before** you start. One owner per task. Update when done or blocked.

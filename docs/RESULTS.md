@@ -591,3 +591,22 @@ The unchanged Case 2 protocol finds 11 GT returns: four same-ID, three without p
 External `diagnosis.csv` has 11 rows; `diagnosis_evidence.json` preserves observations, states and confirmation options. Four extra caches have 526/748/1,891/3,929 frames but no identity GT; return counts are unknown, not zero. Both available dataset archives have only five-column YOLO detection annotations and no identity GT or video entries. No additional labeled held-out check was found. Easy/medium share a capture identifier.
 
 Full host suite: 439 passed, eight skipped, one existing pandas warning. Pi worker finished and benchmark lock was independently confirmed free; sampled final temperature 48.3°C, current throttle bits clear. No dependencies installed or device rebooted. Task and reproduction commands are indexed in README.md.
+
+## 2026-11-21 — Run1 saved BoT-SORT outputs; HEF preparation only
+
+Source: Waleed's `runs/v8s_1024_ext12000_nosynth/results/`, six-column MOT; run1 label YOLOv8s/1024/ext12000/nosynth. Source case2 cache manifest identifies NVIDIA A100-SXM4-80GB, Ultralytics 8.3.253, confidence .10. Rescoring only on Darwin arm64 CPU (existing host environment); no detector inference/training/HEF compilation or Pi run. FPS, mAP and quantized accuracy: not measured here. These practice clips were tuned on; scores are not blind.
+
+Scored with `scripts/baseline_eval.py --score-dir <run1-results> --videos <practice-root> --tracker configs/botsort_drone.yaml --imgsz 1024`; `scripts/case2/case2_benchmark.py` score-only path used `--baseline-pred <run1-results> --candidate-pred <run1-case2-botsort>`. GT: each easy/medium/hard sequence `gt/gt.txt`. IoU .5; return defaults gap15 / before30 / return60; no tracker replay or tuning. Pooled predicted IDs sum independent clip ID spaces.
+
+- easy: IDF1 0.517306; MOTA 0.938650; IDsw 5; predicted IDs 7; same-ID returns 0/1.
+- medium: IDF1 0.442548; MOTA 0.854005; IDsw 10; predicted IDs 13; same-ID returns 0/1.
+- hard: IDF1 0.534144; MOTA 0.735294; IDsw 10; predicted IDs 19; same-ID returns 0/9.
+- pooled: IDF1 0.509437; MOTA 0.806954; IDsw 25; predicted IDs 39; same-ID returns 0/11.
+
+The separate downloaded case2/botsort outputs also score 0/11 returns but differ slightly in boxes/metrics; do not substitute their metrics for results/. Existing cal500 4/11 and 832 6/11 are SkyTracker references in REENTRY_APPEARANCE.md, not a paired run1 Pi comparison.
+
+Downloaded 27 selected files outside git; skipped larger ONNX/unrelated datasets. Extracted 500 JPEGs, all decoded as 576×1024×3. Run1 ONNX passes onnx.checker: images [1,3,576,1024] → output0 [1,5,12096], opset11, six expected YOLOv8 head nodes. Metadata names class0 item. Compiler and Hailo runtime already support rectangular input and centered pad114; no runtime/compiler changes.
+
+Notebook: notebooks/compile_hailo_334_run1.ipynb; same six-chunk DFC3.34 checksum/uv/Python3.10/OpenCV installation and CPU opt0/fast compile as existing launcher. Public artifact IDs + SHA256, pinned compiler source, mounted Drive logs/HAR/HEF persistence; SDK selected500 and completed500/500 evidence required before downloading drone_run1_576x1024.hef. Notebook not executed. Host suite: 487 passed, 7 skipped. Seven code cells parse; calibration assertions accept historical complete500 evidence and reject three wrong/incomplete logs.
+
+Licences read locally: gdown MIT, onnx Apache-2.0, Ultralytics AGPL-3.0. DFC remains separately supplied/proprietary and requires vendor licence acceptance. Calibration/dataset redistribution rights not independently verified; no model/data committed.

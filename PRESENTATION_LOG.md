@@ -1,3 +1,10 @@
+## 2026-11-21 18:35 · Prepared run1 hardware benchmark · Tahaa00 (AI: Codex GPT-6)
+- **What:** prepared a CPU Colab compiler notebook and scored Waleed's saved BoT-SORT outputs.
+- **Why it matters:** track and monitor needs stable returning IDs as well as good boxes.
+- **Proof:** Darwin arm64 CPU: 0/11 returns, pooled IDF1 .509437, MOTA .806954; 487 tests passed, 7 skipped; notebooks/compile_hailo_334_run1.ipynb.
+- **Slide idea:** show saved BoT-SORT return counts beside the planned Pi hardware check.
+- **Honest limits:** reused practice clips are not blind; new HEF/Pi speed and accuracy not measured.
+
 ## 2026-11-21 17:33 · Tested targeted return recovery · Taha (AI: Codex GPT-6)
 - **What:** tested three optional recovery rules and smaller appearance crops on cached detections.
 - **Why it matters:** tracking and monitoring retains the proven baseline when an extra counted return hides worse identity accuracy.
