@@ -1,3 +1,10 @@
+## 2026-11-21 15:20 · Hailo detector reaches the complete tracking pipeline · Taha (AI: Codex GPT-6)
+- **What:** Added an optional compiled Hailo detector to the existing video, stabilization, identity and radar command.
+- **Why it matters:** Measures the complete custom detector path rather than borrowing an accelerator-only benchmark.
+- **Proof:** Pi 5 + Hailo-8, full medium 713 frames: 17.776 FPS, IDF1 0.830409, MOTA 0.903101, 6 switches; Mac suite 266 passed, 2 skipped.
+- **Slide idea:** Show the real custom-HEF radar recording and separate throughput from identity accuracy.
+- **Honest limits:** Synchronous path is below 30 FPS; CNN/cloud off; async/decode optimization remains next.
+
 ## 2026-11-21 14:25 · Reconciled cloud and pipeline review branches · Taha (AI: Codex GPT-6)
 - **What:** Kept the measured cloud tools alongside the one-command pipeline and retained their aligned PD cache validation.
 - **Why it matters:** Both review branches can land without dropping evaluation evidence or the baseline demo path.
