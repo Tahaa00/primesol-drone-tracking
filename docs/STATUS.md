@@ -5,7 +5,7 @@ Claim a task here **before** you start. One owner per task. Update when done or 
 | Task | Owner | Branch | State | Notes |
 |---|---|---|---|---|
 | T0 repo skeleton | Taha | main | done | |
-| T1 dataset + Colab fine-tune YOLOv8s (and YOLO11s for option B) | Waleed | task/finetune | in progress (PR open) | YOLOv8s run on Colab A100 from `notebooks/train_yolo_colab_v3.ipynb` (merges Taha's `task/train-detector` trainer); explained in `docs/TRAINING.md`. YOLO11s not started. |
+| T1 dataset + Colab fine-tune YOLOv8s (and YOLO11s for option B) | Waleed | task/finetune-v4 | in progress | YOLOv8s run on Colab A100 from `notebooks/train_yolo_colab_v4.ipynb` (merges Taha's `task/train-detector` trainer); explained in `docs/TRAINING.md`. YOLO11s not started. |
 | T2 tracker tuning (BoT-SORT/ByteTrack) | | task/tracker | open | |
 | T3 re-ID gallery for re-entry | | task/reid | open | |
 | T4 MOT eval (IDF1, MOTA, IDsw) | | task/eval | open | |

@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 12:35 · No fixed drone count, export follows the real video, comparable scores · Waleed (AI: Claude)
+- **What:** after a team review, the training notebook (now v4) always writes six columns, sizes the Hailo export from the practice videos instead of assuming 16:9, finds the video whatever its file name, and also scores with `scripts/eval_mot.py`; our re-entry rules now learn how many drones there are instead of assuming 2.
+- **Why it matters:** the system does not break if the final test has more drones or a different video shape, and our numbers line up with the team's baseline score.
+- **Proof:** re-entry simulation on the 3 practice videos (simulated detections, 3 seeds, laptop CPU): IDF1 easy 0.887, medium 0.874, hard 0.857 with the count learned vs 0.887 / 0.874 / 0.842 when told the true count; fake 2/6/10-drone clips within 0.03 IDF1. Notebook CPU smoke test passed (odd video name, repo scorer, export shape). Repo tests: `python -m pytest -q tests` 24 passed (cloud Linux x86, Python 3.13).
+- **Slide idea:** "We never tell the tracker how many drones there are": one row per video, learned vs told.
+- **Honest limits:** simulated detections, not the real detector; the 3 real videos all have 2 drones, so more-drone behaviour is only tested on our fake clips.
 ## 2026-11-21 12:05 · One training notebook for the detector, explained for the team · Waleed (AI: Claude)
 - **What:** one Colab notebook now fine-tunes YOLOv8s at 1024 px on Fara's data plus external and synthetic drone images, then tracks and scores the three practice videos and exports a 576x1024 ONNX for the Hailo-8; `docs/TRAINING.md` explains every setting in plain words.
 - **Why it matters:** the whole team, and Fara, can see exactly what the detector learned from and how it was trained, and the export is already in the shape the Pi needs.
