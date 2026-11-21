@@ -1,11 +1,14 @@
 """Optional HailoRT NMS detector; importing this module needs no Hailo runtime.
 
-Uses the HailoRT 4.23 public synchronous InferVStreams API. HEF must expose one
+Uses the HailoRT 4.23 public InferModel and InferVStreams APIs. HEF must expose one
 NHWC RGB image input and one HAILO_NMS_BY_CLASS output. No raw-head decoding,
 Torch, model download or Hailo runtime installation occurs here.
 """
 from contextlib import ExitStack
 from pathlib import Path
+import queue
+import sys
+import time
 
 import cv2
 import numpy as np
@@ -81,7 +84,10 @@ class HailoDetector:
     """
     backend = 'hailo'
 
-    def __init__(self, hef, *, classes=None, runtime=None):
+    def __init__(self, hef, *, classes=None, runtime=None, inflight=0):
+        if not isinstance(inflight,int) or not 0 <= inflight <= 16:
+            raise ValueError('Hailo inflight must be an integer within [0,16]')
+        self.inflight = inflight
         self.path = str(hef)
         self.selected_classes = None if classes is None else tuple(classes)
         self._runtime = runtime
@@ -119,6 +125,23 @@ class HailoDetector:
             ):
                 raise ValueError('Selected class index is outside HEF class metadata')
             self.input_name, self.output_name = inp.name, out.name
+            if self.inflight:
+                params = hp.VDevice.create_params()
+                params.scheduling_algorithm = hp.HailoSchedulingAlgorithm.ROUND_ROBIN
+                device = self._stack.enter_context(hp.VDevice(params))
+                model = device.create_infer_model(self.path)
+                model.set_batch_size(1)
+                model.input().set_format_type(hp.FormatType.UINT8)
+                model.output(out.name).set_format_type(hp.FormatType.FLOAT32)
+                self._configured = self._stack.enter_context(model.configure())
+                self._slots = []
+                for _ in range(self.inflight):
+                    data = np.empty(inp.shape,np.uint8)
+                    outputs = {out.name: np.empty(model.output(out.name).shape,np.float32)}
+                    binding = self._configured.create_bindings(output_buffers=outputs)
+                    binding.input().set_buffer(data)
+                    self._slots.append({'data':data,'binding':binding,'job':None})
+                return self
             device = self._stack.enter_context(hp.VDevice())
             params = hp.ConfigureParams.create_from_hef(hef, interface=hp.HailoStreamInterface.PCIe)
             groups = device.configure(hef, params)
@@ -144,17 +167,104 @@ class HailoDetector:
         return decode_nms(outputs[self.output_name], (frame.shape[1],frame.shape[0]),
                           self.target, threshold, self.class_count, self.selected_classes)
 
+    def stream(self, frames, threshold=.05):
+        """Bounded ordered inference; buffers remain owned through consumer use.
+
+        Device callbacks only enqueue completion. Out-of-order completion never
+        changes video frame order. All outstanding jobs are fenced on failure
+        or early consumer exit before the caller closes the device.
+        """
+        if not self.inflight:
+            for frame in frames:
+                start = time.perf_counter()
+                frame.detections = self.detect(frame.image,threshold)
+                frame.detector_ms = (time.perf_counter()-start)*1000
+                yield frame
+            return
+        if self._stack is None:
+            raise RuntimeError('Open HailoDetector before inference')
+        pending, completed = {}, {}
+        notifications = queue.Queue(self.inflight)
+        free = list(self._slots)
+        frames, eof, sequence = iter(frames), False, 0
+        try:
+            while not eof or pending:
+                while free and not eof:
+                    try:
+                        frame = next(frames)
+                    except StopIteration:
+                        eof = True
+                        break
+                    sequence += 1
+                    slot = free.pop()
+                    start = time.perf_counter()
+                    np.copyto(slot['data'],prepare_rgb(frame.image,self.target)[0])
+                    self._configured.wait_for_async_ready(timeout_ms=10000,frames_count=1)
+                    pending[sequence] = (slot,frame,start)
+                    def callback(completion_info,index=sequence):
+                        notifications.put_nowait((index,time.perf_counter(),completion_info.exception))
+                    slot['job'] = self._configured.run_async([slot['binding']],callback=callback)
+                if not pending:
+                    break
+                index = next(iter(pending))
+                while index not in completed:
+                    try:
+                        key,finished,error = notifications.get(timeout=10)
+                    except queue.Empty as exc:
+                        raise TimeoutError('Hailo asynchronous completion timed out') from exc
+                    if error is not None:
+                        raise RuntimeError(f'Hailo asynchronous inference failed: {error}')
+                    completed[key] = finished
+                slot,frame,started = pending[index]
+                finished = completed.pop(index)
+                slot['job'].wait(10000)
+                slot['job'] = None
+                raw = [slot['binding'].output(self.output_name).get_buffer()]
+                before = time.perf_counter()
+                frame.detections = decode_nms(raw,(frame.image.shape[1],frame.image.shape[0]),
+                                             self.target,threshold,self.class_count,self.selected_classes)
+                frame.detector_ms = (finished-started + time.perf_counter()-before)*1000
+                yield frame
+                del pending[index]
+                free.append(slot)
+        finally:
+            errors = []
+            deadline = time.perf_counter()+10
+            for slot in self._slots:
+                if slot['job'] is not None:
+                    try:
+                        slot['job'].wait(max(1,int((deadline-time.perf_counter())*1000)))
+                    except Exception as exc:
+                        errors.append(str(exc))
+                    slot['job'] = None
+            if errors and sys.exc_info()[0] is None:
+                raise RuntimeError('Hailo job cleanup failed: '+'; '.join(errors))
+
     def metadata(self):
         return {'backend': self.backend, 'input_width': self.target[0],
                 'input_height': self.target[1], 'hef_classes': self.class_count,
-                'selected_classes': self.selected_classes, 'inference': 'synchronous',
+                'selected_classes': self.selected_classes,
+                'inference': 'asynchronous' if self.inflight else 'synchronous', 'inflight': self.inflight,
                 'input_color': 'RGB', 'input_type': 'uint8', 'nms': 'HEF by-class'}
 
     def close(self):
         if self._stack is not None:
             stack, self._stack = self._stack, None
             self._pipeline = None
-            stack.close()
+            errors = []
+            deadline = time.perf_counter()+10
+            try:
+                for slot in getattr(self,'_slots',[]):
+                    if slot['job'] is not None:
+                        try:
+                            slot['job'].wait(max(1,int((deadline-time.perf_counter())*1000)))
+                        except Exception as exc:
+                            errors.append(str(exc))
+                        slot['job'] = None
+            finally:
+                stack.close()
+            if errors:
+                raise RuntimeError('Hailo job cleanup failed: '+'; '.join(errors))
 
     def __exit__(self, *_):
         self.close()

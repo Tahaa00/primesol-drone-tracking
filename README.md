@@ -5,7 +5,7 @@ CF Hackathon 2026, Fara Technologies challenge. Detect drones at high FPS and ke
 Detector: OPEN, decide after benchmark on the Pi. Option A: YOLOv8s (default in code; Hailo Model Zoo ~491 FPS on Hailo-8 at 640, batch 1). Option B: YOLO11s (Model Zoo ~111 FPS; possibly more accurate, compile path less proven). Both go Ultralytics .pt -> ONNX -> Hailo DFC -> .hef.
 Deployment target: static ONNX (opset 11, height 576 × width 1024) → Hailo-8 `.hef` on Raspberry Pi 5 + AI HAT+. TensorRT is not used: it runs only on NVIDIA GPUs/Jetson, not on the Hailo-8.
 Compile ONNX with the Hailo Dataflow Compiler on x86 Linux (Colab); compilation runs there, not on the Pi or Mac.
-Tracking: BoT-SORT/ByteTrack → re-ID gallery for re-entry → MOT eval. The current Python demo uses Ultralytics weights; Hailo runtime integration and device FPS are not measured yet.
+Tracking: BoT-SORT/ByteTrack → re-ID gallery for re-entry → MOT eval. The current Python pipeline supports Ultralytics weights or compiled Hailo detectors; measured scopes and limits are recorded below.
 
 Fara output is exactly `frame,id,left,top,width,height` (six columns, nothing else: no confidence, no extra fields, no option to add them); organisers confirmed only these six are read. Output uses 1-based frames and two decimal places for boxes. Boxes are clipped to each frame; empty boxes are omitted. Track count is unrestricted.
 
@@ -105,7 +105,7 @@ scores = bf.score(buf.stack(), boxes)  # xyxy pixels, float32 probabilities
 ## One-command pipeline and radar backup
 
 [run_pipeline.py](scripts/run_pipeline.py) runs video decoding, YOLO detection,
-camera stabilization, sky ID recovery and six-column MOT writing in one command.
+optional camera stabilization, sky ID recovery and six-column MOT writing in one command.
 Use an existing detector checkpoint; this command performs inference only.
 
 ```bash
@@ -131,7 +131,7 @@ NPZ cache with its original video:
 python scripts/run_pipeline.py --source "$VIDEO" --cache "$DETECTION_CACHE" --out runs/backup/tracks.txt --demo runs/backup/radar.mp4
 ```
 
-The radar shows current camera bounds in sky coordinates, observed active IDs as
+The radar shows the image view (or stabilized sky coordinates with camera correction on), observed active IDs as
 dots and lost tracker predictions as hollow rings. Lost predictions never create
 output boxes. The MP4 is an offline backup, without audio. `--max-frames 150` makes
 an explicitly partial preview. A JSON sidecar records processed frames, enabled
@@ -173,8 +173,12 @@ COCO HEF with every class enabled mixes object categories in the class-agnostic
 sky tracker and does not demonstrate drone accuracy. Native HEF NMS can already
 suppress scores below its compiled threshold; host filtering cannot recover them.
 
-The adapter uses synchronous HailoRT inference with finite 10-second stream
-timeouts. Throughput is reported for the complete decode/detection/stabilization/
+The adapter uses four bounded asynchronous HailoRT requests by default and
+consumes completed frames in source order. `--hailo-inflight 1..16` controls
+queue capacity; `--hailo-sync` selects the measured serial diagnostic path.
+Input/output buffers stay owned until their ordered consumer is finished, and
+outstanding jobs are fenced before device release. All stream/completion waits
+have finite 10-second deadlines. Throughput is reported for the complete decode/detection/stabilization/
 tracking/output loop, plus CNN/cloud/MP4 encoding when enabled; HEF configuration
 and model load are excluded. CNN/cloud stay disabled unless explicitly requested.
 Use the shared Pi benchmark lock and coordinate hardware access before measuring.
@@ -193,3 +197,35 @@ Tests: [test_hailo_detect.py](tests/test_hailo_detect.py) and
 The existing HailoRT Python library is MIT licensed; no GStreamer code is used.
 Checked sources: [HailoRT 4.23 API](https://github.com/hailo-ai/hailort/blob/v4.23.0/hailort/libhailort/bindings/python/platform/hailo_platform/pyhailort/pyhailort.py)
 and [license](https://github.com/hailo-ai/hailort/blob/v4.23.0/hailort/LICENSE).
+
+Hailo stage diagnostics in the JSON sidecar separate frame reads, detector,
+stabilization, optional CNN, tracking, writes and rendering. Asynchronous detector
+completion latency overlaps other work, so stage times must not be summed as
+frame processing time. End-to-end frame latency includes the ordered queue;
+throughput can exceed30 FPS while four queued frames produce roughly100ms latency.
+
+The default `--decoder auto` retains OpenCV for all backends. Explicit
+`--decoder ffmpeg` uses an owned, full-resolution BGR pipe without scaling source
+coordinates. It is a comparison option: the tested FFmpeg output changes downstream
+identity assignments, so its throughput must not be promoted without its separate
+accuracy score. Short previews close their owned pipe before waiting for FFmpeg,
+avoiding a blocked decoder flush; malformed partial frames raise an error.
+
+Radar recording defaults to maximum720px height after all detection, CNN,
+stabilization, tracking and source-coordinate overlays. `--demo-height 0` keeps
+full resolution. Changing recording dimensions never rescales MOT coordinates.
+A recorded backup needs no graphical desktop; this command does not open a window.
+
+Camera correction is explicit: `--camera-correction off` is the default, matching
+the shared ID-layer decision; `on` enables CameraMotion for fresh inference or
+uses cached transforms for replay. Off bypasses CameraMotion and sends identity
+transforms with `blind=False`. The actual custom-HEF medium A/B supports this
+existing default: off IDF1 0.956802 versus on 0.830409, with the same frozen HEF,
+thresholds and tracker configuration. This is evaluation, not a per-video setting.
+The sidecar records the selected mode; recorded radar labels IMAGE or SKY accordingly.
+
+Historical cloud A/B/C scores (pooled0.721/0.633/0.633) used cached CameraMotion
+transforms, i.e. correction **on**. `eval_cloud.py` still uses those transforms;
+`eval_idlayer.py` now defaults off, so add `--camera-correction on` when comparing
+that evaluator with the frozen cloud report. Do not mix current off-default scores
+with that earlier on-mode ablation.

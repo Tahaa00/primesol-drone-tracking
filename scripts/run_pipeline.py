@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from primesol.branchfilter import FrameBuffer
 from primesol.skytrack import SkyTracker, TrackerConfig
 from primesol.stabilize import CameraMotion
+from primesol.video_stream import VideoFrames
 from eval_idlayer import load_cache
 
 
@@ -27,7 +28,7 @@ def color(identity):
     return tuple(int(v * 255) for v in colorsys.hsv_to_rgb(identity * .61803398875 % 1, .7, 1)[::-1])
 
 
-def overlay(frame, tracks, tracker, transform):
+def overlay(frame, tracks, tracker, transform, camera_correction="on"):
     """Draw observed boxes and a sky-coordinate mini-map; never invent boxes."""
     image = frame.copy()
     h, w = image.shape[:2]
@@ -53,21 +54,30 @@ def overlay(frame, tracks, tracker, transform):
         point = tuple(project(track.x[:2]))
         cv2.circle(radar, point, 4, color(track.id), -1 if track.status == 'active' else 1)
         cv2.putText(radar, str(track.id), (point[0]+5, point[1]), cv2.FONT_HERSHEY_SIMPLEX, .35, color(track.id), 1)
-    cv2.putText(radar, 'SKY RADAR | dots: seen / rings: lost', (5, 15), cv2.FONT_HERSHEY_SIMPLEX, .32, (230,230,230), 1)
+    cv2.putText(radar, ('SKY' if camera_correction == 'on' else 'IMAGE') + ' RADAR | dots: seen / rings: lost', (5, 15), cv2.FONT_HERSHEY_SIMPLEX, .32, (230,230,230), 1)
     # Rings are tracker predictions, never additional detections or output rows.
     image[h-rh:h, w-rw:w] = radar
     return image
 
 
 def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=None, cnn_threshold=None,
-                 cloud_enabled=False, demo=None, device='cpu', imgsz=832, max_frames=0):
+                 cloud_enabled=False, demo=None, device='cpu', imgsz=832, max_frames=0, decoder='auto', demo_height=720, camera_correction='off'):
     source, output = Path(source), Path(output)
     if source.resolve() == output.resolve() or (demo and Path(demo).resolve() in (source.resolve(), output.resolve())):
         raise ValueError('Source, MOT output and demo must have different paths')
     if sum(value is not None for value in (model, cache, detector)) != 1:
         raise ValueError('Provide exactly one YOLO model, Hailo detector or detection cache')
+    if demo_height < 0:
+        raise ValueError('demo-height must be nonnegative')
+    if camera_correction not in ('on','off'):
+        raise ValueError('camera-correction must be on or off')
     if cnn is not None and (cnn_threshold is None or not 0 <= cnn_threshold <= 1):
         raise ValueError('CNN requires a valid frozen validation threshold')
+    if decoder not in ('auto','opencv','ffmpeg'):
+        raise ValueError('Unsupported video decoder')
+    # Preserve the established pixel/decode path. FFmpeg remains explicit:
+    # its alternative color conversion can change later re-entry assignments.
+    decoder = 'opencv' if decoder == 'auto' else decoder
     data = load_cache(Path(cache)) if cache else None
     cap = cv2.VideoCapture(str(source))
     if not cap.isOpened():
@@ -90,7 +100,8 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
         cloud = CloudReentryTerm(fps, width, height)
         cfg.reentry_terms = [cloud]
     tracker = SkyTracker(fps, width, height, cfg)
-    motion, buffer = CameraMotion(fps=fps), FrameBuffer()
+    motion = CameraMotion(fps=fps) if camera_correction == 'on' else None
+    buffer = FrameBuffer()
     cached = {}
     if data is not None:
         for index in np.unique(data['frame_index']):
@@ -99,27 +110,32 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = output.with_name(output.name + '.partial')
     writer, demo_temp = None, None
+    render_height = max(2,(min(height,demo_height) if demo_height else height)//2*2)
+    render_width = max(2,round(width*render_height/height/2)*2)
     rows, identities, frame_num, capped, rejected = 0, set(), 0, 0, 0
     frame_times = []
     stage_times = {key: [] for key in ('decode','detector','stabilize','cnn','track','write','render')}
     start = time.perf_counter()
+    resources = ExitStack()
     try:
+        frames = resources.enter_context(VideoFrames(cap, source, width, height, decoder, max_frames))
+        packets = detector.stream(frames,threshold=cfg.lo) if detector is not None and hasattr(detector,'stream') else frames
+        if hasattr(packets,'close'):
+            resources.callback(packets.close)
         if demo:
             demo = Path(demo)
             demo.parent.mkdir(parents=True, exist_ok=True)
             demo_temp = demo.with_name(demo.stem + '.partial.mp4')
-            writer = cv2.VideoWriter(str(demo_temp), cv2.VideoWriter_fourcc(*'mp4v'), fps, (width, height))
+            writer = cv2.VideoWriter(str(demo_temp), cv2.VideoWriter_fourcc(*'mp4v'), fps, (render_width, render_height))
             if not writer.isOpened():
                 raise ValueError('Cannot open demo video writer')
         with temporary.open('w') as handle:
-            while not max_frames or frame_num < max_frames:
-                frame_start = time.perf_counter()
-                ok, image = cap.read()
-                if not ok:
-                    break
+            for packet in packets:
+                frame_start = packet.started
+                image = packet.image
                 frame_num += 1
                 stages = dict.fromkeys(stage_times, 0.0)
-                stages['decode'] = (time.perf_counter() - frame_start) * 1000
+                stages['decode'] = (packet.decoded - packet.started) * 1000
                 if image.shape[:2] != (height, width):
                     raise ValueError('Video dimensions changed during decoding')
                 if data is None:
@@ -127,7 +143,7 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
                     if detector is not None:
                         # Native adapter retains classes for diagnostics; the existing
                         # single-target SkyTracker consumes xyxy + confidence only.
-                        detected = np.asarray(detector.detect(image, threshold=cfg.lo))
+                        detected = np.asarray(packet.detections if packet.detections is not None else detector.detect(image, threshold=cfg.lo))
                         if detected.ndim != 2 or detected.shape[1] != 6 or not np.isfinite(detected).all():
                             raise ValueError('Hailo detector must return finite Nx6 xyxy,score,class rows')
                         dets = detected[:, :5]
@@ -135,15 +151,18 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
                         result = model.predict(image, imgsz=imgsz, conf=cfg.lo, device=device, classes=[0], verbose=False)[0]
                         boxes = result.boxes
                         dets = np.column_stack((boxes.xyxy.cpu().numpy(), boxes.conf.cpu().numpy())) if boxes is not None else np.empty((0, 5))
-                    stages['detector'] = (time.perf_counter() - stage_start) * 1000
+                    stages['detector'] = packet.detector_ms if packet.detections is not None else (time.perf_counter() - stage_start) * 1000
                     stage_start = time.perf_counter()
-                    transform, blind, _ = motion.update(image, det_boxes_xyxy=dets[:, :4])
-                    stages['stabilize'] = (time.perf_counter() - stage_start) * 1000
+                    if motion is not None:
+                        transform, blind, _ = motion.update(image, det_boxes_xyxy=dets[:, :4])
+                        stages['stabilize'] = (time.perf_counter() - stage_start) * 1000
+                    else:
+                        transform, blind = np.eye(3)[:2], False
                 else:
                     if frame_num > len(data['frames']):
                         raise ValueError('Video is longer than detection cache')
                     dets = cached.get(frame_num, np.empty((0, 5)))
-                    transform, blind = data['T'][frame_num-1], bool(data['blind'][frame_num-1])
+                    transform, blind = (data['T'][frame_num-1], bool(data['blind'][frame_num-1])) if camera_correction == 'on' else (np.eye(3)[:2],False)
                 if cnn is not None:
                     stage_start = time.perf_counter()
                     buffer.push(cv2.cvtColor(image, cv2.COLOR_BGR2GRAY))
@@ -168,7 +187,10 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
                 stages['write'] = (time.perf_counter() - stage_start) * 1000
                 if writer:
                     stage_start = time.perf_counter()
-                    writer.write(overlay(image, tracks, tracker, transform))
+                    annotated = overlay(image, tracks, tracker, transform, camera_correction)
+                    if (render_width,render_height) != (width,height):
+                        annotated = cv2.resize(annotated,(render_width,render_height),interpolation=cv2.INTER_AREA)
+                    writer.write(annotated)
                     stages['render'] = (time.perf_counter() - stage_start) * 1000
                 for key, value in stages.items():
                     stage_times[key].append(value)
@@ -196,6 +218,7 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
         temporary.unlink(missing_ok=True)
         if demo_temp:
             demo_temp.unlink(missing_ok=True)
+        resources.close()
     elapsed = time.perf_counter() - start
     summary = {'frames': frame_num, 'rows': rows, 'predicted_ids': len(identities),
                'seconds': elapsed, 'processing_fps': frame_num / elapsed,
@@ -203,8 +226,11 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
                                     'p95': float(np.percentile(frame_times,95)), 'max': float(np.max(frame_times))},
                'stage_ms': {key: {'mean': float(np.mean(values)), 'p95': float(np.percentile(values,95))}
                             for key,values in stage_times.items()},
+               'decoder': decoder, 'camera_correction': camera_correction, 'demo_size': [render_width,render_height] if demo else None,
+               'latency_scope': 'frame read start through ordered MOT write and optional encode; includes inference/consumer queues',
+               'stage_timing': 'Async detector submit/completion latency overlaps decode and tracking; stages are not additive in async mode.',
                'mode': 'cached replay' if data is not None else 'detector inference',
-               'includes': 'video decode, detection (in inference mode), stabilization (in inference mode), optional CNN/cloud, tracking, MOT write and optional MP4 encode',
+               'includes': 'video decode, detection (in inference mode), stabilization when enabled (in inference mode), optional CNN/cloud, tracking, MOT write and optional MP4 encode',
                'hardware': f'{platform.system()} {platform.machine()}', 'device': 'hailo' if detector is not None else device,
                'detector': detector.metadata() if detector is not None else {'backend': 'cache' if data is not None else 'ultralytics'},
                'cnn_enabled': cnn is not None, 'cnn_rejected': rejected, 'cnn_capped': capped,
@@ -219,6 +245,9 @@ def main(argv=None):
     choice = parser.add_mutually_exclusive_group(required=True)
     choice.add_argument('--weights', help='Local YOLO checkpoint; never trained here')
     choice.add_argument('--hef', help='Pi Hailo HEF with RGB NHWC input and native by-class NMS')
+    parser.add_argument('--hailo-inflight', type=int, default=4, help='Bounded ordered Hailo async requests, 1..16; default 4')
+    parser.add_argument('--hailo-sync', action='store_true', help='Diagnostic serial Hailo inference')
+    parser.add_argument('--decoder', choices=['auto','opencv','ffmpeg'], default='auto', help='auto preserves OpenCV decoding; FFmpeg is an explicit comparison option')
     parser.add_argument('--hailo-class', type=int, action='append', help='Optional HEF class index, repeatable; all classes by default')
     choice.add_argument('--cache', help='Offline detection/transform NPZ matching source exactly')
     parser.add_argument('--out', required=True, help='Six-column MOT output')
@@ -226,12 +255,14 @@ def main(argv=None):
     parser.add_argument('--cnn-card', help='Frozen Fara-val model card beside ONNX by default')
     parser.add_argument('--cloud', action='store_true', help='Experimental cloud; worsened current practice IDF1')
     parser.add_argument('--demo', help='Write annotated radar MP4 backup')
+    parser.add_argument('--camera-correction', choices=['on','off'], default='off', help='CameraMotion correction; off follows the shared default, on restores stabilization')
+    parser.add_argument('--demo-height', type=int, default=720, help='Maximum encoded height after source-coordinate overlay; 0 preserves full resolution')
     parser.add_argument('--device', default='cpu')
     parser.add_argument('--imgsz', type=int, default=832)
     parser.add_argument('--max-frames', type=int, default=0, help='Explicit preview limit; zero means complete video')
     args = parser.parse_args(argv)
-    if args.max_frames < 0 or args.imgsz <= 0:
-        parser.error('max-frames must be nonnegative and imgsz positive')
+    if args.max_frames < 0 or args.imgsz <= 0 or not 1 <= args.hailo_inflight <= 16 or args.demo_height < 0:
+        parser.error('max-frames must be nonnegative, imgsz positive and hailo-inflight within [1,16], demo-height nonnegative')
     try:
         runner, threshold = None, None
         if args.hailo_class is not None and not args.hef:
@@ -251,10 +282,10 @@ def main(argv=None):
             detector = None
             if args.hef:
                 from primesol.hailo_detect import HailoDetector
-                detector = resources.enter_context(HailoDetector(args.hef, classes=args.hailo_class))
+                detector = resources.enter_context(HailoDetector(args.hef, classes=args.hailo_class, inflight=0 if args.hailo_sync else args.hailo_inflight))
             summary = run_pipeline(args.source, args.out, model=model, cache=args.cache, detector=detector, cnn=runner,
                                    cnn_threshold=threshold, cloud_enabled=args.cloud, demo=args.demo,
-                                   device=args.device, imgsz=args.imgsz, max_frames=args.max_frames)
+                                   device=args.device, imgsz=args.imgsz, max_frames=args.max_frames, decoder=args.decoder, demo_height=args.demo_height, camera_correction=args.camera_correction)
     except (ValueError, OSError, RuntimeError) as exc:
         parser.error(str(exc))
     print(json.dumps(summary, indent=2))

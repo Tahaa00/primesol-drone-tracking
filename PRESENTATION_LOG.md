@@ -1,3 +1,10 @@
+## 2026-11-21 15:28 · Complete Pi pipeline runs above video rate · Taha (AI: Codex GPT-6)
+- **What:** Added ordered async Hailo inference, explicit camera mode and a 720p radar backup without changing submitted coordinates.
+- **Why it matters:** The complete custom detector and identity pipeline can process recorded video faster than its 30 FPS source rate.
+- **Proof:** Pi actual default:73.9–83.6FPS across three clips; hard720p backup34.0FPS; pooled IDF1 0.738; sustained recording39.48FPS over126s;295 tests passed.
+- **Slide idea:** Play the hard-video backup beside measured throughput and the six-column identity evidence.
+- **Honest limits:** CNN/cloud off; original64-entry calibration HEF; three practice videos; soft temperature limit appeared in sustained tests.
+
 ## 2026-11-21 15:13 · Integrated the camera-correction benchmark · Taha (AI: Codex GPT-6)
 - **What:** Added the evaluator comparison to the shared Pi and pipeline results.
 - **Why it matters:** The team can reproduce the ground-truth-box comparison and identify which runs used camera correction.
@@ -25,7 +32,7 @@
 - **Proof:** The combined Mac test suite passed 288 tests and skipped four.
 - **Slide idea:** Show the detector benchmark beside the full tracking measurement.
 
-## 2026-11-21 15:20 · Hailo detector reaches the complete tracking pipeline · Taha (AI: Codex GPT-6)
+## 2026-11-21 15:05 · Hailo detector reaches the complete tracking pipeline · Taha (AI: Codex GPT-6)
 - **What:** Added an optional compiled Hailo detector to the existing video, stabilization, identity and radar command.
 - **Why it matters:** Measures the complete custom detector path rather than borrowing an accelerator-only benchmark.
 - **Proof:** Pi 5 + Hailo-8, full medium 713 frames: 17.776 FPS, IDF1 0.830409, MOTA 0.903101, 6 switches; Mac suite 266 passed, 2 skipped.

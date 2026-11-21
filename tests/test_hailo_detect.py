@@ -117,3 +117,87 @@ def test_raw_head_hef_rejected_before_device_open(tmp_path):
     with pytest.raises(ValueError,match='raw YOLO heads'):
         with HailoDetector(hef,runtime=fake_runtime(events,order='NHWC')): pass
     assert not events
+
+
+def async_runtime(events, fail=False):
+    """Complete each pair in reverse order; expose buffer ownership bugs."""
+    runtime=fake_runtime(events)
+    waiting=[]
+    configured_jobs=[]
+    class Job:
+        def __init__(self): self.waited=False
+        def wait(self,timeout): self.waited=True; events.append('job fenced')
+    class Binding:
+        def input(self): return self
+        def output(self,name): return self
+        def set_buffer(self,data): self.data=data
+        def get_buffer(self):
+            # Native per-class output with no batch dimension.
+            score=float(self.data[0,0,0])/255
+            return [[],[],np.array([[.2,.2,.8,.8,score]])]
+    class Configured:
+        def create_bindings(self,**kwargs): return Binding()
+        def wait_for_async_ready(self,**kwargs): pass
+        def run_async(self,bindings,callback):
+            job=Job(); configured_jobs.append(job)
+            waiting.append((callback,job))
+            if len(waiting)==2:
+                pair=list(reversed(waiting)); waiting.clear()
+                for cb,j in pair: cb(completion_info=NS(exception=RuntimeError('async failed') if fail else None))
+            return job
+        def __enter__(self): events.append('async configured'); return self
+        def __exit__(self,*args):
+            assert all(job.waited for job in configured_jobs)
+            events.append('async closed')
+    configured=Configured()
+    class Model:
+        def set_batch_size(self,size): pass
+        def input(self): return self
+        def output(self,name): return self
+        def set_format_type(self,type): pass
+        shape=(3,5,10)
+        def configure(self): return configured
+    class Device:
+        @staticmethod
+        def create_params(): return NS()
+        def __init__(self,*args): pass
+        def __enter__(self): return self
+        def __exit__(self,*args): events.append('device closed')
+        def create_infer_model(self,path): return Model()
+    runtime.VDevice=Device
+    runtime.HailoSchedulingAlgorithm=NS(ROUND_ROBIN='round robin')
+    return runtime
+
+
+def packets(count):
+    from primesol.video_stream import VideoFrame
+    return [VideoFrame(np.full((12,16,3),50+i*30,np.uint8),float(i),float(i)+.01) for i in range(count)]
+
+
+def test_async_out_of_order_callbacks_keep_frame_order_and_scores(tmp_path):
+    hef=tmp_path/'test.hef'; hef.touch(); events=[]
+    with HailoDetector(hef,runtime=async_runtime(events),inflight=2) as detector:
+        frames=list(detector.stream(packets(4)))
+    assert [int(f.image[0,0,0]) for f in frames]==[50,80,110,140]
+    np.testing.assert_allclose([f.detections[0,4] for f in frames],np.array([50,80,110,140])/255)
+    assert all(f.detections[0,5]==2 for f in frames)
+    assert events[-2:]==['async closed','device closed']
+
+
+def test_async_consumer_close_fences_pending_job_before_device_close(tmp_path):
+    hef=tmp_path/'test.hef'; hef.touch(); events=[]
+    with HailoDetector(hef,runtime=async_runtime(events),inflight=2) as detector:
+        stream=detector.stream(packets(4))
+        next(stream)
+        stream.close()
+    assert events.count('job fenced')==2
+    assert events[-2:]==['async closed','device closed']
+
+
+def test_async_callback_error_fences_all_submitted_jobs(tmp_path):
+    hef=tmp_path/'test.hef'; hef.touch(); events=[]
+    with pytest.raises(RuntimeError,match='async failed'):
+        with HailoDetector(hef,runtime=async_runtime(events,fail=True),inflight=2) as detector:
+            list(detector.stream(packets(2)))
+    assert events.count('job fenced')==2
+    assert events[-2:]==['async closed','device closed']
