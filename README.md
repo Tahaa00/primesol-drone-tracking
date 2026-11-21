@@ -15,6 +15,8 @@ Ultralytics uses [AGPL-3.0](https://github.com/ultralytics/ultralytics/blob/main
 
 Start with [AGENTS.md](AGENTS.md). Results: [docs/RESULTS.md](docs/RESULTS.md).
 
+Current detector training run (YOLOv8s, Colab A100): [notebooks/train_yolo_colab_v3.ipynb](notebooks/train_yolo_colab_v3.ipynb), explained for the team in [docs/TRAINING.md](docs/TRAINING.md).
+
 After cloning, turn the commit hook on once: `git config core.hooksPath .githooks` (every commit then needs an entry in `PRESENTATION_LOG.md`, see `AGENTS.md` §1).
 
 Contract tests: [tests/test_mot_format.py](tests/test_mot_format.py). Stack decisions: [docs/DECISIONS.md](docs/DECISIONS.md).

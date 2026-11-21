@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 12:05 · One training notebook for the detector, explained for the team · Waleed (AI: Claude)
+- **What:** one Colab notebook now fine-tunes YOLOv8s at 1024 px on Fara's data plus external and synthetic drone images, then tracks and scores the three practice videos and exports a 576x1024 ONNX for the Hailo-8; `docs/TRAINING.md` explains every setting in plain words.
+- **Why it matters:** the whole team, and Fara, can see exactly what the detector learned from and how it was trained, and the export is already in the shape the Pi needs.
+- **Proof:** CPU smoke test on a tiny fake dataset: all cells ran, a simulated disconnect resumed at the right epoch, ONNX export passed the checker. Repo tests: `python -m pytest -q tests` 24 passed (cloud Linux x86, Python 3.13; no code changed). Real training metrics: not measured yet.
+- **Slide idea:** a table "what the detector saw": Fara data, Pixel frames x3, external sets, synthetic drones, negatives (birds, planes).
+- **Honest limits:** no real-data mAP, tracking scores or Pi FPS yet; YOLO11s (option B) not trained.
 ## 2026-11-21 10:45 · MOT output trimmed to the 6 columns organisers read · Taha (AI: Claude Opus 5.5 review, Codex gpt-6.1-sol)
 - **What:** tracker output is exactly `frame,id,left,top,width,height` (6 columns), as the organisers confirmed only these are read. No confidence, no extra fields, no option to add them.
 - **Why it matters:** our submission file matches exactly what the scorer reads, and our own evaluator now scores 6-column predictions against Fara's 9-column gt (motmetrics' loader silently dropped every row of a 6-column file before).
