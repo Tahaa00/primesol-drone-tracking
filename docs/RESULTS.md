@@ -508,3 +508,11 @@ On Mac arm64, the integrated suite passed all 438 tests with FFmpeg 7.1 and all
 scratch file masking a cache error and a decoder shutdown failure overwriting
 previous outputs. Both now pass. Native Hailo timeout behavior has fake-device
 coverage. These host tests add no Pi speed or tracking measurement.
+
+## 2026-11-21 — L4 one-frame CNN completed and backed up
+
+Hardware: the same NVIDIA L4 Colab, PyTorch 2.14.1+cu130, OpenCV 4.14.0. The separate one-frame run completed 20 epochs, selected epoch 6 by the original validation criterion, and froze its own Fara-val threshold at 0.04738084226846695. Validation AUC 0.9337982769, overall recall 0.9801394785, negative rejection 54.5532646%; sequence-patch recall is 0.9677685950, so the overall target does not guarantee each recording group. The normal corrected trainer passed its CPU-reference export guard at 8.46386e-6; separately recorded training-GPU/CPU drift was 0.000592232. Timed training/export: 2102.652720447 s. No export recovery or retraining was needed.
+
+Both static ONNX exports, card hashes, repeated-current-frame smoke and uint8 repeated-channel calibration were verified. Fresh CUDA-YOLO/CPU-CNN evaluation across 2,599 practice frames is separate from the older Mac cache stream: A TP3230/FP1020/F1 .8234544, G TP3249/FP1302/F1 .7976921, B1 TP3257/FP1427/F1 .7868100. Different .1 versus .05 admission rules prevent treating this as a causal tracking comparison; no threshold tuning occurred.
+
+All model artifacts and the fresh 17-file evaluation were verified in real Drive; final sync at 15:43:48 UTC reported running=False, error=None, 107 verified uploads/updates. A real isolated API restore subsequently returned completed frames [3,1] and ready=True without training, uploads or background threads. Details: [CNN Colab results](CNN_COLAB_RESULTS.md). The [paired F1 Pi report](CNN_F1_PI_AB.md) owns hardware controls and scoring: 500-HEF IDF1 .800330033 off versus .800440105 on, one fewer false positive but identical 405 misses / 9 switches / 12 IDs. Retain CNN off globally; both hardware reports use the explicitly pinned older tracker.

@@ -59,6 +59,18 @@ The existing evaluator's A rule admits YOLO confidence at least 0.1. Its fixed G
 
 Therefore validation-patch rejection must not be presented as practice-video false-alarm improvement. No operating point was tuned on these results. The real Pi paired comparisons below retain exactly the same detector/tracker confidence settings between CNN off and on.
 
+## Fresh Colab detector evaluation
+
+After both trained models completed, the original notebook generated fresh YOLO detections on CUDA and scored CNNs on CPU across all three practice clips (2,599 frames). This is a separate experiment from the provided Mac caches above; neither observation replaces the other. Fresh CUDA detections have different counts from the older cached CPU stream.
+
+- A: **3,230 TP / 1,020 FP / F1 0.8234544296**.
+- Fixed three-frame G: **3,249 TP / 1,302 FP / F1 0.7976921188**.
+- One-frame B1 at its own threshold: **3,257 TP / 1,427 FP / F1 0.7868100012**.
+
+The same admission caveat applies: A uses YOLO confidence at least 0.1, while G/B1 can admit boxes at least 0.05. The experiment does not establish a tracking benefit. The independently repeated Mac-cache B1 result was **3,261 TP / 1,451 FP / F1 0.7851209823**, on that original cache stream.
+
+Fresh Colab `results.json` SHA-256 is `ccdf1b9b98ee5db104ed9402e653411b873103d2c23477d6d4ce3bae160565ba`. All 17 cache/score/report artifacts were retrieved for verification. Final Drive sync completed at **2026-11-21 15:43:48 UTC**, reporting `running=False`, `error=None`, and 107 verified uploads/updates. Both model sets and the complete evaluation are backed up; no training on the Mac occurred.
+
 ## Paired Raspberry Pi evaluation
 
 All six controlled CNN-on runs completed on Raspberry Pi 5 + Hailo-8: three practice clips for each of the two pre-existing detector HEFs, each paired with its corresponding independently rescored CNN-off output. The 64-entry and 500-entry HEFs remain separate experiments; CNN effect must not be inferred from switching HEFs.
@@ -69,7 +81,25 @@ Frozen controls: same source videos and staged pipeline, camera correction off, 
 
 ## One-frame ablation and verification
 
-The one-frame model remains in the original Colab training sequence with its own Fara-validation threshold. Final metrics and practice comparison are pending; no three-frame threshold will be reused for it.
+The one-frame model completed its original 20-epoch L4 Colab run and selected epoch **6** by the same predeclared validation criterion. Its separate frozen Fara-validation threshold is **0.04738084226846695**, not the three-frame threshold.
+
+- Validation AUC: **0.933798276895799**.
+- Overall validation-positive recall: **0.980139478471801**.
+- Validation-negative rejection: **54.553264604811%**; hard negatives **27.3324489924831%**.
+- CPU-reference export error: **8.463859558105469e-6**, below the unchanged 1e-4 guard.
+- Training-GPU/CPU drift recorded separately: **0.0005922317504882812**.
+- Measured training/export run duration: **2102.6527204470012 seconds**.
+
+The normal corrected trainer completed without export recovery or retraining. ONNX checks, static `[1,3,64,64]` and `[16,3,64,64]` inputs, frame-count validation and a repeated-current-frame inference smoke passed. The one-frame calibration is uint8 `[500,64,64,3]` with all three channels identical. At inference this ablation repeats the current grayscale frame in all three channels; supplying historical frames would change the experiment.
+
+One-frame artifact SHA-256:
+
+- `model.onnx`: `7f73232220296f58cd83592641dfad96a246f12c6a690bf112fbfc5f315104b9`.
+- `model_batch16.onnx`: `9ab233bc66b3ecd948f9f6f2327cd140e2aaacaa21bef6686ff9b678ace0e5c0`.
+- `best.pt`: `506985ae7a8278c3c65b2593be5c02c60ad02f7c93bf1f2dfc6d6b232618da77`.
+- `model_card.json`: `71e42d6c784202771e7f2bd9e18e5fc434e797d601407bfd5b48f9de3a1d166a`.
+
+Overall validation recall does not guarantee 98% recall on every recording group: one-frame sequence-patch recall is **0.9677685950413223**. Practice tracking comparisons remain separate from these patch metrics. The [separate F1 Pi report](CNN_F1_PI_AB.md) records all six controlled runs using current-frame repetition and this model's own threshold. With the 500-entry HEF, pooled IDF1 changes from **0.8003300330 to 0.8004401045**, solely alongside one fewer false-positive row (487 to 486); misses remain **405**, switches **9**, and predicted IDs **12**. The 64-entry HEF changes from **0.7384275252 to 0.7383552177**. This is no material stable-ID benefit, and the additional CNN CPU work reduces throughput. Retain the global CNN-off configuration; do not select a different setting per video.
 
 The narrow trainer fix and fresh-runtime mining guard pass **413 tests, 4 skipped** on Mac arm64 CPU (5.06 s), including real random-network batch-1/batch-16 exports, simulated GPU score drift, rejection of a genuinely corrupted export, and non-finite score rejection. These tests evaluate/export untrained random networks and do not perform training.
 
@@ -77,4 +107,8 @@ The narrow trainer fix and fresh-runtime mining guard pass **413 tests, 4 skippe
 
 The authorized Drive API helper restores completed F3 and F1 outputs using fixed local filenames, verifies download MD5 and ONNX/card hashes, and installs completion cards last. The notebook skips mining only after both completed model sets pass verification. Missing cards, changed ONNX bytes or missing required artifacts preserve the original full Fara train/validation mining path. The code archive contains the CPU-reference guard fix; its hash and the API-helper pin were refreshed for future sessions while the active one-frame runtime continued using its already loaded files.
 
+A separate real Drive API restoration check downloaded both completed model sets into an isolated temporary directory: restored frames `[3,1]`, both completion checks passed, and the new sync object remained `running=False`. No training, upload, background thread or runtime source change was started; temporary copies were cleaned up. This supplements the mocked corruption/partial-set regression checks.
+
 The paired hardware report uses the frozen staged pre-motion-history tracker. Newer current-main tracking changes are preserved in the repository but were not silently substituted into those paired runs.
+
+Final documentation integration onto main `9ea743d` passed **432 tests, 6 skipped** in **6.24 seconds** on Mac arm64 CPU. The final commit changes reports only; training, model selection and runtime source are preserved.
