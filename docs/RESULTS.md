@@ -523,6 +523,57 @@ Pi5/Hailo8 runtime4.23, cal500/CNNoff/cameraOFF/cloudOFF/OpenCV/async4, exact so
 
 Six older-frozen-source F1 actual-Pi runs: 64 OFF/ON pooledIDF1.738427525/.738355218;500 .800330033/.800440105.500 loses exactly one FP (487→486), misses405/switches9/IDs12 unchanged; ON60.871–71.980FPS. Retain CNNoff globally. [F1 provenance and full metrics](CNN_F1_PI_AB.md); no blind generalization claim.
 
+## 2026-11-21 — Balanced cloud scoring and necessity check
+
+Hardware: hosted Linux x86_64 CPU, AMD EPYC 9V74 80-Core Processor,
+Python 3.12.14, NumPy 2.5.5 / SciPy 1.18.1 / pandas 3.1.1 / motmetrics 1.4.0.
+Detector mAP@50 and end-to-end FPS: **not measured**; these are cached/synthetic
+tracker replays, not Pi inference measurements. Each cohort has 180 cases
+across 12 scenarios and 9.4/18.25/30 FPS. Same-ID return and wrong-reuse counts
+use different event populations; see the [full report](CLOUD_SCORING.md).
+
+Development seeds 0–4, motion weight 0:
+
+| Variant | Mean IDF1 | Pooled IDF1 | Mean MOTA | Switches | Same-ID returns | Wrong reuses | Mean tracker ms | Mean per-run p95 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| off | 0.7684 | 0.7704 | 0.6010 | 27 | 157/180 | 45 | 0.437 | 0.663 |
+| legacy | 0.7302 | 0.7375 | 0.5993 | 89 | 95/180 | 38 | 0.699 | 1.105 |
+| balanced_motion | 0.7553 | 0.7618 | 0.6004 | 43 | 141/180 | 67 | 0.620 | 1.007 |
+| balanced_full | 0.7648 | 0.7686 | 0.6008 | 31 | 153/180 | 50 | 0.615 | 1.006 |
+| kalman_gaussian | 0.7684 | 0.7704 | 0.6010 | 27 | 157/180 | 45 | 0.440 | 0.684 |
+
+Fresh seeds 100–104, motion weight 0:
+
+| Variant | Mean IDF1 | Pooled IDF1 | Mean MOTA | Switches | Same-ID returns | Wrong reuses | Mean tracker ms | Mean per-run p95 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| off | 0.7753 | 0.7737 | 0.6035 | 19 | 161/180 | 37 | 0.417 | 0.644 |
+| legacy | 0.7339 | 0.7385 | 0.6016 | 81 | 100/180 | 56 | 0.664 | 1.066 |
+| balanced_motion | 0.7607 | 0.7636 | 0.6028 | 37 | 143/180 | 65 | 0.582 | 0.949 |
+| balanced_full | 0.7683 | 0.7696 | 0.6032 | 27 | 153/180 | 48 | 0.588 | 0.974 |
+| kalman_gaussian | 0.7753 | 0.7737 | 0.6035 | 19 | 161/180 | 37 | 0.421 | 0.637 |
+
+Fresh seeds repeated at motion weight 2 (not another independent dataset):
+
+| Variant | Mean IDF1 | Pooled IDF1 | Mean MOTA | Switches | Same-ID returns | Wrong reuses | Mean tracker ms | Mean per-run p95 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| off | 0.7753 | 0.7737 | 0.6035 | 19 | 161/180 | 37 | 0.484 | 0.721 |
+| balanced_motion | 0.7607 | 0.7636 | 0.6028 | 37 | 143/180 | 65 | 0.653 | 1.024 |
+| balanced_full | 0.7683 | 0.7696 | 0.6032 | 27 | 153/180 | 48 | 0.657 | 1.014 |
+
+Total: 360 distinct synthetic sequences, 2,340 tracker replays, 360,360 frames.
+On fresh cases full corrected cloud has four IDF1 regressions, zero gains,
+eight fewer same-ID returns, 11 additional wrong reuses and 40.9% more
+mean tracker time than off. Gaussian-control predictions equal off on all
+360 development/fresh cases. All 540 motion-weight-2 predictions match their
+weight-0 counterpart. Keep cloud off; real-cache/GT ablation remains pending.
+All per-run metrics, seeds, prediction hashes and source hashes are in
+[cloud_scoring_results.json](cloud_scoring_results.json).
+
+Verification on this CPU: 131 focused tests passed; integrated-main full
+suite 451 passed / six failed / three skipped. Two failures lack Ultralytics,
+three lack Torch, and the existing cloud timing guard measures 4.023 ms against
+2 ms. Timing failure reproduced before the change. No full-suite-green claim.
+
 ## 2026-11-21 — Optional re-entry appearance rejected for deployment
 
 Hardware: Apple M3 Pro MacBook Pro, 18 GB, Darwin arm64 CPU; OpenCV4.10, four threads. Detection-cache replay only, no end-to-end FPS or mAP measured. Baseline vs short hold cal500: pooled IDF1 .800330/.779643, MOTA .749374/.754381, switches9/8, predicted IDs12/12, FP487/507, same-ID returns4/11 vs5/11. Appearance weight1: IDF1 .708196, MOTA .748818, switches11, IDs14, FP487, returns4/11. Retention60s and growing size gate produce no accuracy change. Frozen baseline retained; 832 and all component/global tables, both grouped directions and limits in [REENTRY_APPEARANCE.md](REENTRY_APPEARANCE.md). No independent identity-labelled extras found. Export raw error .00003618; 78.889ms/crop OpenCV forward; optional cal500 calls29/31/80 vs frozen0/0/0. Host443tests passed6skipped.

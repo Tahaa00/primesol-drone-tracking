@@ -4,6 +4,8 @@
 
 Claim a task here **before** you start. One owner per task. Update when done or blocked.
 
+Cloud scoring and necessity check (Almoez, `task/cloud-scoring`): completed; ready for lead review. Scope: tasks/cloud-scoring.md. Corrected bounded old/new evidence; cloud remains off. AMD EPYC 9V74 hosted CPU: 2,340 synthetic replays / 360,360 frames; fresh off/full returns 161/180 vs 153/180, wrong reuses 37 vs 48, full tracker time +40.9%. Gaussian adds no prediction changes. 131 focused tests passed; integrated-main full suite 451 passed / six environment-performance failures / three skipped. Report: docs/CLOUD_SCORING.md. Real practice caches/GT are on the user's PC; the tested local runner is ready. Only the lead merges.
+
 Crossing motion consistency (Almoez, `task/crossing-motion`): implemented and retested; ready for lead review. Scope remains tasks/crossing-motion.md. AMD EPYC 9V74 Linux x86_64 CPU: 203 targeted tests passed; full suite 404 passed / 3 existing environment-performance failures / 3 skipped. 780 synthetic paired cases: fresh two-drone crossing switches 8→0, dense 533→432; some dense/overtaking runs worsen. Current-main integration base b2b7471; audit PR #22 is merged. Report: docs/CROSSING_MOTION.md. Real-video and Pi A/B pending; no merge/deployment by this task.
 
 Case 2 benchmark (Waleed, `task/case2-benchmark`) — ready for lead review. The shared quick-test replay on Windows Intel Core i5-1145G7 CPU retained 1/11 IDs with BoT-SORT and 5/11 or 6/11 with SkyTracker, camera correction off or on. Seven new tests passed. Scope, setup, and evidence are in [tasks/case2-benchmark.md](../tasks/case2-benchmark.md) and [scripts/case2/README.md](../scripts/case2/README.md).

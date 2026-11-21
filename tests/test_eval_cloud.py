@@ -63,6 +63,11 @@ def test_replay_sets_normalized_pd_every_frame_and_logs_reentry(tmp_path):
     assert len(recovered) == 1
     assert 'new' in dict(json.loads(recovered[0]['cloud_top3_including_new']))
     assert recovered[0]['correct'] == ''  # unknown without GT
+    added = json.loads(recovered[0]['cloud_added_costs'])
+    # Logging must reflect the bounded relative evidence actually used, rather
+    # than the old nonnegative -log(P(old)) diagnostic.
+    assert added and all(-.5 <= value <= .5 for value in added.values())
+    assert any(value < 0 for value in added.values())
 
 
 def test_pd_alignment_rejects_shifted_frames(tmp_path):
@@ -116,6 +121,14 @@ def test_default_replay_does_not_construct_cloud(tmp_path):
     synthetic_cache(cache)
     with patch.object(eval_cloud, 'WeightedCloudTerm', side_effect=AssertionError):
         eval_cloud.replay_cache(cache, tmp_path / 'pred.txt', eval_cloud.TrackerConfig())
+
+
+def test_zero_weight_preserves_baseline_predictions(tmp_path):
+    cache = tmp_path / 'synthetic.npz'
+    synthetic_cache(cache)
+    eval_cloud.replay_cache(cache, tmp_path / 'off.txt', eval_cloud.TrackerConfig(), no_cloud=True)
+    eval_cloud.replay_cache(cache, tmp_path / 'zero.txt', eval_cloud.TrackerConfig(), weight=0)
+    assert (tmp_path / 'off.txt').read_bytes() == (tmp_path / 'zero.txt').read_bytes()
 
 
 def test_disabled_cloud_ignores_stale_map_directory(tmp_path):
