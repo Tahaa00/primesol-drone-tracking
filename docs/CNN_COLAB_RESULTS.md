@@ -47,7 +47,9 @@ PyTorch documents that floating-point results can differ across devices/backends
 
 ## Cached detector-box evaluation
 
-This independent Mac arm64 CPU evaluation reuses the complete 832-pixel YOLO caches for all three practice videos, using the verified original detector checkpoint. It measures boxes, not tracking identity or actual Pi throughput.
+This independent Mac arm64 CPU evaluation reuses the existing complete `eval_branchfilter.py` 832-pixel detection caches for all three practice videos. It does not generate fresh detector predictions and is distinct from the legacy ID-layer caches that lacked a checkpoint hash. It measures boxes, not tracking identity or actual Pi throughput.
+
+Each `dets_<sequence>.npz` manifest records `weights_sha256=7debfded389738715dabaa44f70172808c1088b3c70e8dcd5dd1923ded64a8ae`, matching the verified current detector checkpoint, with `conf=0.05`, `imgsz=832`, `class=0`, `complete=True`, and frame counts 511 / 713 / 1,375. The recorded source-video size and modification time match the supplied files. This is persisted cache-manifest evidence, not a new inference run or a cryptographic source-video hash; that provenance limit remains.
 
 The existing evaluator's A rule admits YOLO confidence at least 0.1. Its fixed G rule admits confidence at least 0.05 with the frozen CNN threshold, while bypassing CNN for YOLO confidence at least 0.5. This admission difference matters:
 
