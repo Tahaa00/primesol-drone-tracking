@@ -1,4 +1,4 @@
-"""MOT metrics (IDF1, MOTA, ID switches) for six/seven/nine-column MOT files.
+"""MOT metrics (IDF1, MOTA, ID switches) for 6-column predictions and 9-column gt files.
 
 python scripts/eval_mot.py --gt data/gt/seq1.txt --pred runs/pred/seq1.txt
 """
