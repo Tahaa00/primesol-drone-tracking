@@ -21,11 +21,11 @@ from synth3d.drone_model import sized_drone
 from synth3d.environment import apply_environment
 from synth3d.labels import visibility_summary
 from synth3d.make_strip import contact_sheet, encode_video, make_previews
-from synth3d.masks import MaskRenderer, fixed_threads, workbench
+from synth3d.masks import fixed_threads, workbench
 from synth3d.preset import DEFAULT_PRESET, load_preset, sample_preset
 from synth3d.preset_paths import preset_shot
 from synth3d.shot import SCENE_DIR, assets_root, checked_name, plan_shot
-from synth3d.shot_render import (hold_until_start, paint, placed_obstacles, shot_camera,
+from synth3d.shot_render import (ShotMaskRenderer, hold_until_start, paint, placed_obstacles, shot_camera,
                                  stub_report, toggle_occluders, traffic_meshes)
 
 
@@ -204,6 +204,7 @@ def render_clip(out, clip, scene, masks, airframes, ffmpeg, startup_s, build_s):
         traffic[track["id"]] = root
     scene.frame_set(1)
     bpy.context.view_layer.update()
+    masks.capture_post_fx = clip["camera_settings"]["rolling_shutter"]
     masks.start_clip(drones, {**traffic, **extras})
     clip_dir = out / "clips" / clip["name"]
     frames = clip_dir / "frames"
@@ -233,6 +234,7 @@ def render_clip(out, clip, scene, masks, airframes, ffmpeg, startup_s, build_s):
     bpy.data.cameras.remove(data)
 
     post_start = perf_counter()
+    lens_occlusion = masks.post_process(clip, frames, boxes)
     if clip["hazards"]["noise"]:
         _noise(ffmpeg, frames, count, clip["hazards"]["noise"], clip["seed"])
     _write_yolo(out / "yolo", clip["name"], frames, boxes, width, height)
@@ -248,7 +250,9 @@ def render_clip(out, clip, scene, masks, airframes, ffmpeg, startup_s, build_s):
     conditions = {**clip, "drones": report, "n_drones": len(drones),
                   "distractor_tracks": [{k: v for k, v in track.items() if k != "positions"}
                                         for track in clip["distractor_tracks"]],
-                  "factor_status": stub_report(clip, applied_env, missing, preview=clip["preview"]),
+                  "factor_status": stub_report(clip, applied_env, missing, preview=clip["preview"],
+                                               post_fx_done=True),
+                  "lens_occlusion": lens_occlusion,
                   "visible_fraction_stats": stats, "hidden_intervals": intervals,
                   "setup_s": setup_s, "s_per_frame": per_frame,
                   "timing": {"setup_s": setup_s, "base_build_s": build_s, "s_per_frame": per_frame,
@@ -285,7 +289,7 @@ def render_run(out, clips, assets, start, build_s):
     temp = out / f"_masks_{uuid4().hex[:8]}"
     temp.mkdir()
     try:
-        masks = MaskRenderer(scene, temp)
+        masks = ShotMaskRenderer(scene, temp)
         for i, clip in enumerate(clips):
             elapsed += render_clip(out, clip, scene, masks, airframes, ffmpeg,
                                    time() - start if i == 0 else 0, build_s if i == 0 else 0)

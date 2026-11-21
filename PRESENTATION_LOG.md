@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 19:30 · 3D shots now test rain, fog, lens dirt and rolling shutter · Marc-Antoine (AI: Codex gpt-6.2-sol, Claude Sonnet 5.5 review)
+- **What:** shot fields env.rain/fog/wind/clouds now drive the shared weather backend, lens dirt and raindrops and rolling shutter are applied to the frames (boxes re-derived from the warped visible masks), and the object-ID mask no longer collides above 2048 occluders.
+- **Why it matters:** the tracker can be tested under weather and camera hazards with labels that stay correct (track and monitor in bad conditions).
+- **Proof:** 81+ synth3d tests pass (85 incl. a 3000-occluder float16 round trip); EEVEE smoke with rain 0.6 and fog 0.3: 2 clips, check_labels OK, visible fractions unchanged (house min 0.00, crossing 0.97/1.00); full suite: 273 passed, 1 skipped, 9 warnings in 67.90s (0:01:07).
+- **Slide idea:** same shot at rain 0, 0.5, 1 side by side.
+- **Honest limits:** rolling-shutter shear is under 0.1 px at our drone speeds, so it is verified by test, not visually; not yet re-rendered on the forest world.
 ## 2026-11-21 18:25 · Detailed 3D forest world as a fixed base for drone shots · Marc-Antoine (AI: Codex gpt-6.2-sol, Claude Sonnet/Fable/Opus 5.5, Gemini via agy)
 - **What:** one Blender 5.2 world, built headless by script: 200 x 200 m Central-European forest (beech, spruce, pine, birch, oak, snags, ferns, bilberry, logs, rocks, hunting stand, hut), 6 ground cameras at 1.6 m, weather presets (noon, overcast, dusk, golden hour, fog, rain) and a manifest with every object's occlusion class (opaque / see-through / ground).
 - **Why it matters:** gives repeatable forest scenes where drones hide behind trunks or show through leaf gaps, with exact per-object ID masks, for tracking and monitoring tests and false-alarm checks.

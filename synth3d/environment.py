@@ -1,14 +1,12 @@
-"""Apply a shot's lighting, with a small fallback for the stand-in village."""
+"""Apply shot lighting and weather through the shared world backend."""
 
 from contextlib import contextmanager
 from importlib import import_module
 from math import cos, radians, sin
-import os
 from pathlib import Path
+import re
 
-import bpy
-from mathutils import Vector
-
+from synth3d.shot_schema import _environment
 from synth3d.shotpath import number
 
 
@@ -18,55 +16,102 @@ PRESETS = {
     "overcast": ("farmland_overcast", .85, 45, .3, (.92, .96, 1), 40),
     "dusk": ("belfast_sunset", .75, 8, 1.2, (1, .58, .3), 1.2),
 }
+_VILLAGE_TREE = re.compile(r"tree_\d+")
 
 
 def _world_environment():
     try:
         return import_module("synth3d.world.environment")
-    except ModuleNotFoundError as exc:
-        if exc.name not in {"synth3d.world", "synth3d.world.environment"}:
-            raise
+    except ImportError:
         return None
+
+
+def _world_options(params):
+    options = dict(params)
+    options.setdefault("preset", options.pop("time_of_day", "noon"))
+    for alias, key in (("sun_elev", "sun_elevation_deg"), ("rain", "rain_intensity"),
+                       ("wind", "wind_sway_deg"), ("tree_sway", "wind_sway_deg"),
+                       ("fog", "fog_density"), ("haze", "fog_density")):
+        if alias in options:
+            value = options.pop(alias)
+            options.setdefault(key, value * .05 if key == "fog_density" else value)
+    if "sun_elevation_deg" in options:
+        options.setdefault("sun_from_hdri", False)
+    sky = options.pop("sky", "auto")
+    if sky == "procedural":
+        options["sky"] = "nishita"
+    elif sky != "auto":
+        options["sky"] = sky
+    elif options.keys() & {"hdri_name", "hdri_strength", "hdri_rotation_deg"}:
+        options["sky"] = "hdri"
+    return options
+
+
+@contextmanager
+def _scene_inputs(scene):
+    # The world sway driver recognizes forest trunk/crown names. Let it sway
+    # the village tree's whole group around the root at ground level.
+    names = []
+    daylight = scene.objects.get("Daylight")
+    hidden = daylight.hide_render if daylight else None
+    for obj in scene.objects:
+        if obj.type == 'EMPTY' and _VILLAGE_TREE.fullmatch(obj.name):
+            name = obj.name
+            wind_name = f"{name}_crown"
+            if scene.objects.get(wind_name) is None and scene.objects.get(f"{name}_trunk") is None:
+                names.append((obj, name))
+    try:
+        if daylight:
+            daylight.hide_render = True
+        for obj, name in names:
+            obj.name = f"{name}_crown"
+        yield
+    finally:
+        for obj, name in names:
+            obj.name = name
+        if daylight:
+            daylight.hide_render = hidden
 
 
 @contextmanager
 def apply_environment(scene, params, assets):
-    """Yield the effective settings for a clip with an explicit env block."""
-    if not params:
+    """Yield JSON-ready resolved settings and status for the requested fields."""
+    params = _environment(params)
+    if not params.keys() - {"exposure"}:
         yield None
         return
-    options = dict(params)
-    options.pop("exposure", None)  # Applied to RGB in the renderer.
-    if "time_of_day" in options:
-        options.setdefault("preset", options.pop("time_of_day"))
-    if not options:
-        yield None
-        return
-    if "sun_elev" in options:
-        options.setdefault("sun_elevation_deg", options.pop("sun_elev"))
-    if "sun_elevation_deg" in options:
-        options.setdefault("sun_from_hdri", False)
-    if "haze" in options:
-        options.setdefault("fog", options.pop("haze"))
-    if "fog" in options:
-        fog = number(options.pop("fog"), "env.fog", 0)
-        if fog > 1:
-            raise ValueError("env.fog must be within [0, 1]")
-        options.setdefault("fog_density", .05 * fog)
+    options = _world_options(params)
     module = _world_environment()
     if module is not None:
-        # The world asset locator reads this environment variable lazily.
         if assets is not None:
-            os.environ["PRIMESOL_ASSETS"] = str(assets)
-        applied = module.apply_environment(scene, **options)
-        yield {"backend": "world", "settings": applied}
+            module.common.set_assets(assets)
+        # The renderer has already combined the shot and camera-hazard exposure.
+        view = scene.view_settings
+        exposure = view.exposure
+        hazard_exposure = exposure - params.get("exposure", 0)
+        try:
+            with _scene_inputs(scene):
+                applied = module.apply_environment(scene, camera=scene.camera, **options)
+                view.exposure += hazard_exposure
+                yield {"backend": "world", "settings": applied,
+                       "status": dict.fromkeys(params, "done")}
+        finally:
+            view.exposure = exposure
         return
     with _lighting(scene, options, assets) as applied:
-        yield applied
+        aliases = {"sun_elev": "sun_elevation_deg", "time_of_day": "preset"}
+        supported = applied["settings"].keys() | {"preset", "sky", "exposure"}
+        status = {key: "done" if aliases.get(key, key) in supported else "stub" for key in params}
+        ignored = sorted(key for key in status if status[key] == "stub")
+        yield {**applied, "settings": {**applied["settings"], "exposure": params.get("exposure", 0)},
+               "status": status, "ignored": ignored}
 
 
 @contextmanager
 def _lighting(scene, options, assets):
+    import bpy
+    from mathutils import Vector
+
     preset = options.get("preset", "noon")
     if not isinstance(preset, str) or preset not in PRESETS:
         raise ValueError(f"Unknown fallback environment preset {preset!r}")
@@ -89,7 +134,7 @@ def _lighting(scene, options, assets):
     filename = f"{hdri}_2k.exr"
     path = assets / f"ph_hdri_{hdri}" / filename if assets else None
     image = next((img for img in bpy.data.images if img.packed_file and Path(img.filepath).name == filename), None)
-    if options.get("sky") == "procedural":
+    if options.get("sky") == "nishita":
         image = None
     elif image is None and path and path.is_file():
         image = bpy.data.images.load(str(path), check_existing=True)
@@ -131,9 +176,8 @@ def _lighting(scene, options, assets):
         scene.collection.objects.link(sun)
         for obj, _ in suns:
             obj.hide_render = True
-        ignored = sorted(options.keys() - settings.keys() - {"preset", "sky"})
         yield {"backend": "stand_in", "preset": preset, "settings": settings,
-               "sky": "hdri" if image is not None else "procedural", "ignored": ignored}
+               "sky": "hdri" if image is not None else "procedural"}
     finally:
         scene.world = original_world
         for obj, hidden in suns:

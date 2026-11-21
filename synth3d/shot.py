@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 from time import perf_counter, time
 from uuid import uuid4
 
@@ -140,9 +141,10 @@ def main(argv=None):
             job.write_text(json.dumps({"out": str(out), "assets_root": str(assets) if assets else None,
                                        "clips": clips, "build_s": build_s, "launch_time": time()}),
                            encoding="utf-8")
+            env = {**os.environ, "SYNTH3D_POST_FX_PYTHON": sys.executable}
             subprocess.run([blender, "-b", str(blend), "-t", "8", "--python-exit-code", "1",
                             "--python", str(PACKAGE / "make_scene.py"), "--", "--job", str(job)],
-                           check=True)
+                           check=True, env=env)
         finally:
             job.unlink(missing_ok=True)
     except (ValueError, OSError, subprocess.SubprocessError, ImportError) as exc:

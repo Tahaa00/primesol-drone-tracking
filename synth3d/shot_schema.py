@@ -12,7 +12,10 @@ WINGSPANS = {"x500": .64, "cf2": .11, "mavic": .38, "fpv": .29, "hex": 1.18}
 MOVES = ("crossing", "behind_hut", "through_crown", "exit_reenter", "hover", "orbit")
 BIRD_SIZES = {"sparrow": .22, "pigeon": .55, "gull": 1.05}
 CAMERA = {"spot": "cam_street", "fov": None, "height": None, "pan": 0, "tilt": 0,
-          "resolution": None, "fps": 24, "duration": 4}
+          "resolution": None, "fps": 24, "duration": 4, "lens_dirt": None,
+          "lens_drops": None, "rolling_shutter": None, "readout_ms": 20}
+LENS_ALIASES = {"lens_dirt": "lens_dirt", "lens_drops": "lens_rain_drops",
+                "rolling_shutter": "rolling_shutter"}
 DRONE_ALIASES = {"airframe": "model", "size": "wingspan_m", "color": "colour",
                  "color_variation": "colour_variation"}
 DRONE = {"id": None, "model": None, "colour": None, "colour_variation": 0,
@@ -24,7 +27,8 @@ OBSTACLE = {"id": None, "kind": "pole", "x": 0, "y": 15, "height": None}
 ENV = dict.fromkeys(("preset", "sky", "hdri_name", "hdri_strength", "hdri_rotation_deg",
                      "sun_elev", "sun_elevation_deg", "sun_azimuth_deg", "sun_strength",
                      "sun_color", "sun_angle_deg", "sun_from_hdri", "time_of_day", "clouds",
-                     "fog", "fog_density", "haze", "wind", "tree_sway", "exposure"))
+                     "fog", "fog_density", "haze", "rain", "rain_intensity",
+                     "wind", "tree_sway", "wind_sway_deg", "wind_freq_hz", "exposure"))
 HAZARDS = {"shake": 0, "motion_blur": True, "shutter": .45, "lens_dirt": 0,
            "lens_rain_drops": 0, "exposure": 0, "noise": 0, "rolling_shutter": False}
 
@@ -268,6 +272,12 @@ def normalize_shot(raw):
         hazards[key] = _bounds(hazards[key], f"hazards.{key}", 0, 1)
     hazards["shake"] = _bounds(hazards["shake"], "hazards.shake", 0)
     hazards["exposure"] = _bounds(hazards["exposure"], "hazards.exposure", -32, 32)
+    for key, alias in LENS_ALIASES.items():
+        value = camera[key] if camera[key] is not None else hazards[alias]
+        camera[key] = (_bool(value, f"camera.{key}") if key == "rolling_shutter"
+                       else _bounds(value, f"camera.{key}", 0, 1))
+        hazards[alias] = camera[key]
+    camera["readout_ms"] = _bounds(camera["readout_ms"], "camera.readout_ms", 0)
     shot["hazards"] = hazards
     return shot
 
@@ -302,21 +312,21 @@ def _distractors(value):
 def _environment(value):
     env = _mapping(value, ENV, "env")
     env = {key: value for key, value in env.items() if value is not None}
-    for key in ("preset", "hdri_name"):
+    for key in ("preset", "time_of_day", "hdri_name"):
         if key in env:
             _name(env[key], f"env.{key}")
-    if "time_of_day" in env:
-        _choice(env["time_of_day"], ("noon", "overcast", "dusk"), "env.time_of_day")
     if "sky" in env:
-        _choice(env["sky"], ("auto", "hdri", "procedural"), "env.sky")
+        _choice(env["sky"], ("auto", "hdri", "procedural", "nishita"), "env.sky")
     if "sun_from_hdri" in env:
         _bool(env["sun_from_hdri"], "env.sun_from_hdri")
     if "sun_color" in env:
         env["sun_color"] = _rgb(env["sun_color"], "env.sun_color")
     limits = {"sun_elev": (-90, 90), "sun_elevation_deg": (-90, 90), "sun_angle_deg": (0, 180),
-              "hdri_strength": (0, None), "sun_strength": (0, None), "fog_density": (0, None),
-              "fog": (0, 1), "haze": (0, 1), "clouds": (0, 1), "wind": (0, None),
-              "tree_sway": (0, None), "exposure": (-32, 32), "sun_azimuth_deg": (None, None),
+              "hdri_strength": (0, None), "sun_strength": (0, None), "fog_density": (0, .05),
+              "fog": (0, 1), "haze": (0, 1), "clouds": (0, 1), "rain": (0, 1),
+              "rain_intensity": (0, 1), "wind": (0, None), "tree_sway": (0, None),
+              "wind_sway_deg": (0, None), "wind_freq_hz": (0, None),
+              "exposure": (-32, 32), "sun_azimuth_deg": (None, None),
               "hdri_rotation_deg": (None, None)}
     for key in limits.keys() & env.keys():
         env[key] = _bounds(env[key], f"env.{key}", *limits[key])

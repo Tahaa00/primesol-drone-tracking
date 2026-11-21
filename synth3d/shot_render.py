@@ -1,14 +1,61 @@
 """Render-only shot factors. Masks reuse the animated camera and occluders."""
 
+import json
 import math
+import os
+from pathlib import Path
 from random import Random
+import shutil
+import subprocess
 
 import bpy
 from bpy_extras.anim_utils import action_get_channelbag_for_slot
 from mathutils import Matrix, Quaternion, Vector
+import numpy as np
 
 from synth3d.build_base_scene import box, mesh
 from synth3d.drone_model import _material
+from synth3d.labels import Box
+from synth3d.masks import MaskRenderer
+from synth3d.shot_schema import LENS_ALIASES
+
+
+class ShotMaskRenderer(MaskRenderer):
+    """Save cropped visible masks for the RGB post pass when rolling shutter is active."""
+
+    capture_post_fx = False
+
+    def _visible_pixels(self, windows, width, height, frame):
+        visible = super()._visible_pixels(windows, width, height, frame)
+        if self.capture_post_fx:
+            payload = {}
+            for track_id, code in self.ids.items():
+                y, x = np.nonzero(visible == code)
+                if x.size:
+                    left, top = int(x.min()), int(y.min())
+                    payload[f"xy_{track_id}"] = (left, top)
+                    payload[str(track_id)] = visible[top:y.max() + 1, left:x.max() + 1] == code
+            np.savez_compressed(self.directory / f"{frame:06d}.npz", **payload)
+        return visible
+
+    def post_process(self, clip, frames, boxes):
+        camera = clip["camera_settings"]
+        if not (camera["lens_dirt"] or camera["lens_drops"] or self.capture_post_fx):
+            return []
+        interpreter = os.environ.get("SYNTH3D_POST_FX_PYTHON") or shutil.which("python3") or shutil.which("python")
+        if not interpreter:
+            raise ValueError("Lens effects and rolling shutter require Python with numpy and opencv-python")
+        job = self.directory / "post_fx.json"
+        job.write_text(json.dumps({
+            "camera": camera, "seed": clip["seed"], "step_s": clip["sample_step_s"], "frames": str(frames),
+            "boxes": {frame: [vars(box) for box in items] for frame, items in boxes.items()},
+            "masks": str(self.directory) if self.capture_post_fx else None,
+        }), encoding="utf-8")
+        subprocess.run([interpreter, "-m", "synth3d.post_fx", str(job.resolve())],
+                       cwd=Path(__file__).resolve().parents[1], check=True)
+        result = json.loads(job.read_text(encoding="utf-8"))
+        boxes.update({int(frame): [Box(**box) for box in items] for frame, items in result["boxes"].items()})
+        return result["lens_occlusion"]
 
 
 def shot_camera(scene, clip):
@@ -166,10 +213,11 @@ def toggle_occluders(scene, toggles):
     return previous, sorted(toggles.keys() - matched)
 
 
-def stub_report(clip, applied_env, missing, *, preview):
+def stub_report(clip, applied_env, missing, *, preview, post_fx_done=False):
     stub = {f"rain.{field}": "stub" for field in clip["rain"]}
-    stub.update({f"hazards.{field}": "stub" for field in
-                 ("lens_dirt", "lens_rain_drops", "rolling_shutter")})
+    status = "done" if post_fx_done else "stub"
+    stub.update({f"camera.{field}": status for field in (*LENS_ALIASES, "readout_ms")})
+    stub.update({f"hazards.{field}": status for field in LENS_ALIASES.values()})
     if preview and clip["hazards"]["motion_blur"]:
         stub["hazards.motion_blur"] = "stub"
         stub["hazards.shutter"] = "stub"

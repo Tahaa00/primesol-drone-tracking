@@ -112,24 +112,24 @@ lighting and skips motion blur, so evaluate lighting and blur in a full render.
 | `distractors.flying[].size` | 0.085 m leaf, 0.34 m bag | done |
 | `distractors.flying[].path` | `random` | done · same options as birds |
 | `distractors.legacy` | `[]` | done · list of bird, aircraft, insect |
-| `env.preset` | inherit scene, noon when overriding stand-in lighting | done · noon, overcast, dusk on stand-in |
-| `env.time_of_day` | from preset | done · noon, overcast or dusk; explicit preset wins |
-| `env.sky` | `auto` | done · auto, hdri or procedural |
+| `env.preset` | inherit scene, noon when overriding lighting | done · world presets from `world/env_presets.yaml` |
+| `env.time_of_day` | from preset | done · alias for the preset name, with explicit `env.preset` taking precedence |
+| `env.sky` | `auto` | done · auto uses the preset sky or HDRI when HDRI settings are supplied. `procedural` is an alias for `nishita`. |
 | `env.hdri_name` | from preset | done |
 | `env.hdri_strength` | from preset | done |
 | `env.hdri_rotation_deg` | `0` | done · degrees |
 | `env.sun_elevation_deg` / `sun_elev` | from preset | done · degrees |
-| `env.sun_azimuth_deg` | `225` on stand-in | done · degrees |
+| `env.sun_azimuth_deg` | from preset | done · degrees |
 | `env.sun_strength` | from preset | done |
 | `env.sun_color` | from preset | done · RGB |
 | `env.sun_angle_deg` | from preset | done |
-| `env.sun_from_hdri` | inherit | stub on stand-in |
-| `env.clouds` | inherit | stub on stand-in |
-| `env.fog` | inherit | stub on stand-in |
-| `env.fog_density` | inherit | stub on stand-in |
-| `env.haze` | inherit | stub on stand-in |
-| `env.wind` | inherit | stub on stand-in |
-| `env.tree_sway` | inherit | stub on stand-in |
+| `env.sun_from_hdri` | from preset | done · world backend derives the sun direction from the HDRI when enabled |
+| `env.clouds` | from preset | World backend, 0–1. Village render verification pending. |
+| `env.fog` / `env.haze` | from preset | done · 0–1 scaled to a fog density of 0–0.05. Fog visible in the village EEVEE smoke. |
+| `env.fog_density` | from preset | done · 0–0.05, overrides the normalized fog fields. Rendered at 0.02 via `env.fog`. |
+| `env.rain` / `env.rain_intensity` | from preset | done · 0–1 streak intensity. Streaks visible in the village EEVEE smoke. |
+| `env.wind` / `env.tree_sway` / `env.wind_sway_deg` | from preset | World backend, sway amplitude in degrees. Village render verification pending. |
+| `env.wind_freq_hz` | `0.4` | World backend, sway frequency in Hz. |
 | `env.exposure` | `0` | done · exposure stops, added to camera hazard exposure |
 | `rain.intensity` | `0` | stub · 0–1. Scalar shorthand such as `rain: 0.5` is accepted |
 | `rain.streak_length` | `12` | stub · pixels |
@@ -143,11 +143,12 @@ lighting and skips motion blur, so evaluate lighting and blur in a full render.
 | `hazards.shake` | `0` | done · seeded angular shake amplitude in degrees |
 | `hazards.motion_blur` | `true` | done in full renders, stub in Workbench when enabled |
 | `hazards.shutter` | `0.45` | done in full renders ? fraction of a frame |
-| `hazards.lens_dirt` | `0` | stub · 0–1 |
-| `hazards.lens_rain_drops` | `0` | stub · 0–1 |
+| `camera.lens_dirt` (`hazards.lens_dirt`) | `0` | done · Seeded smudges in 0–1, visible in the village EEVEE smoke. `lens_occlusion` measures box coverage by dirt at 80% opacity or more. |
+| `camera.lens_drops` (`hazards.lens_rain_drops`) | `0` | done · Seeded refractive droplets in 0–1 with slight screen-space drift, visible in the village EEVEE smoke. |
 | `hazards.exposure` | `0` | done · exposure stops |
 | `hazards.noise` | `0` | done · seeded RGB noise strength in 0–1 |
-| `hazards.rolling_shutter` | `false` | stub |
+| `camera.rolling_shutter` (`hazards.rolling_shutter`) | `false` | done · Row-by-row RGB and visible-mask warp. Label shifts verified in tests. The six-frame village smoke produced subpixel drone motion during readout. |
+| `camera.readout_ms` | `20` | done · Top-to-bottom rolling-shutter readout in milliseconds. |
 | `camera.spot` | `cam_street` | done · manifest ID |
 | `camera.fov` | manifest horizontal FoV | done · degrees |
 | `camera.height` | manifest camera Z | done · world metres |
