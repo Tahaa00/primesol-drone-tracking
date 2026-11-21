@@ -131,13 +131,16 @@ def make_nms_config(heads, args):
             "background_removal_index": 0, "bbox_decoders": decoders}
 
 
-def make_model_script(config, config_path, args):
+def make_model_script(config, config_path, args, *, calib_count):
     # Positional JSON path follows Hailo's published ALLS syntax; engine is omitted
     # deliberately. Do not silently retry with engine=cpu if DFC rejects this.
+    if calib_count <= 0:
+        raise ValueError("Calibration requires at least one image")
     lines = [
         "normalization1 = normalization([0.0,0.0,0.0],[255.0,255.0,255.0],input_layer1)",
         f"model_optimization_flavor(optimization_level={args.opt_level}, "
         f"compression_level={args.compression})",
+        f"model_optimization_config(calibration, batch_size=1, calibset_size={calib_count})",
     ]
     lines.extend(f"change_output_activation({decoder['cls_layer']}, sigmoid)"
                  for decoder in config["bbox_decoders"])
@@ -219,17 +222,17 @@ def main():
         raise ValueError(f"Cannot unambiguously identify detection heads: {exc}. "
                          "Inspect the printed HN outputs and saved *_hn.json; "
                          "expected three NHWC reg/cls pairs with 64/1 channels.") from exc
+    with timed("Prepare calibration"):
+        calib_np = calibration_array(args.calib_dir, args.calib_size, args.height, args.width)
     with timed("Generate and load model script"):
         config_path = Path(f"{stem}_nms.json").resolve()
         config_path.write_text(json.dumps(config, indent=2) + "\n")
-        script = make_model_script(config, config_path, args)
+        script = make_model_script(config, config_path, args, calib_count=len(calib_np))
         Path(f"{stem}.alls").write_text(script)
         print("Final model script:\n" + script, flush=True)
         LOG.warning("NMS engine is SDK default; on-chip execution is NOT verified. "
                     "Official Model Zoo YOLOv8s uses engine=cpu.")
         runner.load_model_script(script)
-    with timed("Prepare calibration"):
-        calib_np = calibration_array(args.calib_dir, args.calib_size, args.height, args.width)
     with timed("Optimize and quantize"):
         runner.optimize(calib_np)
     del calib_np

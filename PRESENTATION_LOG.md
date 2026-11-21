@@ -1,3 +1,9 @@
+## 2026-11-21 15:14 · Compared detector backends and repaired calibration count · Taha (AI: Codex GPT-6)
+- **What:** compared existing float ONNX and Pi HEF at matching detector controls, verified checkpoint parameters, and fixed the calibration CLI to forward the actual image count to the SDK.
+- **Why it matters:** prevents an unsupported quantization-loss claim and makes the requested calibration count real for track and monitor deployment.
+- **Proof:** full medium video: float/HEF IDF1 0.818478/0.830409; 127 shared parameter tensors match exactly. Two regressions reproduced before the fix; host suite 205 passed, 6 skipped.
+- **Slide idea:** matching-input float versus hardware result, with the older 832 configuration shown separately.
+- **Honest limits:** one reused practice video; mAP unmeasured; new explicit 500-entry calibration run not completed yet.
 ## 2026-11-21 15:13 · Integrated the camera-correction benchmark · Taha (AI: Codex GPT-6)
 - **What:** Added the evaluator comparison to the shared Pi and pipeline results.
 - **Why it matters:** The team can reproduce the ground-truth-box comparison and identify which runs used camera correction.
