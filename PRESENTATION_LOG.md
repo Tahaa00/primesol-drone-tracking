@@ -9,6 +9,13 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 13:45 · Quick test found 6,438 missing training images; fixed · Waleed (AI: Claude)
+- **What:** the first real quick test of the training notebook showed that only one of the three external drone sets was unpacked; each set now gets its own "unpacked" marker, and training stops if more than 2% of the listed images are missing.
+- **Why it matters:** without the fix the full run would have trained on about 6,400 fewer external images than planned (Svanström birds/planes and Anti-UAV), silently.
+- **Proof:** quick test on A100, real-only, 3 epochs on 2,000 images: mAP50 0.707, small-drone recall 0.89 (283/318), practice videos detection F1 0.98 / 0.88 / 0.70 (easy/medium/hard), IDF1 0.52 / 0.43 / 0.50 with stock BoT-SORT, 22-30 FPS end to end on the A100; ONNX 576x1024 export passed. Log line "missing files: 6438" before the fix.
+- **Slide idea:** "test before you burn 6 GPU hours": the quick test that caught the bug.
+- **Honest limits:** 3-epoch numbers only; re-entry same-ID rate is 0 with stock BoT-SORT (our re-entry layer is not in this notebook yet).
+
 ## 2026-11-21 13:20 · Train with or without synthetic images · Waleed (AI: Claude)
 - **What:** one switch in the training notebook (`USE_SYNTH`) trains the detector with or without our synthetic drone images, and each version saves to its own run folder.
 - **Why it matters:** we can show the judges whether pasting synthetic drones onto Pixel frames actually improves detection and tracking, instead of assuming it.
