@@ -2,6 +2,13 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 13:03 · Queued Hailo inference with ordered tracking · Taha (AI: Codex GPT-6)
+- **What:** added reusable async inference slots, ordered frame delivery, and an optional decoder process; repaired the results table.
+- **Why it matters:** removes single-frame submission as a throughput limit while preserving stable tracking order for the track and monitor demo.
+- **Proof:** Pi 5 + Hailo-8, stock yolov8s_h8.hef, 1080p practice clip: inference 94 → 303 FPS (chip max 310); full pipeline 73 → 135.9 FPS at inflight 4 (p50 31 / p95 40 ms), 124.5 FPS at inflight 2 (p50 21.7 / p95 26.8 ms). 44 tests passed, 4 skipped.
+- **Slide idea:** bar chart sync vs async: 73 → 136 FPS end-to-end on the Pi, chip saturated.
+- **Honest limits:** stock COCO model, not our drone HEF; above ~125 FPS the CPU (software H.264 decode + Python, ~300% of 400%) is the limit; --decode-proc gave no gain.
+
 ## 2026-11-21 12:08 · Pi benchmark and placeholder stable IDs · Taha (AI: Codex GPT-6)
 - **What:** added decode, inference and pipelined tracking benchmarks with stage timings, JSON results and six-column MOT output.
 - **Why it matters:** measures where the Pi spends time while we track and monitor, and preserves frame coordinates for scoring.

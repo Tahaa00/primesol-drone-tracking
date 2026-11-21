@@ -9,18 +9,23 @@ Examples:
 
 Warmup frames are excluded from measurements. Full mode still tracks/writes
 warmup frames, preserving video frame indices. --frames counts measured frames.
-InferVStreams latency includes host transfers and HailoRT NMS conversion; this
-is an inference-only benchmark, not a hardware-cycle measurement.
+Async infer time is submit-to-callback, including queueing and transfers.
+NMS conversion is charged to postproc; --sync includes conversion in infer.
 RGB is sent to the HEF. Stock multi-class HEFs track all classes together.
 With --decode-scale, resize/letterbox time is included in the decode stage.
 """
 import argparse
-from contextlib import ExitStack
+from contextlib import ExitStack, closing
 import json
+import multiprocessing as mp
+import mmap
+from dataclasses import dataclass
 from pathlib import Path
 import platform
 import queue
+import select
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -47,19 +52,17 @@ def geometry(source, target):
     return rw, rh, (tw - rw) // 2, (th - rh) // 2
 
 
-def prepare(frame, source, target, scaled, color):
-    if not scaled:
+def prepare(frame, source, target, scaled, color, destination):
+    """Resize/color-convert into a slot owned until tracking has finished."""
+    if scaled:
+        np.copyto(destination, frame)
+    else:
         rw, rh, left, top = geometry(source, target)
-        resized = cv2.resize(frame, (rw, rh))
-        if (rw, rh) != target:
-            tw, th = target
-            frame = np.full((th, tw, 3), 114, dtype=np.uint8)
-            frame[top:top + rh, left:left + rw] = resized
-        else:
-            frame = resized
+        destination.fill(114)
+        cv2.resize(frame, (rw, rh), dst=destination[top:top + rh, left:left + rw])
     if color == "bgr24":
-        frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-    return np.ascontiguousarray(frame[None], dtype=np.uint8)
+        cv2.cvtColor(destination, cv2.COLOR_BGR2RGB, dst=destination)
+    return destination
 
 
 def parse_nms(output, source, target, threshold):
@@ -81,9 +84,9 @@ def parse_nms(output, source, target, threshold):
 
 
 class Hailo:
-    """Keep all HailoRT handles owned by the inference thread."""
-    def __init__(self, path):
-        self.path = path
+    """Own HailoRT handles and reusable inference buffers."""
+    def __init__(self, path, sync=False, inflight=4):
+        self.path, self.sync, self.inflight = path, sync, inflight
         self.stack = ExitStack()
 
     def __enter__(self):
@@ -95,16 +98,33 @@ class Hailo:
             hef = hp.HEF(self.path)
             inputs, outputs = hef.get_input_vstream_infos(), hef.get_output_vstream_infos()
             if len(inputs) != 1 or len(outputs) != 1:
-                raise ValueError("Require one NHWC image input and one on-chip NMS output")
+                raise ValueError("Require one NHWC image input and one Hailo NMS output")
             inp, out = inputs[0], outputs[0]
             if "HAILO_NMS_BY_CLASS" not in str(out.format.order):
-                raise ValueError("HEF needs on-chip HAILO_NMS_BY_CLASS; raw YOLO heads are unsupported")
+                raise ValueError("HEF needs HAILO_NMS_BY_CLASS; raw YOLO heads are unsupported")
             h, w, c = inp.shape
             if c != 3 or "NHWC" not in str(inp.format.order):
                 raise ValueError(f"Require NHWC three-channel input, got {inp.shape}, {inp.format.order}")
             self.target = (w, h)
             self.classes = out.nms_shape.number_of_classes
             self.input_name, self.output_name = inp.name, out.name
+            if not self.sync:
+                params = hp.VDevice.create_params()
+                params.scheduling_algorithm = hp.HailoSchedulingAlgorithm.ROUND_ROBIN
+                device = self.stack.enter_context(hp.VDevice(params))
+                model = device.create_infer_model(self.path)
+                model.set_batch_size(1)
+                model.input().set_format_type(hp.FormatType.UINT8)
+                model.output(out.name).set_format_type(hp.FormatType.FLOAT32)
+                self.configured = self.stack.enter_context(model.configure())
+                self.slots = []
+                for _ in range(self.inflight):
+                    data = np.empty(inp.shape, dtype=np.uint8)
+                    outputs = {out.name: np.empty(model.output(out.name).shape, dtype=np.float32)}
+                    binding = self.configured.create_bindings(output_buffers=outputs)
+                    binding.input().set_buffer(data)
+                    self.slots.append(Slot(data, binding))
+                return self
             device = self.stack.enter_context(hp.VDevice())
             params = hp.ConfigureParams.create_from_hef(hef, interface=hp.HailoStreamInterface.PCIe)
             groups = device.configure(hef, params)
@@ -115,6 +135,7 @@ class Hailo:
             op = hp.OutputVStreamParams.make(group, quantized=False, format_type=hp.FormatType.FLOAT32)
             self.pipeline = self.stack.enter_context(hp.InferVStreams(group, ip, op, tf_nms_format=False))
             self.stack.enter_context(group.activate(group.create_params()))
+            self.slots = [Slot(np.empty(inp.shape, dtype=np.uint8))]
             return self
         except BaseException:
             self.stack.close()
@@ -162,21 +183,23 @@ class Video:
                     tw, th = self.target
                     command += ["-vf", f"scale={rw}:{rh},pad={tw}:{th}:{left}:{top}:color=0x727272"]
                 command += ["-vsync", "0", "-f", "rawvideo", "-pix_fmt", self.args.pixel_format, "pipe:1"]
-                self.proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=self.errors)
+                self.proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=self.errors, bufsize=0)
             return self
         except BaseException:
             self.__exit__(None, None, None)
             raise
 
-    def read(self):
+    def read(self, destination=None):
         if self.cap is not None:
-            ok, frame = self.cap.read()
+            ok, frame = self.cap.read(destination) if destination is not None else self.cap.read()
             return frame if ok else None
         width, height = self.size
         count = width * height * 3
-        data = bytearray(count)
-        view, offset = memoryview(data), 0
+        data = destination if destination is not None else np.empty((height, width, 3), dtype=np.uint8)
+        view, offset = memoryview(data).cast("B"), 0
         while offset < count:
+            if not select.select([self.proc.stdout], [], [], TIMEOUT)[0]:
+                raise TimeoutError("ffmpeg pipe did not deliver bytes within 10 seconds")
             n = self.proc.stdout.readinto(view[offset:])
             if not n:
                 code = self.proc.wait(timeout=10)
@@ -186,7 +209,7 @@ class Video:
                     raise RuntimeError(f"ffmpeg failed/truncated frame (exit {code}): {error}")
                 return None
             offset += n
-        return np.frombuffer(data, dtype=np.uint8).reshape(height, width, 3)
+        return data
 
     def __exit__(self, *_):
         if self.cap is not None:
@@ -198,7 +221,7 @@ class Video:
                     self.proc.wait(timeout=3)
                 except subprocess.TimeoutExpired:
                     self.proc.kill()
-                    self.proc.wait()
+                    self.proc.wait(timeout=3)
             self.proc.stdout.close()
         if self.errors is not None:
             self.errors.close()
@@ -213,156 +236,315 @@ def summarize(name, timings, elapsed, latency, **metadata):
                 **metadata)
 
 
-def decode(args, backend, target):
-    with Video(args, backend, target) as video:
-        samples, start, end = [], None, None
-        for index in range(args.warmup + args.frames):
-            before = clock()
-            frame = video.read()
-            after = clock()
-            if frame is None:
+# Every wait at the Python/Hailo boundary has a deadline. Decoder workers are
+# daemons as a last resort; process workers can also be terminated on a stuck read.
+TIMEOUT = 10
+
+
+@dataclass
+class Slot:
+    data: np.ndarray
+    binding: object = None
+    job: object = None
+
+
+@dataclass
+class Frame:
+    index: int
+    image: np.ndarray
+    source: tuple
+    decoded_at: float
+    decode_ms: float
+    decode_start: float
+
+
+def put_until(q, item, stop):
+    while not stop.is_set():
+        try:
+            q.put(item, timeout=0.1)
+            return True
+        except queue.Full:
+            pass
+    return False
+
+
+def decode_worker(args, backend, target, messages, free, stop, started):
+    """Only slot indices cross the process boundary; pixels stay in shared RAM."""
+    memory = backing = None
+    if mp.parent_process() is not None:
+        # Process.terminate() must still unwind Video and stop its ffmpeg child.
+        def terminate(_signal, _frame):
+            raise SystemExit("Decoder terminated")
+        signal.signal(signal.SIGTERM, terminate)
+    try:
+        with Video(args, backend, target) as video:
+            w, h = video.size
+            # File-backed shared memory works on both Linux and sandboxed macOS.
+            backing = tempfile.NamedTemporaryFile(prefix="pi-bench-")
+            backing.truncate(args.queue_size * w * h * 3)
+            memory = mmap.mmap(backing.fileno(), 0)
+            images = np.ndarray((args.queue_size, h, w, 3), np.uint8, buffer=memory)
+            put_until(messages, ("info", (video.source, video.fps, video.size, backing.name)), stop)
+            if not started.wait(TIMEOUT):
+                raise TimeoutError("Decoder shared-memory handshake timed out")
+            for index in range(1, args.warmup + args.frames + 1):
+                while not stop.is_set():
+                    try:
+                        slot = free.get(timeout=0.1)
+                        break
+                    except queue.Empty:
+                        pass
+                else:
+                    return
+                before = clock()
+                image = video.read(images[slot])
+                after = clock()
+                if image is None:
+                    break
+                # OpenCV may return a different buffer for some video backends.
+                if not np.shares_memory(image, images[slot]):
+                    np.copyto(images[slot], image)
+                if not put_until(messages, ("frame", (index, slot, after, (after-before)*1000, before)), stop):
+                    return
+            put_until(messages, ("eof", None), stop)
+    except BaseException as exc:
+        put_until(messages, ("error", f"Decoder: {type(exc).__name__}: {exc}"), stop)
+    finally:
+        if memory is not None:
+            memory.close()
+        if backing is not None:
+            backing.close()
+
+
+class Frames:
+    """Bounded decoder with identical timing/slot ownership in thread and process modes."""
+    def __init__(self, args, backend, target):
+        self.args, self.backend, self.target = args, backend, target
+        self.memory = self.worker = None
+        context = mp.get_context("spawn") if args.decode_proc else None
+        self.messages = context.Queue(args.queue_size) if context else queue.Queue(args.queue_size)
+        self.free = context.Queue(args.queue_size) if context else queue.Queue(args.queue_size)
+        self.stop = context.Event() if context else threading.Event()
+        self.started = context.Event() if context else threading.Event()
+        self.context = context
+
+    def receive(self):
+        try:
+            kind, value = self.messages.get(timeout=TIMEOUT)
+        except queue.Empty as exc:
+            raise TimeoutError("Decoder did not deliver a frame within 10 seconds") from exc
+        if kind == "error":
+            raise RuntimeError(value)
+        return kind, value
+
+    def __enter__(self):
+        try:
+            for index in range(self.args.queue_size):
+                self.free.put(index)
+            factory = self.context.Process if self.context else threading.Thread
+            self.worker = factory(target=decode_worker, args=(self.args, self.backend, self.target,
+                self.messages, self.free, self.stop, self.started), daemon=True)
+            self.worker.start()
+            kind, info = self.receive()
+            if kind != "info":
+                raise RuntimeError("Decoder metadata missing")
+            self.source, self.fps, self.size, name = info
+            with open(name, "r+b") as backing:
+                self.memory = mmap.mmap(backing.fileno(), 0)
+            w, h = self.size
+            self.images = np.ndarray((self.args.queue_size, h, w, 3), np.uint8, buffer=self.memory)
+            self.started.set()
+            return self
+        except BaseException:
+            self.__exit__(None, None, None)
+            raise
+
+    def __iter__(self):
+        while True:
+            kind, value = self.receive()
+            if kind == "eof":
+                return
+            index, slot, after, ms, before = value
+            try:
+                yield Frame(index, self.images[slot], self.source, after, ms, before)
+            finally:
+                put_until(self.free, slot, self.stop)
+
+    def __exit__(self, *_):
+        self.stop.set()
+        self.started.set()
+        if self.worker is not None:
+            self.worker.join(timeout=TIMEOUT)
+            if self.worker.is_alive() and self.context:
+                self.worker.terminate()
+                self.worker.join(timeout=3)
+            alive = self.worker.is_alive()
+        else:
+            alive = False
+        if self.memory is not None:
+            self.memory.close()
+        if self.context:
+            for q in (self.messages, self.free):
+                q.cancel_join_thread()
+                q.close()
+        if alive:
+            raise RuntimeError("Decoder failed to shut down within deadline")
+
+
+def ordered_inference(hailo, frames, args):
+    """Hold each slot until its ordered consumer finishes, including MOT writes.
+
+    Callbacks only timestamp/enqueue; NMS conversion runs in the consumer. The
+    pending dictionary is the reorder buffer and can never exceed the slot pool.
+    """
+    completed = queue.Queue(len(hailo.slots))
+    pending, reordered = {}, {}
+    available = list(hailo.slots)
+    frames = iter(frames)
+    eof = False
+    try:
+        while not eof or pending:
+            while available and not eof:
+                try:
+                    frame = next(frames)
+                except StopIteration:
+                    eof = True
+                    break
+                slot = available.pop()
+                before = clock()
+                if args.mode == "infer":
+                    np.copyto(slot.data, frame.image)
+                else:
+                    prepare(frame.image, frame.source, hailo.target, args.decode_scale,
+                            args.pixel_format if args.decoder == "ffmpeg" else "bgr24", slot.data)
+                resized = clock()
+                pending[frame.index] = (slot, frame, (resized-before)*1000)
+                if args.sync:
+                    submitted = clock()
+                    raw = hailo.infer(slot.data[None])
+                    reordered[frame.index] = (clock()-submitted, raw)
+                else:
+                    hailo.configured.wait_for_async_ready(timeout_ms=TIMEOUT*1000, frames_count=1)
+                    submitted = clock()
+
+                    def callback(completion_info, index=frame.index, start=submitted):
+                        completed.put_nowait((index, clock()-start, completion_info.exception))
+
+                    slot.job = hailo.configured.run_async([slot.binding], callback=callback)
+            if not pending:
                 break
-            if index >= args.warmup:
+            index = next(iter(pending))
+            while index not in reordered:
+                try:
+                    done, seconds, error = completed.get(timeout=TIMEOUT)
+                except queue.Empty as exc:
+                    raise TimeoutError("Hailo callback timed out after 10 seconds") from exc
+                if error is not None:
+                    raise RuntimeError(f"Hailo callback frame {done}: {error}")
+                reordered[done] = (seconds, None)
+            slot, frame, resize_ms = pending[index]
+            seconds, raw = reordered.pop(index)
+            # job.wait also fences callback completion before this slot is reused.
+            if slot.job is not None:
+                slot.job.wait(TIMEOUT*1000)
+                slot.job = None
+            yield frame, slot, raw, resize_ms, seconds*1000
+            del pending[index]
+            available.append(slot)
+    finally:
+        # Keep buffers alive through every outstanding job, including on failures.
+        deadline = clock() + TIMEOUT
+        errors = []
+        for slot in hailo.slots:
+            if slot.job is not None:
+                try:
+                    slot.job.wait(max(1, int((deadline-clock())*1000)))
+                except Exception as exc:
+                    errors.append(str(exc))
+                slot.job = None
+        if hasattr(frames, "close"):
+            frames.close()
+        if errors and sys.exc_info()[0] is None:
+            raise RuntimeError("Hailo shutdown: " + "; ".join(errors))
+
+
+def config(args, backend=None):
+    return dict(inflight=args.inflight, sync=args.sync, decode_proc=args.decode_proc,
+                decoder=backend or args.decoder, decode_scale=args.decode_scale)
+
+
+def decode(args, backend, target):
+    with Frames(args, backend, target) as video:
+        samples, start, end = [], None, None
+        for frame in video:
+            if frame.index > args.warmup:
                 if start is None:
-                    start = before
-                end = after
-                samples.append((after - before) * 1000)
+                    start = frame.decode_start
+                end = clock()
+                samples.append(frame.decode_ms)
         return summarize(f"decode/{backend}", {"decode": samples},
-                         end - start if start is not None else 0, samples,
-                         source_wh=video.source, source_fps=video.fps,
-                         decode_scale=args.decode_scale, output_wh=video.size,
-                         pixel_format=args.pixel_format if backend == "ffmpeg" else "bgr24")
+                         end-start if start is not None else 0, samples,
+                         source_wh=video.source, source_fps=video.fps, output_wh=video.size,
+                         pixel_format=args.pixel_format if backend == "ffmpeg" else "bgr24",
+                         **config(args, backend))
 
 
 def infer(args):
-    with Hailo(args.hef) as hailo:
+    with Hailo(args.hef, args.sync, args.inflight) as hailo:
         w, h = hailo.target
-        frame = np.random.default_rng(0).integers(0, 256, (1, h, w, 3), dtype=np.uint8)
-        samples, start, end = [], None, None
-        for i in range(args.warmup + args.frames):
-            before = clock()
-            hailo.infer(frame)
-            after = clock()
-            if i >= args.warmup:
-                if start is None:
-                    start = before
-                end = after
-                samples.append((after - before) * 1000)
-        return summarize("infer", {"infer": samples}, end - start, samples,
-                         model_wh=hailo.target, classes=hailo.classes,
-                         latency_scope="blocking InferVStreams, including host transfers and NMS conversion")
+        image = np.random.default_rng(0).integers(0, 256, (h, w, 3), dtype=np.uint8)
+
+        def inputs():
+            for index in range(1, args.warmup+args.frames+1):
+                now = clock()
+                yield Frame(index, image, hailo.target, now, 0, now)
+
+        samples, latency, start, end = [], [], None, None
+        with closing(ordered_inference(hailo, inputs(), args)) as results:
+            for frame, slot, raw, resize_ms, infer_ms in results:
+                if frame.index > args.warmup:
+                    if start is None:
+                        start = frame.decode_start
+                    end = clock()
+                    samples.append(infer_ms)
+                    latency.append((end-frame.decoded_at)*1000)
+        return summarize("infer", {"infer": samples}, end-start if start is not None else 0, latency,
+                         model_wh=hailo.target, classes=hailo.classes, **config(args),
+                         latency_scope="generated input through ordered completion; infer stage is submit to callback (blocking call with --sync)")
 
 
 def full(args):
-    decoded, inferred = queue.Queue(args.queue_size), queue.Queue(args.queue_size)
-    failures, ready = queue.Queue(), queue.Queue()
-    stop = threading.Event()
     timings = {stage: [] for stage in ("decode", "resize", "infer", "postproc", "track")}
     latency, tracker = [], SimpleTracker(max_lost=90)
-
-    def send(q, item):
-        while not stop.is_set():
-            try:
-                q.put(item, timeout=0.1)
-                return
-            except queue.Full:
-                pass
-
-    def receive(q):
-        while True:
-            if not failures.empty():
-                raise failures.get()
-            try:
-                return q.get(timeout=0.1)
-            except queue.Empty:
-                if stop.is_set():
-                    raise RuntimeError("Pipeline stopped")
-
-    def guarded(fn):
-        try:
-            fn()
-        except BaseException as exc:
-            failures.put(exc)
-            stop.set()
-
-    def inference_worker():
-        with Hailo(args.hef) as hailo:
-            send(ready, (hailo.target, hailo.classes))
-            while not stop.is_set():
-                item = receive(decoded)
-                if item is None:
-                    send(inferred, None)
-                    return
-                index, frame, source, decoded_at, decode_ms, decode_start = item
-                before = clock()
-                data = prepare(frame, source, hailo.target, args.decode_scale,
-                               args.pixel_format if args.decoder == "ffmpeg" else "bgr24")
-                resized_at = clock()
-                output = hailo.infer(data)
-                inferred_at = clock()
-                send(inferred, (index, output, source, decoded_at, decode_start,
-                                decode_ms, (resized_at - before) * 1000,
-                                (inferred_at - resized_at) * 1000))
-
-    def decode_worker():
-        with Video(args, args.decoder, target) as video:
-            info.update(source_wh=video.source, source_fps=video.fps)
-            for index in range(1, args.warmup + args.frames + 1):
-                if stop.is_set():
-                    return
-                before = clock()
-                frame = video.read()
-                after = clock()
-                if frame is None:
-                    break
-                send(decoded, (index, frame, video.source, after, (after - before) * 1000, before))
-            send(decoded, None)
-
-    threads, info = [], {}
     start = end = None
     rows = 0
-    try:
-        worker = threading.Thread(target=lambda: guarded(inference_worker), daemon=True)
-        worker.start()
-        threads.append(worker)
-        target, classes = receive(ready)
-        with open(args.out, "w", buffering=1) as output:
-            worker = threading.Thread(target=lambda: guarded(decode_worker), daemon=True)
-            worker.start()
-            threads.append(worker)
-            while True:
-                item = receive(inferred)
-                if item is None:
-                    break
-                index, raw, source, decoded_at, decode_start, decode_ms, resize_ms, infer_ms = item
+    with Hailo(args.hef, args.sync, args.inflight) as hailo, Frames(args, args.decoder, hailo.target) as video:
+        with open(args.out, "w", buffering=1) as output, closing(ordered_inference(hailo, video, args)) as results:
+            for frame, slot, raw, resize_ms, infer_ms in results:
                 before = clock()
-                boxes = parse_nms(raw, source, target, args.score)
-                parsed_at = clock()
-                tracks = tracker.update(boxes, frame=index)
+                if not args.sync:
+                    # get_buffer transforms native NMS into a per-class list (no batch axis).
+                    raw = [slot.binding.output(hailo.output_name).get_buffer()]
+                boxes = parse_nms(raw, frame.source, hailo.target, args.score)
+                parsed = clock()
+                tracks = tracker.update(boxes, frame=frame.index)
                 for ident, box in tracks:
                     x1, y1, x2, y2 = box
-                    output.write(f"{index},{ident},{x1:.2f},{y1:.2f},{x2-x1:.2f},{y2-y1:.2f}\n")
-                tracked_at = clock()
+                    output.write(f"{frame.index},{ident},{x1:.2f},{y1:.2f},{x2-x1:.2f},{y2-y1:.2f}\n")
+                tracked = clock()
                 rows += len(tracks)
-                if index > args.warmup:
+                if frame.index > args.warmup:
                     if start is None:
-                        start = decode_start
-                    end = tracked_at
-                    latency.append((tracked_at - decoded_at) * 1000)
-                    for key, value in zip(timings, (decode_ms, resize_ms, infer_ms,
-                                                   (parsed_at - before) * 1000,
-                                                   (tracked_at - parsed_at) * 1000)):
+                        start = frame.decode_start
+                    end = tracked
+                    latency.append((tracked-frame.decoded_at)*1000)
+                    for key, value in zip(timings, (frame.decode_ms, resize_ms, infer_ms,
+                                                   (parsed-before)*1000, (tracked-parsed)*1000)):
                         timings[key].append(value)
-    finally:
-        stop.set()
-        for worker in threads:
-            worker.join(timeout=15)
-        if any(worker.is_alive() for worker in threads):
-            raise RuntimeError("Pipeline worker failed to shut down within 15 seconds")
-    return summarize("full", timings, end - start if start is not None else 0, latency,
-                     model_wh=target, classes=classes, mot_rows=rows, queue_size=args.queue_size,
-                     decode_scale=args.decode_scale, decoder=args.decoder, **info,
-                     latency_scope="decode completed through MOT write, including queue waits; track includes write")
+        return summarize("full", timings, end-start if start is not None else 0, latency,
+                         model_wh=hailo.target, classes=hailo.classes, mot_rows=rows,
+                         queue_size=args.queue_size, source_wh=video.source, source_fps=video.fps,
+                         **config(args), latency_scope="decode completed through MOT write, including queue waits; track includes write")
 
 
 def main():
@@ -376,20 +558,28 @@ def main():
     parser.add_argument("--json", default="results.json")
     parser.add_argument("--decoder", choices=("auto", "opencv", "ffmpeg"), default="auto",
                         help="decode: auto compares both; full: auto uses ffmpeg when installed")
-    parser.add_argument("--decode-scale", action="store_true", help="ffmpeg resize/letterbox directly to HEF dimensions")
+    parser.add_argument("--decode-scale", action=argparse.BooleanOptionalAction, default=None,
+                        help="ffmpeg letterbox to HEF dimensions (default for full/ffmpeg); --no-decode-scale keeps native resolution")
+    parser.add_argument("--inflight", type=int, default=4)
+    parser.add_argument("--sync", action="store_true", help="use the original blocking InferVStreams API")
+    parser.add_argument("--decode-proc", action="store_true", help="decode in a child process using shared frame slots")
     parser.add_argument("--pixel-format", choices=("bgr24", "rgb24"), default="rgb24")
     parser.add_argument("--queue-size", type=int, default=2)
     parser.add_argument("--score", type=float, default=0.25)
     args = parser.parse_args()
-    if args.frames <= 0 or args.warmup < 0 or args.queue_size <= 0 or not 0 <= args.score <= 1:
-        parser.error("frames/queue-size must be positive, warmup nonnegative, score within [0,1]")
+    if args.frames <= 0 or args.warmup < 0 or args.queue_size <= 0 or args.inflight <= 0 or not 0 <= args.score <= 1:
+        parser.error("frames/queue-size/inflight must be positive, warmup nonnegative, score within [0,1]")
+    has_ffmpeg = shutil.which("ffmpeg") is not None
+    if args.mode == "full" and args.decoder == "auto":
+        args.decoder = "ffmpeg" if has_ffmpeg else "opencv"
+    if args.decode_scale is None:
+        args.decode_scale = args.mode == "full" and args.decoder == "ffmpeg"
     if args.mode != "infer" and not args.video:
         parser.error("--video is required for decode/full")
     if (args.mode != "decode" or args.decode_scale) and not args.hef:
         parser.error("--hef is required for infer/full or --decode-scale")
     if args.decode_scale and args.decoder == "opencv":
         parser.error("--decode-scale requires ffmpeg")
-    has_ffmpeg = shutil.which("ffmpeg") is not None
     if (args.decoder == "ffmpeg" or args.decode_scale) and not has_ffmpeg:
         parser.error("ffmpeg is not installed")
     report = dict(hardware=platform.machine(), platform=platform.platform(), python=platform.python_version(),
@@ -425,8 +615,6 @@ def main():
         elif args.mode == "infer":
             report["runs"].append(infer(args))
         else:
-            if args.decoder == "auto":
-                args.decoder = "ffmpeg" if has_ffmpeg else "opencv"
             report["runs"].append(full(args))
     except Exception as exc:
         report["errors"].append(str(exc))

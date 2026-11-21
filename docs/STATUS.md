@@ -5,6 +5,7 @@ Claim a task here **before** you start. One owner per task. Update when done or 
 | Task | Owner | Branch | State | Notes |
 |---|---|---|---|---|
 | Pi benchmark + placeholder tracker | Taha | task/hailo-pi | done (device validation pending) | Scope: scripts/pi/bench_pi.py, src/primesol/simple_track.py, tests/test_simple_track.py, tasks/hailo-pi.md, .agent/report_bench.md; required STATUS, RESULTS, LEARNINGS, PRESENTATION_LOG and README updates. |
+| Async Pi benchmark | Taha | task/hailo-pi | done (Pi sweep measured) | Scope: scripts/pi/bench_pi.py, tests/test_simple_track.py, .agent/report_async.md; STATUS, RESULTS, LEARNINGS, PRESENTATION_LOG and README records. |
 | T0 repo skeleton | Taha | main | done | |
 | T1 dataset + Colab fine-tune YOLOv8s (and YOLO11s for option B) | | task/finetune | open | |
 | T2 tracker tuning (BoT-SORT/ByteTrack) | | task/tracker | open | |
