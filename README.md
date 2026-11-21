@@ -221,3 +221,5 @@ camera correction OFF and CNN/cloud OFF, its three-video pooled IDF1 is 0.800330
 (64-entry model: 0.738428), with a MOTA/medium-video tradeoff. Medium throughput is
 39.84 FPS including 720p radar encoding. Both models are retained; checksums and
 full paired results are in [scripts/hailo/HANDOFF.md](scripts/hailo/HANDOFF.md).
+
+Actual paired F3 filter results: [docs/CNN_PI_AB.md](docs/CNN_PI_AB.md). Six fixed-threshold Pi runs compare both retained HEFs with their own CNN-off baselines; among those fixed Pi configurations, the selected global choice is the500-entry HEF with CNN off. Measurements use the report's pinned staged tracker, not the later main-branch motion-history implementation. Scope: [tasks/cnn-pi-ab.md](tasks/cnn-pi-ab.md).

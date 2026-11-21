@@ -1,3 +1,16 @@
+## 2026-11-21 16:16 · Kept paired CNN results separate from new tracker code · Taha (AI: Codex GPT-6)
+- **What:** Reconciled current-main documents while retaining the original model and runtime hashes for the Pi comparison.
+- **Why it matters:** New tracker changes cannot silently inherit an earlier hardware accuracy claim.
+- **Proof:** Combined host suite404 passed,6 skipped; only documentation differs from main22711dd.
+- **Slide idea:** Show the frozen paired configuration alongside the separately pending current-main validation.
+- **Honest limits:** Current-main motion history and interim practice-trained detector are not measured by this F3 result.
+
+## 2026-11-21 16:11 · Measured CNN effect on actual Pi identities · Taha (AI: Codex GPT-6)
+- **What:** Compared the same frozen F3 filter on both deployed HEFs across all three complete practice videos.
+- **Why it matters:** A classifier that rejects clutter must also preserve the evidence needed for stable drone IDs.
+- **Proof:** Actual Pi500HEF pooled IDF1 0.800330 off versus0.730255 on; six full runs, no caps;367 host tests passed,6 skipped; docs/CNN_PI_AB.md.
+- **Slide idea:** Show the paired identity result beside the selected500HEF/CNN-off demo.
+- **Honest limits:** Three reused practice clips; no threshold tuning, independent generalization or mAP claim.
 ## 2026-11-21 16:11 · Interim YOLO26n detector shared for the recovery work · Murk229 (AI: Claude Opus 5.5 + Claude Sonnet subagents)
 - **What:** added a small fine-tuned drone detector (`weights/yolo26n_drone_b960.pt`, 5.5 MB) with a one-page setup guide, so the ID-recovery work can test with better boxes while the YOLOv8s fine-tune continues.
 - **Why it matters:** case 2 (drones leaving and re-entering) can now be tuned on real detector output, so we track and monitor with fewer lost IDs.
