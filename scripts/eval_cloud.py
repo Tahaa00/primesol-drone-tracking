@@ -191,7 +191,7 @@ def replay_cache(cache_path, prediction, cfg, weight=None, pd_dir=None, no_cloud
     weight = 1.0 if weight is None else weight
     data = load_cache(Path(cache_path))
     width, height, fps = int(data['width']), int(data['height']), float(data['fps'])
-    maps = load_pd_maps(pd_dir, Path(cache_path).stem, data) if pd_dir else None
+    maps = load_pd_maps(pd_dir, Path(cache_path).stem, data) if pd_dir and not no_cloud else None
     if cfg.reentry_terms:
         raise ValueError('Configure reentry_terms through --cloud-weight/--no-cloud only')
     term = None if no_cloud else WeightedCloudTerm(fps, width, height, weight)
@@ -250,16 +250,17 @@ def run(args):
             raise ValueError('A sequence has no GT; use --no-gt for unlabelled caches')
     if not sequences:
         raise ValueError('No cache sequences found')
+    pd_dir = None if args.no_cloud else args.pd_maps
     # Validate all inputs before writing outputs.
     for name, cache, _ in sequences:
         data = load_cache(cache)
-        if args.pd_maps:
-            load_pd_maps(args.pd_maps, name, data)
+        if pd_dir:
+            load_pd_maps(pd_dir, name, data)
     out.mkdir(parents=True, exist_ok=True)
     rows, elapsed, stab, accumulators, names = [], [], [], [], []
     for name, cache, gt in sequences:
         prediction = out / f'{name}.txt'
-        row, times, stab_ms = replay_cache(cache, prediction, cfg, args.cloud_weight, args.pd_maps, args.no_cloud, gt)
+        row, times, stab_ms = replay_cache(cache, prediction, cfg, args.cloud_weight, pd_dir, args.no_cloud, gt)
         rows.append(row)
         elapsed.extend(times)
         stab.extend(stab_ms)
@@ -277,7 +278,7 @@ def run(args):
             row['metrics'] = scores[row['video']]
     metadata = {'hardware': f'{platform.system()} {platform.release()} {platform.machine()} CPU',
                 'python': platform.python_version(), 'config': asdict(cfg), 'cloud_weight': args.cloud_weight,
-                'cloud_enabled': not args.no_cloud, 'pd_maps': bool(args.pd_maps), 'no_gt': args.no_gt,
+                'cloud_enabled': not args.no_cloud, 'pd_maps': bool(pd_dir), 'no_gt': args.no_gt,
                 'timing': 'All frames, tracker + cloud + per-frame PD conversion/setter; excludes decision inspection, GT, cache I/O, detector, stabilization, MOT writing and rendering. Not end-to-end FPS.',
                 'decision_truth': 'First observed GT identity per predicted ID, nearest box IoU > 0.3. Unknown GT excluded from calibration; correct/total includes all actual ID reuses. New-with-lost decisions retained to expose rejected recoveries.'}
     result = {'metadata': metadata, 'videos': rows, 'overall': overall}

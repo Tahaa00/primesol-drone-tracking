@@ -116,3 +116,18 @@ def test_default_replay_does_not_construct_cloud(tmp_path):
     synthetic_cache(cache)
     with patch.object(eval_cloud, 'WeightedCloudTerm', side_effect=AssertionError):
         eval_cloud.replay_cache(cache, tmp_path / 'pred.txt', eval_cloud.TrackerConfig())
+
+
+def test_disabled_cloud_ignores_stale_map_directory(tmp_path):
+    cache = tmp_path / 'synthetic.npz'
+    synthetic_cache(cache)
+    out = tmp_path / 'scores'
+    missing = tmp_path / 'absent'
+    with patch.object(eval_cloud, 'load_pd_maps', side_effect=AssertionError):
+        eval_cloud.main(['--no-gt', '--cache-dir', str(tmp_path), '--out', str(out),
+                         '--pd-maps', str(missing), '--no-cloud'])
+        eval_cloud.replay_cache(cache, tmp_path / 'direct.txt', eval_cloud.TrackerConfig(),
+                                pd_dir=missing, no_cloud=True)
+    metadata = json.loads((out / 'results.json').read_text())['metadata']
+    assert metadata['pd_maps'] is False and metadata['cloud_enabled'] is False
+    assert (out / 'synthetic.txt').read_bytes() == (tmp_path / 'direct.txt').read_bytes()

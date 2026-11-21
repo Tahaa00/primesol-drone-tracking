@@ -1,9 +1,22 @@
+## 2026-11-21 15:46 · Cloud-off replay ignores stale map paths · Taha
+- **What:** The offline baseline skips probability maps whenever the cloud is disabled and reports that setting in its metadata.
+- **Why it matters:** A saved experiment command can run the baseline even after its map directory moves.
+- **Proof:** The CLI and direct replay produced identical files with a missing map directory. The combined Mac arm64 suite passed 366 tests.
+- **Slide idea:** Show the baseline run beside its recorded settings.
+
 ## 2026-11-21 15:29 · Matched the tracker’s practice replay outputs · Taha (AI: Codex GPT-6)
 - **What:** The offline evaluation and demo commands keep the experimental cloud off by default.
 - **Why it matters:** The team can reproduce the IDs and boxes shown in a replay.
 - **Proof:** Both entry points produced identical tracking files across three practice clips in each camera mode on Mac arm64. The cloud-defaults branch passed 301 tests.
 - **Slide idea:** Show the same clip and its matching evaluation output side by side.
 - **Honest limits:** All six comparisons used cached detections.
+
+## 2026-11-21 15:28 · Kalman and matching stress tests · Almoez (AI: Codex GPT-6)
+- **What:** added independent filter/matching tests and reproducible synthetic tracking checks.
+- **Why it matters:** measures when we retain drone IDs and where close passes cause confusion.
+- **Proof:** Linux AMD EPYC CPU: 64 new tests passed; 100 exhaustive matching comparisons; 270 sequences, 31,230 frames.
+- **Slide idea:** show steady motion beside crowded crossings with IDF1 0.991 versus 0.326.
+- **Honest limits:** synthetic inputs only; full suite has 3 failures and 3 skips; no real-video or Pi accuracy claim.
 
 ## 2026-11-21 15:17 · Confirmed the SDK uses all requested calibration images · Taha (AI: Codex GPT-6)
 - **What:** validated the calibration-count fix on the real CPU compiler while preserving the deployed 64-entry model.

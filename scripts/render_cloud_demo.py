@@ -119,7 +119,7 @@ def render(args):
     radar_bounds = (lo-padding, hi+padding)
     stats = {'frames': 0, 'frames_with_ghosts': 0, 'reentry_labels': 0, 'ghost_ids': set(),
              'source_fps': fps, 'output_width': target_w, 'output_height': target_h,
-             'cloud_enabled': not args.no_cloud, 'cloud_weight': args.cloud_weight, 'pd_maps': bool(args.pd_maps)}
+             'cloud_enabled': not args.no_cloud, 'cloud_weight': args.cloud_weight, 'pd_maps': bool(args.pd_maps) and not args.no_cloud}
 
     def draw(index, tracks, tracker, decisions, cache):
         ok, frame = cap.read()
