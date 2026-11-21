@@ -8,7 +8,7 @@
   - Horizontal field of view 60°, so `f_px = 960 / tan(30°) ≈ 1663`, and the principal point is (960, 540).
   - Height `h_cam = 1.6` m.
   - Horizon row `y_h = horizon_frac * 1080`, from `synth/photo_horizons.yaml`.
-  - Pitch is derived from the horizon: `pitch = atan((540 - y_h) / f_px)`, positive when the camera looks up.
+  - Pitch is derived from the horizon: `pitch = atan((540 - y_h) / f_px)`, positive when the camera looks down (horizon above image centre).
 - **World frame.** Origin at the camera. X right, Y up, Z forward (horizontal, along the horizon direction), all in metres.
 - **Projection** of a world point (X, Y, Z): rotate by the pitch into camera coordinates, then `u = 960 + f*Xc/Zc` and `v = 540 - f*Yc/Zc`.
 - **Ground-plane distance** of an image row `y` below the horizon: `Z ≈ h_cam * f_px / (y - y_h)` (small-pitch form; use the exact form via the pitch).

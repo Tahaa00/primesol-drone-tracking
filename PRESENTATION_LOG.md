@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 14:30 · Drones now fly smooth 3D paths and hide behind trees on purpose · Marc-Antoine (AI: Claude Sonnet 5.5, Claude Fable fix subagent, Codex review)
+- **What:** `synth/path3d.py` plans drone flights in metres (free, leave-and-return, pass behind an obstacle) with one camera model; an independent Codex review found 3 bugs, fixed here.
+- **Why it matters:** "lost behind a tree, found again with the same ID" can now be made on demand with exact labels, the recovery case fara scores when it tracks and monitors.
+- **Proof:** 16 path tests pass (11 existing + 5 new); a 1920x1080 impossible-hide request is rejected in 0.5-0.6 s (was 19.5 s); constant speed now exact at low fps (was 4.946 vs 5 m/s); wide trees crossed one branch at a time.
+- **Slide idea:** top-down X-Z map with the drone path passing behind a tree.
+- **Honest limits:** `scene.py` has a pitch-sign bug in its ground distance (row 900 reprojects to 884), reported to its owner, not fixed here; the spec said "pitch positive looks up", corrected to "looks down".
 ## 2026-11-21 14:00 · Phone-camera look for synthetic clips (noise, blur, shutter, compression) · Marc-Antoine (AI: Claude Sonnet 5.5, Claude Fable review subagent)
 - **What:** `synth/camera_fx.py` renders synthetic frames like a phone camera: lens blur, then sensor noise, tone curve, sharpening, rolling shutter and video compression; ranges follow the research notes.
 - **Why it matters:** clean CGI frames teach a detector shortcuts; a phone-like look is what the real clips have, so tracking and monitoring transfers better.
