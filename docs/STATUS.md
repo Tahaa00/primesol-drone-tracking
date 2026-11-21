@@ -1,5 +1,7 @@
 # STATUS
 
+- Cal500 detection cache and return diagnosis — Tahaa00, `task/reentry-cal500-cache`: capture/replay/diagnosis complete; 439 host tests passed, eight skipped. Local commit pending Git metadata sandbox access. Scope: scripts/run_pipeline.py, scripts/diagnose_reentries.py, tests/test_pipeline.py, tests/test_reentry_diagnosis.py, tasks/reentry-cal500-cache.md, README.md and required evidence logs. Actual Pi capture under shared lock, external caches/diagnosis; no training or tracker tuning.
+
 Claim a task here **before** you start. One owner per task. Update when done or blocked.
 
 Crossing motion consistency (Almoez, `task/crossing-motion`): implemented and retested; ready for lead review. Scope remains tasks/crossing-motion.md. AMD EPYC 9V74 Linux x86_64 CPU: 203 targeted tests passed; full suite 404 passed / 3 existing environment-performance failures / 3 skipped. 780 synthetic paired cases: fresh two-drone crossing switches 8→0, dense 533→432; some dense/overtaking runs worsen. Current-main integration base b2b7471; audit PR #22 is merged. Report: docs/CROSSING_MOTION.md. Real-video and Pi A/B pending; no merge/deployment by this task.
