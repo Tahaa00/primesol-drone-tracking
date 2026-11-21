@@ -127,3 +127,28 @@ def test_ground_distance_roundtrips_through_path3d(horizon_frac, h_cam):
         point = np.array([0.0, -h_cam, z])  # level world frame, ground point straight ahead
         v = float(np.ravel(cam.project(point)[1])[0])
         assert v == pytest.approx(row, abs=1.0)
+
+
+def test_dist_m_matches_dist_map_median(tmp_path):
+    scene, output = _scene(tmp_path, split=True)
+    depth = np.load(output / scene["dist_map"]).astype(np.float32)
+    for o in scene["obstacles"]:
+        if o["type"] == "ground":
+            continue
+        mask = cv2.resize(cv2.imread(str(output / o["mask"]), cv2.IMREAD_GRAYSCALE), (W // 2, H // 2),
+                          interpolation=cv2.INTER_AREA) >= 128
+        values = depth[mask]
+        values = values[np.isfinite(values)]
+        assert abs(np.median(values) - o["dist_m"]) / o["dist_m"] <= 0.30
+
+
+def test_depth_layers_split_near_and_far_part_of_one_region():
+    from synth.scene import _depth_layers
+    labels = np.zeros((H // 2, W // 2), np.int32)
+    labels[50:300, 100:800] = 1
+    metres = np.full(labels.shape, np.inf, np.float32)
+    metres[50:300, 100:400] = 20.0
+    metres[50:300, 400:800] = 400.0
+    out = _depth_layers(labels, metres)
+    assert out[100, 200] != out[100, 600] and out[100, 200] > 0 and out[100, 600] > 0
+    assert _depth_layers(labels, np.where(labels > 0, 20.0, np.inf).astype(np.float32)) is labels

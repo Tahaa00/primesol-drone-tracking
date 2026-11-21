@@ -298,6 +298,36 @@ def _inverse_fit(anchors, floor, far, reference):
     return slope, far_inverse - slope * floor
 
 
+def _depth_layers(labels, metres, ratio=2.0):
+    """Split regions whose metric depth spans more than `ratio` (p90/p10).
+
+    The cut is the widest gap of the sorted log-distances, so a near tree and
+    a far tower inside one region become two regions. Returns `labels` itself
+    when nothing was split.
+    """
+    out, nxt, changed = labels.copy(), int(labels.max()) + 1, False
+    for label in np.unique(labels):
+        if label == 0:
+            continue
+        sel = labels == label
+        values = metres[sel]
+        values = np.log(values[np.isfinite(values) & (values > 0)])
+        if values.size < 2 * MIN_AREA * labels.size:
+            continue
+        lo, hi = np.percentile(values, [10, 90])
+        if hi - lo < math.log(ratio):
+            continue
+        hist, edges = np.histogram(values, bins=64, range=(lo - 0.1, hi + 0.1))
+        cut = edges[1 + int(np.argmin(np.convolve(hist, np.ones(5) / 5, "same")[8:-8])) + 8]
+        far = sel & (np.log(np.maximum(metres, 1e-6)) > cut)
+        if far.sum() < MIN_AREA * labels.size or (sel & ~far).sum() < MIN_AREA * labels.size:
+            continue
+        out[far] = nxt
+        nxt += 1
+        changed = True
+    return _merge_small(out) if changed else labels
+
+
 def _apply_priors(obstacles, hint, category):
     """Replace implausible estimated distances by the hint's distance bands.
 
@@ -434,24 +464,35 @@ def build_scene(photo, assets, *, horizon=None, force=False, sheet=False, hints=
     raised = _merge_small(raised)
 
     category = stem.lower().rsplit("_", 1)[0]
-    regions = _regions(raised, rel, horizon_y, pitch, category, floor, h_cam)
     ground_z = _ground_distance(2 * np.arange(HALF[1]) + 0.5, horizon_y, pitch, h_cam)
-    anchors = [(r, 1 / z) for _, _, _, r, z in regions if z is not None]
-    reference = _distant_reference(regions, raised, category)
-    # Use the ground plane as a secondary calibration when there are too
-    # few obstacle contacts. Each row contributes one robust sample.
-    if category == "mountains" and reference is not None and not anchors:
-        # A foreground overlook and the ridges beyond it do not share a
-        # level surface. Keep both ends of the unanchored ridge scale distant.
-        anchors = [(max(r[3] for r in regions), 1 / 350)]
-    elif len(anchors) < 2 and h_cam <= MAX_ANCHOR_HEIGHT:
-        for y in np.flatnonzero(ground.sum(axis=1) >= HALF[0] * 0.20)[::24]:
-            anchors.append((float(np.median(rel[y, ground[y]])), 1 / ground_z[y]))
-    far = {"city": 3000, "mountains": 6000}.get(category, 700)
-    slope, shift = _inverse_fit(anchors, floor, far, reference)
-    metres = 1 / np.maximum(slope * rel + shift, 1 / far)
-    metres[~foreground] = np.inf
-    metres[ground] = np.broadcast_to(ground_z[:, None], metres.shape)[ground]
+
+    def solve(raised):
+        regions = _regions(raised, rel, horizon_y, pitch, category, floor, h_cam)
+        anchors = [(r, 1 / z) for _, _, _, r, z in regions if z is not None]
+        reference = _distant_reference(regions, raised, category)
+        # Use the ground plane as a secondary calibration when there are too
+        # few obstacle contacts. Each row contributes one robust sample.
+        if category == "mountains" and reference is not None and not anchors:
+            # A foreground overlook and the ridges beyond it do not share a
+            # level surface. Keep both ends of the unanchored ridge scale distant.
+            anchors = [(max(r[3] for r in regions), 1 / 350)]
+        elif len(anchors) < 2 and h_cam <= MAX_ANCHOR_HEIGHT:
+            for y in np.flatnonzero(ground.sum(axis=1) >= HALF[0] * 0.20)[::24]:
+                anchors.append((float(np.median(rel[y, ground[y]])), 1 / ground_z[y]))
+        far = {"city": 3000, "mountains": 6000}.get(category, 700)
+        slope, shift = _inverse_fit(anchors, floor, far, reference)
+        metres = 1 / np.maximum(slope * rel + shift, 1 / far)
+        metres[~foreground] = np.inf
+        metres[ground] = np.broadcast_to(ground_z[:, None], metres.shape)[ground]
+        return regions, metres
+
+    regions, metres = solve(raised)
+    # A region that spans very different metric depths (a tower behind a tree)
+    # is split into depth layers and solved again.
+    layered = _depth_layers(raised, metres)
+    if layered is not raised:
+        raised = layered
+        regions, metres = solve(raised)
 
     # Transfer region ownership to soft edge pixels without changing the matte.
     ground_label = int(raised.max()) + 1
@@ -463,13 +504,12 @@ def build_scene(photo, assets, *, horizon=None, force=False, sheet=False, hints=
     sky_name, dist_name = f"{stem}_sky.png", f"{stem}_dist.npy"
     opaque = np.rint(alpha * 255).astype(np.uint8)
     _write_image(output / sky_name, 255 - opaque)
-    np.save(output / dist_name, np.minimum(metres, np.finfo(np.float16).max,
-                                          where=np.isfinite(metres), out=metres).astype(np.float16))
-    obstacles = []
+    obstacles, selections = [], []
     if ground.any():
         regions.append((ground_label, "ground", None, None, float(np.median(metres[ground]))))
     for label, kind, base, rel_depth, anchored_z in regions:
         selected = ground if kind == "ground" else raised == label
+        selections.append(selected)
         mask = np.where(owner == label, opaque, 0).astype(np.uint8)
         x, y, w, h = cv2.boundingRect(np.uint8(mask >= 128))
         distances = metres[selected]
@@ -487,6 +527,19 @@ def build_scene(photo, assets, *, horizon=None, force=False, sheet=False, hints=
                               base_y=y + h - 1 if base is None else base, estimated=anchored_z is None, rel_depth=rel_depth))
 
     _apply_priors(obstacles, hint, category)
+    # Keep dist_map consistent with dist_m: rescale each raised obstacle's
+    # pixels so their median equals dist_m (relative spread is preserved).
+    for o, sel in zip(obstacles, selections):
+        if o["type"] == "ground":
+            continue
+        pixels = metres[sel]
+        finite = pixels[np.isfinite(pixels)]
+        if finite.size:
+            metres[sel] = pixels * (o["dist_m"] / float(np.median(finite)))
+            lo, hi = np.percentile(metres[sel], [10, 90])
+            o["dist_range_m"] = [float(min(lo, o["dist_m"])), float(max(hi, o["dist_m"]))]
+    np.save(output / dist_name, np.minimum(metres, np.finfo(np.float16).max, where=np.isfinite(metres),
+                                           out=metres).astype(np.float16))
     scene = dict(photo=photo.name, crop=crop, size=list(SIZE), sky_mask=sky_name, dist_map=dist_name,
                  camera=dict(f_px=F_PX, cx=int(CX), cy=int(CY), h_cam=h_cam, horizon_y=horizon_y,
                              pitch_deg=math.degrees(pitch)), obstacles=obstacles)

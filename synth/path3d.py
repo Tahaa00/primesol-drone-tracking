@@ -11,7 +11,9 @@ import cv2
 import numpy as np
 
 
-MIN_DEPTH_M = 15.0
+MIN_DEPTH_M = 5.0
+# Real clips: drone width p10/p50/p90 = 46/79/138 px (log-normal, sigma ~0.43).
+REAL_WIDTH_PX, REAL_WIDTH_SIGMA = 79.0, 0.43
 MAX_DEPTH_M = 250.0
 MIN_HEIGHT_M = 3.0
 MAX_ACCEL_MPS2 = 12.0
@@ -134,12 +136,18 @@ def _valid(path, camera, fps):
     return np.all(acceleration <= MAX_ACCEL_MPS2) and np.all(turns <= MAX_TURN_RAD_S)
 
 
+def _sample_depth(rng, camera, wingspan, lowest):
+    """Depth that gives the drone an on-screen width like the real clips."""
+    width = REAL_WIDTH_PX * np.exp(rng.normal(0, REAL_WIDTH_SIGMA))
+    return float(np.clip(camera.f_px * wingspan / width, lowest, MAX_DEPTH_M - 1))
+
+
 def _in_view(u, v, size):
     width, height = size
     return (u >= 0) & (u < width) & (v >= 0) & (v < height)
 
 
-def _free(scene, camera, rng, n_frames, fps, speed, length):
+def _free(scene, camera, rng, n_frames, fps, speed, length, wingspan):
     width, height = scene["size"]
     sky = _mask(scene, scene.get("sky_mask"))
     if sky is None:
@@ -152,9 +160,11 @@ def _free(scene, camera, rng, n_frames, fps, speed, length):
     rows, cols = np.where(sky >= 128)
     if not len(rows):
         raise ValueError("The scene has no sky pixels")
-    for _ in range(180):
+    for attempt in range(180):
         i = rng.integers(len(rows))
-        z = rng.uniform(max(MIN_DEPTH_M + 1, min(length, 230)), 249)
+        # A long path cannot stay in view close to the camera: after failed
+        # attempts the nearest allowed depth grows with the path length.
+        z = _sample_depth(rng, camera, wingspan, max(MIN_DEPTH_M + 1, length * (0.0, 0.4, 0.8)[attempt // 60]))
         center = camera._at_world_depth(cols[i], rows[i], z)
         direction = np.array([rng.choice((-1, 1)), rng.uniform(-0.12, 0.12),
                               rng.uniform(-0.35, 0.35)])
@@ -172,15 +182,15 @@ def _free(scene, camera, rng, n_frames, fps, speed, length):
     raise ValueError("Could not fit a free path at the requested speed and duration")
 
 
-def _exit_return(scene, camera, rng, n_frames, fps, speed, length):
+def _exit_return(scene, camera, rng, n_frames, fps, speed, length, wingspan):
     width, _ = scene["size"]
     # A shallow upward parabola can leave through the top while retaining
     # the full horizontal field for travel and staying above ground.
     curvature = min(MAX_ACCEL_MPS2 / speed**2, MAX_TURN_RAD_S / speed)
     pitch = np.deg2rad(camera.pitch_deg)
     vertical = np.array([0, np.cos(pitch), -np.sin(pitch)])
-    for _ in range(100):
-        z = rng.uniform(25, 245)
+    for attempt in range(100):
+        z = _sample_depth(rng, camera, wingspan, max(MIN_DEPTH_M + 1, length * (0.0, 0.3, 0.6, 0.9)[attempt // 25]))
         center = camera._at_world_depth(rng.uniform(0.2, 0.8) * width, 0, z)
         bow = min(length * rng.uniform(0.12, 0.33), curvature * length**2 / 10)
         control = center + np.outer(bow * np.array([-0.5, 5 / 6, 5 / 6, -0.5]), vertical)
@@ -348,9 +358,9 @@ def plan_path(scene, rng, n_frames, fps, wingspan_m, speed_mps, mode, target_obs
     camera = Camera.from_scene(scene)
     length = (n_frames - 1) * speed_mps / fps
     if mode == "free":
-        return _free(scene, camera, rng, n_frames, fps, speed_mps, length)
+        return _free(scene, camera, rng, n_frames, fps, speed_mps, length, wingspan_m)
     if mode == "exit_return":
-        return _exit_return(scene, camera, rng, n_frames, fps, speed_mps, length)
+        return _exit_return(scene, camera, rng, n_frames, fps, speed_mps, length, wingspan_m)
     target = target_obstacle
     if target is None:
         target = choose_pass_behind_target(scene, rng)

@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 17:30 · Scene builder: obstacle distances now match the distance map; drone sizes follow the real width spread · Marc-Antoine (AI: Codex, Claude Sonnet 5.5)
+- **What:** `scene.py` splits obstacles by depth layer and rescales the distance map to each obstacle's metric distance; `path3d.py` lowers the minimum drone distance to 5 m and draws depth from the real width spread.
+- **Why it matters:** consistent distances mean drones are occluded by the right obstacles, and closer drones give bigger, more realistic tracking and monitoring targets.
+- **Proof:** distance/map mismatches 57 obstacles in about 25 photos -> 0; 200 sampled paths: width p10/p50/p90 39/62/94 px (90 frames, 1-4 m/s) vs 21/31/55 px (150 frames, 2-8 m/s); full suite 156 passed.
+- **Slide idea:** drone width histogram, synthetic vs real (46/79/138 px).
+- **Honest limits:** long fast paths still stay small; not yet rendered into clips at the time of this commit.
 ## 2026-11-21 17:00 · Scene mode: drones fly 3D paths and hide behind real obstacles in rendered clips · Marc-Antoine (AI: Codex drafts, Claude Opus 5.5 integration, Claude Sonnet 5.5 review)
 - **What:** the generator has a scene mode that composes background photos with metric obstacles, 3D drone paths and per-pixel occlusion, writes exact labels from the visible part only, and logs hidden intervals; `check_scene` verifies each clip.
 - **Why it matters:** we can make "lost behind an obstacle, found again with the same ID" on demand with exact labels, the recovery case in tracking and monitoring.

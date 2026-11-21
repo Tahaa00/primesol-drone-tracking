@@ -118,7 +118,7 @@ def test_flight_bounds(scene, mode):
     camera = Camera.from_scene(scene)
     path = plan_path(scene, np.random.default_rng(3), 180, 30, 0.5, 10, mode)
     assert np.all(path[:, 1] + camera.h_cam > 3)
-    assert np.all((15 <= path[:, 2]) & (path[:, 2] <= 250))
+    assert np.all((5 <= path[:, 2]) & (path[:, 2] <= 250))
 
 
 
@@ -214,3 +214,17 @@ def test_pass_behind_rejects_thin_branches_quickly():
     with pytest.raises(ValueError):
         plan_path(scene, np.random.default_rng(0), 180, 30, 0.5, 10, "pass_behind", target)
     assert time.perf_counter() - start <= 2
+
+
+def test_free_paths_reach_close_range_and_real_width_spread(scene):
+    camera = Camera.from_scene(scene)
+    rng = np.random.default_rng(11)
+    widths, depths = [], []
+    for _ in range(30):
+        wing = rng.uniform(0.3, 0.6)
+        path = plan_path(scene, rng, 90, 30, wing, rng.uniform(1, 3), rng.choice(["free", "exit_return"]))
+        depths.append(path[:, 2].min())
+        widths.append(np.median(camera.f_px * wing / path[:, 2]))
+    assert min(depths) >= 5          # lowered from 15 m
+    assert min(depths) < 15          # close flights now occur
+    assert np.percentile(widths, 90) > 60   # px: real p90 is 138
