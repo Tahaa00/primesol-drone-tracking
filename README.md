@@ -234,3 +234,25 @@ that evaluator with the frozen cloud report. Do not mix current off-default scor
 with that earlier on-mode ablation.
 
 Hailo calibration count fix and separate 500-entry run: [scripts/hailo/run_cal500_colab.py](scripts/hailo/run_cal500_colab.py); CLI-to-SDK regression checks: [tests/test_hailo_compile.py](tests/test_hailo_compile.py). Controlled float-ONNX/HEF accuracy comparison is recorded in docs/RESULTS.md.
+
+Runtime failure handling and regression scope: [tasks/pi-runtime-fixes.md](tasks/pi-runtime-fixes.md).
+Async Hailo cleanup retains submitted jobs, buffers and native contexts when a
+completion fence fails. The original inference exception carries cleanup notes;
+new streams and detector opens are blocked until retained jobs can be fenced.
+Retry `close()` on the detector after late completion. Retention is bounded by
+the configured slots (at most16 per already-open detector); an unresolved fence
+is **not** a successful release. Initial cleanup shares a10-second fence budget,
+attempts shutdown once, then shares a1-second post-shutdown fence budget; retries
+only poll for50ms. HailoRT4.23 shutdown can additionally wait up to10seconds, and
+these bounds depend on the native SDK honoring its timeouts. No forced device
+reset is attempted. Official implementation references:
+[Python wait](https://github.com/hailo-ai/hailort/blob/v4.23.0/hailort/libhailort/bindings/python/src/infer_model_api.cpp),
+[native shutdown](https://github.com/hailo-ai/hailort/blob/v4.23.0/hailort/libhailort/src/net_flow/pipeline/infer_model.cpp).
+
+Optional FFmpeg decoding keeps only the last16KiB of stderr, drains it alongside
+frames and reports at most2000 diagnostic bytes. A frame has one10-second read
+deadline rather than extending the timeout for every arriving chunk. Teardown
+closes stdout before terminate, waits3seconds, then attempts kill and waits another
+3seconds; the stderr reader has a bounded stop and preserves the original error.
+Modern FFmpeg uses `-fps_mode passthrough`. OpenCV remains the default decoder;
+no model preprocessing, inference scores or tracking parameters change here.

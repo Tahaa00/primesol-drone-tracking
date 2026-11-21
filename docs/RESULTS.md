@@ -310,3 +310,30 @@ After integrating main5b23a4c calibration-count fixes into the async pipeline fo
 The radar was drawn at300×210px on the1080p source and then shrunk to200×140px by720p encoding, making its legend hard to read. The rendering copy now resizes first; observed boxes use an explicit pixel scale while radar view corners and tracker states retain original source coordinates. The resulting720p HUD is300×210px, legend font0.42 and IDs0.4. Original CNN inputs, detections, tracking transforms and six-column output are retained.
 
 Actual Pi5/Hailo8 with retained64-entry HEF, same camera-off/OpenCV/async4 settings: a150-frame hard-video720p recording decoded all150frames at1280×720. Its MOT is byte-identical to the first150-frame prefix of the pre-change full hard reference (SHA256 `c3a10dd2ba21c49b695a5580463ecb52e7d23d0e258a4eb50b12662f1b833f04`). Native-size frame80 visually inspected: legend and IDs readable. Existing pipeline regressions15passed; full Darwin arm64 suite297passed7skipped, one existing pandas warning. Short rendering QA only; no sustained throughput rerun. External evidence: hud_results/validation.json, hard150.mp4 and frame80.png in the Pi-pipeline output directory. Pi lock released afterwards.
+
+
+## 2026-11-21 — PR23 runtime failure correctness
+
+Hardware: Mac Darwin arm64 CPU, Python 3.13; no Hailo device execution or training.
+Reproduced the failed-wait handle loss, masked primary exception and unsafe context
+release using an asynchronous fake runtime. New regressions retain strong references
+to the job, input array and configured context until successful completion; reject
+reuse/new detector opens during retention; and fence after forced shutdown before
+closing native contexts. A shared-deadline simulation verifies HailoRT 4.23's
+potential double-timeout wait cannot multiply the cleanup budget by slot count.
+
+Decoder reproduction: FFmpeg 7.1 differed from OpenCV's compressed-video pixels by
+one intensity level; FFmpeg 9.0 rejected removed -vsync in pipeline and benchmark
+paths. Modern passthrough replaces it in both. Compressed fixture allows only that
+one-level rounding difference; an independent random lossless BGR/FFV1 fixture
+still requires exact pixels, order and separately owned arrays. A 2 MiB stderr
+burst is drained with at most 16 KiB retained and 2000 diagnostic bytes reported.
+Other tests cover partial frames, descendant-held stderr, a trickling-frame absolute
+deadline, terminate/kill timeout and preservation of the primary exception.
+
+Full unchanged-base repository suite with each actual FFmpeg binary: **312 passed,
+2 skipped** (one existing pandas warning). The scope is runtime correctness; no
+new FPS, IDF1, MOTA or mAP measurement. Initial cleanup retains native owners when
+fences remain unresolved; no successful-release claim is made. Native SDK timeouts
+must be honored for the documented bounded waits. Original Pi models/results and
+OpenCV/inference/tracker defaults are unchanged.

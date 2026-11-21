@@ -1,3 +1,10 @@
+## 2026-11-21 16:29 · Safer runtime failure recovery · Taha (AI: Codex GPT-6)
+- **What:** Retained asynchronous buffers until confirmed completion and bounded decoder diagnostics and teardown.
+- **Why it matters:** A failed inference must preserve evidence and buffer ownership while the video demo reports a useful error.
+- **Proof:** Full host suite 312 passed, 2 skipped with both FFmpeg 7.1 and 9.0; failed-fence lifetime and exact lossless-pixel tests pass.
+- **Slide idea:** Show normal ordered inference beside a controlled failure that keeps buffers alive until safe cleanup.
+- **Honest limits:** Fake Hailo failure tests on Mac arm64; native Pi failure recovery and new throughput not measured.
+
 ## 2026-11-21 15:42 · Readable radar at recording size · Taha (AI: Codex GPT-6)
 - **What:** Draw the HUD at encoded resolution while projecting original tracking coordinates into the rendering copy.
 - **Why it matters:** IDs and the radar legend stay readable in the720p presentation backup.

@@ -182,7 +182,7 @@ class Video:
                     rw, rh, left, top = geometry(self.source, self.target)
                     tw, th = self.target
                     command += ["-vf", f"scale={rw}:{rh},pad={tw}:{th}:{left}:{top}:color=0x727272"]
-                command += ["-vsync", "0", "-f", "rawvideo", "-pix_fmt", self.args.pixel_format, "pipe:1"]
+                command += ["-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", self.args.pixel_format, "pipe:1"]
                 self.proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=self.errors, bufsize=0)
             return self
         except BaseException:
