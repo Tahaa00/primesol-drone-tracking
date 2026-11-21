@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 16:30 · How we worked with AI today, and what we learned · Marc-Antoine (AI: Claude Opus 5.5 and Sonnet 5.5 session evolve run)
+- **What:** a workflow note on delegating work to Claude, Codex and Gemini, plus four new dated lines in `docs/LEARNINGS.md`.
+- **Why it matters:** shows the judges how the team worked with AI and where it cost time.
+- **Proof:** Codex built 6 modules in 5-16 min each with tests passing first run; Opus did 80 % of main steps with 2.4 delegations per 100 steps; 19 tool calls blocked by over-long commands (from the session logs).
+- **Slide idea:** "AI workflow" slide with the three tools and their jobs.
+- **Honest limits:** numbers come from session logs, not re-measured here.
 ## 2026-11-21 16:20 · Research: open-source assets and videos we can reuse · Marc-Antoine (AI: Gemini via agy drafts, Claude Sonnet 5.5 check)
 - **What:** two notes listing open-source code, 3D drone models, datasets and videos that could replace work we would otherwise build, with licence per item.
 - **Why it matters:** saves hackathon time and keeps the track-and-monitor demo legally clean.

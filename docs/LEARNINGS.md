@@ -16,3 +16,7 @@ Dated one-liners. Append, never rewrite. Format: `- YYYY-MM-DD (who): lesson`
 ## This hackathon
 - 2026-11-21 (Taha): Annotated reading list (what each paper does, how it helps us, checked vs exists-only, claims found wrong) is in docs/research/PAPERS.md; collected findings (gaps, prior art) in docs/research/RESEARCH_REPORT.md.
 - 2026-11-21: synthetic copy-paste frames (1:1 with real) did not raise F1 on held-out real clips (0.946→0.933, 0.749→0.742); they raise recall but cost precision. Use the generator as a stress test, not as training data, until blur/sharpness match better. (synth night run)
+- 2026-11-21: Codex gpt-6.2-sol (medium/high) built 6 synth modules in 5-16 min, 73k-135k tokens each, tests passed first run (3-28 tests per module); its review run found 2 real bugs in path3d (pass-behind misses target, 1080p scan 8-9 s). Details: docs/ai-workflow-evolve-2026-11-21.md.
+- 2026-11-21: every headless `codex exec` shows 11-45 failing PreToolUse hooks and MCP transport errors; a bare "OK" probe costs 9.7k-26k tokens and ~55 s on all 11 models. Fixed overhead, so batch work into fewer, bigger briefs.
+- 2026-11-21: Opus did 80 % of main steps; only 2.4 delegations per 100 steps (Sonnet 1.36, Haiku 0.18); 9 of 97 subagents had no `model` and inherited Opus.
+- 2026-11-21: 19 tool calls were blocked for Bash commands over ~7,950 chars (13 inside subagents); put long briefs in a file.
