@@ -50,16 +50,17 @@ In the menu, "How many drones?" does the `n_drones` one for you.
 
 Choose **5** after making clips. It scores every clip of the last output from 0 to 100 and opens `grades\report.html` (also `grades.csv`). The worst clips are on top, each with a strip of 6 drone crops (green box = label) and one sentence saying why it scored low (for example "drone edges show a bright halo", "drone much blurrier than real ones", "box jumps 3 times").
 
-100 means "the same as the real practice clips". The grader measures the same numbers on the real clips first, and a score drops the further a synthetic clip is from the real ones. The real clips are graded too, so you can see what a good score looks like (they land around 60 to 100).
+100 means "the same as the real practice clips". The grader measures the same numbers on the real clips first, and a score drops the further a synthetic clip is from the real ones. The real clips are graded too, each one against the other real clips only, so you can see what a good score looks like (measured on the 3 practice clips: `training_value` 68 to 90; single scores go as low as 30 for the hard clip, because 3 real clips are a small yardstick).
 
 | Score | What it checks |
 | --- | --- |
-| looks_real | drone crops compared to real drone crops (shape, texture, colour). DINOv2 needs a download, so it is not used |
+| looks_real | drone crops compared to real drone crops (shape, texture, colour), lowered when the drones are bigger in the picture than the real ones. DINOv2 needs a download, so it is not used |
 | clean_edges | halo, hard edge or colour fringe around the drone |
 | light_match | contrast, brightness and sharpness against real drones of the same size |
-| difficulty | how well the trained detector finds the drone (not too easy, not impossible; needs the venv Python and the `.pt` weights) |
+| difficulty | how well the trained detector finds the drone: 100 = as sure as on the real clips, lower when much easier or much harder (needs the venv Python and the `.pt` weights) |
 | motion_consistency | does the picture inside the box move with the box; boxes that blink out |
 | plausible_flight | jumps in position or size, wild acceleration (camera motion removed) |
+| background | black borders around the picture; the detector firing on the background where there is no label (for example a photo that already shows a drone). Blurry or stretched backgrounds are NOT checked |
 | tracker_stress | how hard for a tracker: crossings, camera shake, low contrast, drones leaving and coming back (100 = as hard as the hardest real clip) |
 
 Two totals: `training_value` (is it good training data) and `tracker_stress_value` (is it a good tracker test). The first time, the menu asks once for the Python with torch + ultralytics and for the weights file, and remembers them in `synth\local_settings.txt`. Without them the detector score is skipped and the totals use the rest.

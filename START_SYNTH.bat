@@ -176,9 +176,21 @@ if not exist "%LASTOUT%\clips" (
 )
 if "%PRACTICE%"=="" (
   set /p "PRACTICE=Folder with the practice clips (each sub-folder has video.mp4 and gt\gt.txt): "
+  if not defined PRACTICE (
+    echo No folder given. Nothing done.
+    goto :menu
+  )
   set "PRACTICE=!PRACTICE:"=!"
+  if "!PRACTICE:~-1!"=="\" set "PRACTICE=!PRACTICE:~0,-1!"
+  if not exist "!PRACTICE!\" (
+    echo Folder "!PRACTICE!" does not exist. Nothing done.
+    set "PRACTICE="
+    goto :menu
+  )
   call :save
 )
+rem a path ending in \ would swallow the closing quote and the next option
+if "%PRACTICE:~-1%"=="\" set "PRACTICE=%PRACTICE:~0,-1%"
 if "%PYCUDA%"=="" (
   echo The detector score needs a Python with torch + ultralytics installed.
   set /p "PYCUDA=Full path to that python.exe (Enter = skip the detector score): "
@@ -270,13 +282,14 @@ if "%STAMP%"=="" set "STAMP=%RANDOM%"
 exit /b 0
 
 :save
+rem delayed expansion below: a closing bracket in a path, e.g. "clips (1)", must not end the block
 (
-  echo ASSETS=%ASSETS%
-  echo PRACTICE=%PRACTICE%
-  echo IMAGES=%IMAGES%
-  echo LASTOUT=%LASTOUT%
-  echo PYCUDA=%PYCUDA%
-  echo WEIGHTS=%WEIGHTS%
+  echo ASSETS=!ASSETS!
+  echo PRACTICE=!PRACTICE!
+  echo IMAGES=!IMAGES!
+  echo LASTOUT=!LASTOUT!
+  echo PYCUDA=!PYCUDA!
+  echo WEIGHTS=!WEIGHTS!
 ) > "%SETTINGS%"
 exit /b 0
 

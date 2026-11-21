@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 11:55 · Clip grader reviewed: leak fixed, background check added · Marc-Antoine (AI: Claude Opus 5.5, Claude Fable review subagent)
+- **What:** a second AI review of the clip grader fixed 6 bugs (incl. a data leak in the real-clip calibration) and added a "background" sub-score that flags fake-looking backgrounds.
+- **Why it matters:** the grader decides which synthetic clips are good enough to show or train on; a leaky grader would have flattered our own clips.
+- **Proof:** leak had inflated the real hard clip by 22 points; new background check catches a clip with 6.3 false detections per frame (real clips <= 0.1), now ranked worst of 21; 45 tests pass (grader tests 5 -> 12); 219 s on RTX 3050 Ti.
+- **Slide idea:** table "grade before/after review" with the flagged clip and its reason sentence.
+- **Honest limits:** blurry or stretched backgrounds are not checked; black-border check has no real failing example; HOG/colour features stand in for DINOv2.
 ## 2026-11-21 11:31 · Drones now hide behind trees and buildings (per-pixel depth) · Marc-Antoine (AI: Claude Opus 5.5, Claude Sonnet subagent; depth maps by Depth Anything V2 Small)
 - **What:** each background photo gets a per-pixel depth map (Depth Anything V2 Small, Apache-2.0); the camera moves through it in 8 depth layers, and drones that fly behind a nearer tree or building disappear (soft edge) and come back with the same ID.
 - **Why it matters:** "lost behind a tree, found again" is exactly the recovery case fara scores; now we can make it on demand with exact labels.

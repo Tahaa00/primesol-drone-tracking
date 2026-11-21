@@ -12,9 +12,11 @@ loses points for every "real spread" (IQR) it is away from it:
 Real clips are graded leave-one-clip-out (their own crops are not in their own
 reference), so the real scores are an honest calibration proof.
 
-Sub-scores: looks_real, clean_edges, light_match, difficulty, motion_consistency,
-plausible_flight, tracker_stress (the last is "how hard", 100 = as hard as the
-hardest real clip). Totals: training_value, tracker_stress_value.
+Sub-scores: looks_real (incl. box size vs real), clean_edges, light_match,
+difficulty (bell centred on the real clips' measured detector confidence),
+motion_consistency, plausible_flight, background (black borders, detector hits
+on unlabelled background), tracker_stress (the last is "how hard", 100 = as hard
+as the hardest real clip). Totals: training_value, tracker_stress_value.
 DINOv2 needs a download: not used. looks_real uses HOG + colour + gradient
 descriptors and the distance to the nearest real drone crops instead.
 """
@@ -35,9 +37,12 @@ import cv2
 import numpy as np
 
 SUBS = ["looks_real", "clean_edges", "light_match", "difficulty",
-        "motion_consistency", "plausible_flight", "tracker_stress"]
+        "motion_consistency", "plausible_flight", "background", "tracker_stress"]
 TRAIN_W = {"looks_real": .25, "clean_edges": .15, "light_match": .15,
-           "motion_consistency": .15, "plausible_flight": .10, "difficulty": .20}
+           "motion_consistency": .15, "plausible_flight": .10, "difficulty": .20,
+           "background": .10}  # weights are normalised by their sum
+DIFF_WIDTH = 0.25   # width of the difficulty bell in detector confidence
+MIN_CAM_RESP = 0.1  # phase-correlation response below this = camera shift not trusted (real clips: p10 >= 0.39)
 STRESS_W = {"tracker_stress": .5, "difficulty": .3, "motion_consistency": .2}
 MAX_CROPS, MAX_FLOW, MAX_DET = 60, 24, 40
 STRESS_FLOORS = {"crossings": 2.0, "shake": 2.0, "lowc": 0.3, "exits": 2.0}
@@ -267,7 +272,7 @@ def edge_features(crop, box):
     mi, mf, mr = (lab[ero].mean(0), lab[far].mean(0), lab[ring].mean(0))
     fringe = float(np.linalg.norm(mr - mf) / (np.linalg.norm(mi - mf) + 3.0))
     return {"halo": float(np.clip(halo, -3, 3)), "sharp": sharp, "fringe": min(fringe, 3.0),
-            "mask": mask, "contrast": abs(contrast)}
+            "mask": mask, "contrast": abs(contrast), "pol": 1.0 if contrast > 0 else -1.0}
 
 
 def light_features(crop, box, edge):
@@ -338,6 +343,25 @@ def flow_error(g0, g1, box_t, box_t1):
     return float(math.hypot(f_in[0] - d[0], f_in[1] - d[1]) / math.sqrt(w * h))
 
 
+def border_black_share(small):
+    """Share of the frame's outer edge that is black while the picture 3 px further in
+    (320 px wide frame) is not: a warped background that ran out of image."""
+    e = np.concatenate([small[0], small[-1], small[:, 0], small[:, -1]])
+    i = np.concatenate([small[3], small[-4], small[:, 3], small[:, -4]])
+    return float(np.mean((e < 10) & (i > 40)))
+
+
+def pick_device(device):
+    """Fall back to the CPU when torch has no CUDA (device "0" would crash)."""
+    if str(device).lower() == "cpu":
+        return "cpu"
+    try:
+        import torch
+        return device if torch.cuda.is_available() else "cpu"
+    except Exception:
+        return "cpu"
+
+
 # ---------------------------------------------------------- clip analysis
 _MODEL = {}
 
@@ -362,7 +386,7 @@ def iou(a, b):
 def detector_stats(frames, weights, device):
     """frames: list of (img_scaled, scale, gt_boxes). Returns recall, mean conf, fp/frame."""
     model = load_model(weights)
-    confs, fps_, nfr = [], 0, 0
+    confs, fps_, bg_, nfr = [], 0, 0, 0
     for s in range(0, len(frames), 8):
         batch = frames[s:s + 8]
         res = model.predict([b[0] for b in batch], imgsz=960, conf=0.1, device=device, verbose=False)
@@ -382,10 +406,11 @@ def detector_stats(frames, weights, device):
                 else:
                     confs.append(0.0)
             fps_ += len(dets) - len(used); nfr += 1
+            bg_ += sum(1 for d in dets if all(iou(g, d[:4]) < 0.05 for g in gts))
     if not confs:
         return None
     return {"recall": float(np.mean([c > 0 for c in confs])), "mean_conf": float(np.mean(confs)),
-            "fp_per_frame": fps_ / max(nfr, 1)}
+            "fp_per_frame": fps_ / max(nfr, 1), "bg_det_per_frame": bg_ / max(nfr, 1)}
 
 
 def analyze_clip(video, gt, weights=None, device="0", seed=0):
@@ -422,6 +447,7 @@ def analyze_clip(video, gt, weights=None, device="0", seed=0):
 
     crops, flow_errs, det_in = [], [], []
     cam = [(0.0, 0.0)]
+    borders = []
     prev_small = None
     prev_gray = None
     shape = None
@@ -439,9 +465,12 @@ def analyze_clip(video, gt, weights=None, device="0", seed=0):
         if win is None or win.shape != small.shape:
             win = cv2.createHanningWindow((small.shape[1], small.shape[0]), cv2.CV_32F)
         if prev_small is not None:
-            (dx, dy), _ = cv2.phaseCorrelate(prev_small, small, win)
-            cam.append((dx / sc, dy / sc))
+            (dx, dy), resp = cv2.phaseCorrelate(prev_small, small, win)
+            # weak peak = garbage shift (seen: 462 px on a synthetic clip): keep the last trusted one
+            cam.append((dx / sc, dy / sc) if resp >= MIN_CAM_RESP else cam[-1])
         prev_small = small
+        if small.shape[0] >= 8:
+            borders.append(border_black_share(small))
         gray = None
         if f in need:
             gray = cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY)
@@ -462,6 +491,8 @@ def analyze_clip(video, gt, weights=None, device="0", seed=0):
         prev_gray = gray if f in need else None
         f += 1
     cap.release()
+    if shape is None:
+        raise ValueError(f"no frames in {video}")
     n_frames = max(n_frames, f)
     cam_arr = cam + [(0.0, 0.0)] * max(0, n_frames - len(cam))
 
@@ -469,13 +500,15 @@ def analyze_clip(video, gt, weights=None, device="0", seed=0):
     for c in crops:
         e = edge_features(c["crop"], c["box"])
         c["edge"] = e
-        edges.append(None if e is None else {k: e[k] for k in ("halo", "sharp", "fringe")})
+        edges.append(None if e is None else {k: e[k] for k in ("halo", "sharp", "fringe", "pol")})
         lights.append(light_features(c["crop"], c["box"], e))
         descs.append(descriptor(c["crop"], c["box"]))
     fu, ftot = flight_units(tracks, cam_arr)
     du, dgaps = drop_units(tracks, shape)
     det = detector_stats(det_in, weights, device) if (weights and det_in) else None
-    return {"tracks": tracks, "crops": crops, "edges": edges, "lights": lights, "descs": descs,
+    diag = math.sqrt(shape[0] * shape[1])
+    rel = [math.sqrt(r[3] * r[4]) / diag for t in tracks.values() for r in t]
+    return {"rel_sizes": rel, "border": float(np.mean(borders)) if borders else 0.0, "tracks": tracks, "crops": crops, "edges": edges, "lights": lights, "descs": descs,
             "flow": flow_errs, "flight_units": fu, "flight_tot": ftot, "drop_units": du, "drop_n": dgaps,
             "det": det, "cam": cam_arr, "n_frames": n_frames, "fps": fps, "shape": shape}
 
@@ -524,7 +557,7 @@ def grade_clip(a, real, use_det=True, exclude=None):
     # 1 looks_real: kNN distance of descriptors to other real crops
     all_d = [d for r in others.values() for d in r["descs"]]
     if all_d and a["descs"]:
-        _, stats = desc_matrix([d for r in real.values() for d in r["descs"]])
+        _, stats = desc_matrix(all_d)  # only the reference clips: the left-out clip must not shape its own yardstick
         R, _ = desc_matrix(all_d, stats)
         Q, _ = desc_matrix(a["descs"], stats)
         names = list(others)
@@ -542,6 +575,20 @@ def grade_clip(a, real, use_det=True, exclude=None):
         sc["looks_real"] = nanmean(per)
         raw["knn_dist"] = float(np.nanmedian(dq)); raw["knn_real"] = float(np.median(refd))
         reasons["looks_real"] = "drone crops look unlike the real drones (shape/texture/colour)"
+    # box size relative to the frame vs real (one-sided: only "bigger than real" costs points)
+    rsz = [math.log(v) for r in others.values() for v in r.get("rel_sizes", [])]
+    asz = [math.log(v) for v in a.get("rel_sizes", [])]
+    if rsz and asz:
+        s_size = nanmean([score_vs_ref(v, rsz, "high", 0.15) for v in asz])
+        raw["size_score"] = s_size
+        raw["size_pct"] = 100 * math.exp(float(np.median(asz))); raw["size_pct_real"] = 100 * math.exp(float(np.median(rsz)))
+        knn = sc.get("looks_real", float("nan"))
+        raw["knn_score"] = knn
+        # a penalty factor, not an average: a good size must not hide bad-looking crops
+        sc["looks_real"] = knn * s_size / 100.0 if np.isfinite(knn) else s_size
+        if not np.isfinite(knn) or (s_size < knn and s_size < 70):
+            reasons["looks_real"] = ("drones are bigger in the picture than the real ones (box size %.1f%% of the frame, real %.1f%%)"
+                                     % (raw["size_pct"], raw["size_pct_real"]))
 
     # 2 clean_edges
     es = [e for e in a["edges"] if e]
@@ -555,7 +602,9 @@ def grade_clip(a, real, use_det=True, exclude=None):
         zf = zsign(np.median([e["fringe"] for e in es]), ref["edge"]["fringe"], 0.05)
         raw["halo_z"], raw["sharp_z"], raw["fringe_z"] = zh, zs, zf
         worst = max([(abs(zh), "halo"), (abs(zs), "sharp"), (max(zf, 0), "fringe")])[1]
-        reasons["clean_edges"] = {"halo": ("drone edges show a bright halo" if zh < 0 else "drone has a thick dark outline"),
+        dark = np.median([e.get("pol", -1.0) for e in es]) < 0  # drone darker than its background
+        reasons["clean_edges"] = {"halo": (("drone edges show a bright halo" if dark else "drone edges show a dark halo") if zh < 0
+                                           else ("drone has a thick dark outline" if dark else "drone has a thick bright glow")),
                                   "sharp": ("drone edges much harder than real ones (pasted look)" if zs > 0
                                             else "drone edges much softer than real ones"),
                                   "fringe": "a colour fringe runs around the drone"}[worst]
@@ -584,15 +633,35 @@ def grade_clip(a, real, use_det=True, exclude=None):
                                   "bright": "drone is much " + ("brighter" if m[k] > 0 else "darker") + " than real ones",
                                   "sharp": "drone much " + ("sharper" if m[k] > 0 else "blurrier") + " than real ones"}[k]
 
-    # 4 difficulty (tent around mean conf 0.5)
+    # 4 difficulty: bell centred on the detector confidence measured on the (other) real clips
     d = a["det"]
+    rdet = [r["det"] for r in others.values() if r.get("det")]
     if use_det and d:
-        sc["difficulty"] = float(100 * math.exp(-0.5 * ((d["mean_conf"] - 0.5) / 0.25) ** 2))
-        raw.update({"recall": d["recall"], "mean_conf": d["mean_conf"], "fp_per_frame": d["fp_per_frame"]})
-        reasons["difficulty"] = ("too easy for the detector (mean confidence %.2f)" if d["mean_conf"] > 0.5
-                                 else "nearly impossible for the detector (mean confidence %.2f)") % d["mean_conf"]
+        centre = float(np.median([r["mean_conf"] for r in rdet])) if rdet else 0.5
+        sc["difficulty"] = float(100 * math.exp(-0.5 * ((d["mean_conf"] - centre) / DIFF_WIDTH) ** 2))
+        raw.update({"recall": d["recall"], "mean_conf": d["mean_conf"], "fp_per_frame": d["fp_per_frame"],
+                    "conf_real": centre})
+        reasons["difficulty"] = (("easier for the detector than the real clips (mean confidence %.2f, real %.2f)"
+                                  if d["mean_conf"] > centre else
+                                  "harder for the detector than the real clips (mean confidence %.2f, real %.2f)")
+                                 % (d["mean_conf"], centre)) + ", finds %.0f%% of the drones" % (100 * d["recall"])
     else:
         sc["difficulty"] = float("nan")
+
+    # 7 background: black borders (absolute) and detector hits on unlabelled background (vs real)
+    border = a.get("border", 0.0)
+    parts_bg = {"border": 100.0 * float(np.clip(1 - (border - 0.005) / 0.05, 0, 1))}
+    if use_det and d and "bg_det_per_frame" in d:
+        rb = [r["bg_det_per_frame"] for r in rdet if "bg_det_per_frame" in r]
+        if rb:
+            parts_bg["det"] = score_vs_ref(d["bg_det_per_frame"], rb, "high", 1.0)
+            raw["bg_det_per_frame"] = d["bg_det_per_frame"]
+    raw["black_border"] = border
+    k = min(parts_bg, key=parts_bg.get)
+    sc["background"] = parts_bg[k]
+    reasons["background"] = ("black border around the picture in %.0f%% of the frame edge" % (100 * border) if k == "border" else
+                             "detector fires %.1f times per frame on the background (unlabelled drone-like things in it)"
+                             % d["bg_det_per_frame"])
 
     # 5 motion_consistency
     parts = []
@@ -664,6 +733,8 @@ def find_synth_clips(run):
 
 def find_real_clips(root):
     root = Path(root)
+    if not root.is_dir():
+        return []
     cands = [root] if (root / "video.mp4").is_file() else sorted(p for p in root.iterdir() if p.is_dir())
     return [(c.name, c / "video.mp4", c / "gt" / "gt.txt") for c in cands
             if (c / "video.mp4").is_file() and (c / "gt" / "gt.txt").is_file()]
@@ -683,6 +754,13 @@ def strip_jpg(a, n=6):
         tiles.append(cv2.resize(c, (max(int(c.shape[1] * s), 8), 150), interpolation=cv2.INTER_LINEAR))
     ok, buf = cv2.imencode(".jpg", np.hstack(tiles), [cv2.IMWRITE_JPEG_QUALITY, 80])
     return base64.b64encode(buf).decode() if ok else ""
+
+
+def csv_value(v):
+    """Rounded number; an empty cell (not the text "nan") when a score could not be measured."""
+    if isinstance(v, (float, np.floating)):
+        return round(float(v), 3) if np.isfinite(v) else ""
+    return v
 
 
 def fmt(v):
@@ -721,6 +799,9 @@ def main(argv=None):
         except ImportError:
             print("ultralytics not installed: difficulty score skipped")
             weights = None
+    device = pick_device(args.device) if weights else args.device
+    if weights and device != args.device:
+        print("no CUDA: detector runs on the CPU (slow)")
     real_clips = [c for r in args.real for c in find_real_clips(r)]
     if not real_clips:
         sys.exit("No real clips found (need folders with video.mp4 and gt/gt.txt).")
@@ -731,7 +812,12 @@ def main(argv=None):
     real = {}
     for n, v, g in real_clips:
         print("analysing real", n, flush=True)
-        real[n] = analyze_clip(v, g, weights, args.device)
+        try:
+            real[n] = analyze_clip(v, g, weights, device)
+        except (ValueError, OSError, cv2.error) as e:  # one broken real clip must not stop the run
+            print("  skipped:", e)
+    if not real:
+        sys.exit("No usable real clips (video.mp4 unreadable or gt/gt.txt empty).")
     lowc_thr = float(np.percentile(build_reference(real)["contrast"], 25)) if real else 0.0
     rstress = {n: stress_raw(a, lowc_thr) for n, a in real.items()}
     targets = {k: max(max(s[k] for s in rstress.values()), STRESS_FLOORS[k]) for k in STRESS_FLOORS}
@@ -755,7 +841,7 @@ def main(argv=None):
     for n, v, g in synth:
         print("grading", n, flush=True)
         try:
-            a = analyze_clip(v, g, weights, args.device)
+            a = analyze_clip(v, g, weights, device)
         except Exception as e:  # keep going on a broken clip
             print("  skipped:", e)
             continue
@@ -766,12 +852,12 @@ def main(argv=None):
         w = csv.DictWriter(fh, fieldnames=cols + extra, extrasaction="ignore")
         w.writeheader()
         for r in rows:
-            w.writerow({k: (round(v, 3) if isinstance(v, float) else v) for k, v in r.items() if k != "_strip"})
+            w.writerow({k: csv_value(v) for k, v in r.items() if k != "_strip"})
     write_report(rows, out / "report.html")
-    print("\nReal clips (calibration, should be high on looks_real/clean_edges/light_match/motion/flight):")
+    print("\nReal clips (calibration, should be high on looks_real/clean_edges/light_match/motion/flight/background):")
     for r in rows:
         if r["is_real"]:
-            print("  " + r["clip"][:40].ljust(40), " ".join(f"{k[:6]}={fmt(r[k])}" for k in SUBS))
+            print("  " + r["clip"][:40].ljust(40), " ".join(f"{k[:6]}={fmt(r[k])}" for k in SUBS + ["training_value"]))
     syn = sorted((r for r in rows if not r["is_real"]),
                  key=lambda r: r["training_value"] if np.isfinite(r["training_value"]) else 1e9)
     print("\nSynthetic clips, worst first (training_value):")
