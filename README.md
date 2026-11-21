@@ -20,7 +20,8 @@ After cloning, turn the commit hook on once: `git config core.hooksPath .githook
 Contract tests: [tests/test_mot_format.py](tests/test_mot_format.py). Stack decisions: [docs/DECISIONS.md](docs/DECISIONS.md).
 
 Hailo compilation: [scripts/hailo/compile_hef.py](scripts/hailo/compile_hef.py),
-with setup, commands and NMS limitations in [scripts/hailo/README.md](scripts/hailo/README.md).
+with setup, commands and NMS limitations in [scripts/hailo/README.md](scripts/hailo/README.md),
+and verified continuation state in [scripts/hailo/HANDOFF.md](scripts/hailo/HANDOFF.md).
 
 Pi runtime benchmark (NumPy/OpenCV/HailoRT only): [scripts/pi/bench_pi.py](scripts/pi/bench_pi.py).
 Run `python3 scripts/pi/bench_pi.py --mode full --hef drone.hef --video clip.mp4 --decoder ffmpeg --decode-scale --frames 300 --out mot.txt --json results.json`.
@@ -34,4 +35,4 @@ Measured on Pi 5 + Hailo-8 (stock yolov8s_h8.hef): `--inflight 2` 124.5 FPS (p50
 The HEF must expose one NHWC image input and one HAILO_NMS_BY_CLASS output; RGB bytes are submitted to inference.
 Stock multi-class HEFs track all classes together; use the one-class drone HEF for the drone demo.
 Placeholder tracker: [src/primesol/simple_track.py](src/primesol/simple_track.py); synthetic ID tests: [tests/test_simple_track.py](tests/test_simple_track.py).
-Task scope: [tasks/hailo-pi.md](tasks/hailo-pi.md). Pi throughput remains unmeasured.
+Task scope: [tasks/hailo-pi.md](tasks/hailo-pi.md). Stock-model Pi throughput is measured in docs/RESULTS.md; custom drone HEF performance remains unmeasured.

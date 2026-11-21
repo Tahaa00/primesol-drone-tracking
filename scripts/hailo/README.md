@@ -56,3 +56,5 @@ API/schema references: Hailo's
 and [HN editor](https://github.com/hailo-ai/hailo_model_zoo/blob/v2.17/hailo_model_zoo/core/hn_editor/layer_splitter.py).
 The generated NMS command uses the documented positional JSON path, rather than
 assuming a `config_path=` keyword is accepted by the ALLS parser.
+
+Current device state, missing artifacts, and exact continuation steps: [HANDOFF.md](HANDOFF.md).

@@ -1,0 +1,42 @@
+# Hailo compile continuation — 2026-11-21
+
+## Verified state
+
+- Pi 5 + Hailo-8 is reachable over the existing SSH key. Firmware/HailoRT is 4.23.0.
+- Before restarting anything, inspected running processes and model files: Hailo service idle; stock HEFs installed; no custom HEF, HAR or ONNX found under Pi home or temporary directories.
+- No `hailo_compile/HANDOFF.md` exists in the inspected local project directories. No live compiler notebook was found in the browser. Accessible Drive searches for Hailo, HEF/HAR, DFC 3.33 and HANDOFF returned no matching artifacts.
+- Local supplied wheel is **3.34.0**. The requested **3.33** wheel and drone ONNX/checkpoint were not found. Do not claim compilation succeeded, switch compiler versions silently, or train a detector to fill this gap.
+- Another SSH user and the desktop session are connected. Coordinate before shutting down; never power-cycle.
+
+## Resume on x86 Linux / Colab
+
+Keep training in Colab. Compilation also needs an x86 Linux DFC environment; the Pi and Mac are not supported compile hosts. Obtain the existing trained detector export from Waleed and the requested DFC 3.33 wheel through the team's existing approved source. No detector retraining is needed.
+
+1. Check whether an existing compile process or saved quantized HAR exists before starting a duplicate. Preserve all compiler logs and checkpoints.
+2. Follow [README.md](README.md) to install the wheel in a Python 3.10 environment. Keep the Colab tab open and the laptop awake.
+3. Place the existing static single-class ONNX at `weights/best.onnx`, and train-split calibration JPEGs at `data/train/images`. Input must be `images`, shape `[1,3,576,1024]`, with the six exported YOLOv8 heads expected by the script. Practice/held-out videos are evaluation-only; never use them for calibration.
+4. Verify translation before optimization:
+
+```bash
+python scripts/hailo/compile_hef.py --onnx weights/best.onnx \
+  --out-dir runs/hailo --dry-run
+```
+
+5. Compile with the exact [README command](README.md), preserving `runs/hailo/` outside git. Expected artifact: `runs/hailo/yolov8s_drone_576x1024.hef`. A translated or quantized HAR alone is not a deployable HEF. The NMS engine default remains unverified; the script fails rather than silently changing it.
+6. Copy the HEF to the Pi, inspect it with `hailortcli parse-hef`, and confirm one image input and supported NMS output before running the benchmark. Coordinate with other device users first.
+
+```bash
+python3 scripts/pi/bench_pi.py --mode full \
+  --hef runs/hailo/yolov8s_drone_576x1024.hef \
+  --video clip.mp4 --decoder ffmpeg --decode-scale --inflight 2 \
+  --frames 683 --warmup 30 --out runs/pi-custom/mot.txt \
+  --json runs/pi-custom/results.json
+```
+
+Use a clip with at least 713 frames, or adjust the frame count consistently. Preserve the JSON, six-column MOT output and HEF checksum outside git. After all device users finish, shut down cleanly with the normal shutdown command.
+
+## Revalidated fallback
+
+Stock COCO `yolov8s_h8.hef`, 640×640, placeholder tracker, 1080p clip on Pi 5 + Hailo-8, Python 3.13.5, 683 measured frames after 30 warmup: **124.61 FPS**, latency p50 **21.71 ms**, p95 **26.40 ms**, max **33.38 ms**, async inflight 2. Mean decode/resize/infer/postprocess/track: 1.971/0.739/13.212/0.587/0.555 ms. No errors; 637 MOT rows, each six columns. This does not measure the custom drone detector or full ID-recovery/CNN pipeline.
+
+Local evidence is in ignored `runs/pi-continuation/stock-n2.json` and `stock-n2.mot.txt`. SHA256 of deployed benchmark/tracker matched this branch. Host validation on Mac arm64, Python 3.13: **44 passed, 4 skipped** (ffmpeg unavailable); benchmark, tracker and compiler syntax checks passed.
