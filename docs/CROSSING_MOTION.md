@@ -1,5 +1,13 @@
 # Close-crossing motion history
 
+Deployment update: motion history is now **opt-in**, with
+`TrackerConfig(match_motion_weight=0.0)` as the default. The fixed actual-Pi
+cal500 comparison retained the zero-weight baseline: enabling weight2 lowered
+pooled IDF1 0.800330→0.778664 and hard IDF1 0.760902→0.722331, while reducing
+switches 9→8. The original synthetic results below still describe explicitly
+enabled weight2. The benchmark and feature tests now select that mode explicitly;
+no matching formula or historical result was changed.
+
 Date: 2026-11-21. Hardware for every result below: hosted Linux x86_64 CPU,
 AMD EPYC 9V74 80-Core Processor; Python 3.12.14, NumPy 2.5.5, SciPy 1.18.1,
 pandas 3.1.1, motmetrics 1.4.0. No GPU, detector, Pi or Hailo measured here.
@@ -26,7 +34,7 @@ improved from 0.759921 to 0.772216. The development-seed mean improved from
   measured boxes and applying ordinary Kalman updates. A difficult crossing
   cannot immediately replace the older reliable trend in this separate fit.
 - When valid assignments compete, add a bounded position-extrapolation penalty
-  from this fitted speed and direction. Its default maximum weight is 2.0;
+  from this fitted speed and direction. The evaluated opt-in maximum weight is 2.0;
   stationary motion and noisy/curved fits reduce its strength. Extrapolation
   scale grows as reliable observations become older.
 - Preserve the existing position/size gates, unmatched alternatives, and
