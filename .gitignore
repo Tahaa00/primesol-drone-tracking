@@ -11,6 +11,8 @@ __pycache__/
 *.trt
 weights/*
 !weights/.gitkeep
+!weights/README.md
+!weights/yolo26n_drone_b960.pt
 # data / outputs
 data/*
 !data/.gitkeep
