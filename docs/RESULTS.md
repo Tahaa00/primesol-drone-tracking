@@ -928,7 +928,6 @@ No DFC compilation or new HEF was executed; range01 accuracy and compile time ar
 not measured. Reuses existing separately supplied proprietary DFC3.34 bootstrap,
 with unchanged licence requirements; no model/data/dependency added.
 
-
 ## 2026-11-21 · Run1 calibrated medium short-fragment recovery
 Hardware: Darwin arm64 CPU host, replaying unchanged Raspberry Pi 5 + Hailo-8 run1 calibrated detection caches; camera correction OFF. Tracker-only timing, no new end-to-end FPS measurement. Reused practice data, not blind.
 
@@ -993,3 +992,27 @@ Full suite:644 passed,7 skipped,5 warnings in10.94s;50 focused pipeline/feature 
 ### 2026-11-21 — paired combo on actual Pi
 
 Raspberry Pi 5 Model B Rev 1.1 + Hailo-8, calibrated run1 576x1024 HEF, OpenCV/async4, camera/CNN/cloud off; Apple M3 Pro CPU scoring. Six shared-flock runs, one pair per practice clip. BRIDGE → COMBO pooled IDF1 .872192 → .891092, MOTA .805285 → .825313, switches 5 → 3, same-ID returns 6/11 → 6/11; end-to-end FPS 77.186 → 77.606 (2599 frames / summed elapsed per setting). mAP@50 not measured. All six requested MOT comparisons byte-identical; 76 staged files SHA256-identical. Per-clip scores, FPS and latency p50/p95: [.agent/report2.md](../.agent/report2.md); evidence in external pi_combo directory. Frame latency excludes measured-support waiting and COMBO final sorted MOT flush at EOF; raw samples unavailable for pooled quantiles. Reused practice, single timing pair; no independent generalization or speedup claim. Pi left on, no pipeline process, lock free.
+## Range01 HEF validation and new-flight capture — 2026-11-21
+
+Raspberry Pi 5 + Hailo-8 / HailoRT4.23; run-D interpreter `primesol_moez/venv/bin/python`, same branch runtime and four-slot headless deployed defaults: camera/CNN/cloud off, no tracker overrides. Every Pi run used the shared flock; no installs, reboot or power-cycle. Apple M3 Pro CPU scoring. Practice clips are tuned on, not blind. Range01 SHA256 `c7f88a023c1ffdcb2a81421343c28274b398d276f2ce6e00d5c809d80bbdab70`; score calibration absent for this HEF.
+
+Same diagnosis-C RGB inputs, 20 evenly sampled frames per clip (60 total), Hungarian one-to-one IoU>=.5 matching: 75 pairs, median HEF/ONNX scores .349020/.819878, median IoU .938339, score MAE .463954. Scores remain depressed; range-only recompilation did not recover confidence. This does not identify the remaining internal quantization cause.
+
+| Configuration / clip | E2E FPS | IDF1 | MOTA | IDsw | IDs | MOT det F1 | Returns |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| range01 raw / easy | 83.673 | 0.718431 | 0.559509 | 0 | 2 | 0.718431 | 0/1 |
+| range01 raw / medium | 86.648 | 0.399173 | 0.249354 | 0 | 1 | 0.399173 | 0/1 |
+| range01 raw / hard | 75.775 | 0.252013 | 0.235294 | 2 | 2 | 0.383253 | 0/9 |
+| range01 raw / pooled | 80.015 | 0.407956 | 0.311822 | 2 | 5 | 0.476936 | 0/11 |
+| run1 + train calibration / easy | 82.785 | 0.890714 | 0.933742 | 3 | 4 | 0.967783 | 0/1 |
+| run1 + train calibration / medium | 82.386 | 0.647482 | 0.842377 | 1 | 5 | 0.920863 | 1/1 |
+| run1 + train calibration / hard | 71.420 | 0.843447 | 0.738285 | 2 | 5 | 0.855085 | 5/9 |
+| run1 + train calibration / pooled | 76.263 | 0.809999 | 0.805007 | 6 | 14 | 0.896593 | 6/11 |
+| historical cal500 / easy | 82.299 | 0.903306 | 0.955828 | 3 | 3 | 0.979414 | 0/1 |
+| historical cal500 / medium | 83.275 | 0.797732 | 0.886305 | 1 | 4 | 0.945180 | 1/1 |
+| historical cal500 / hard | 75.601 | 0.760902 | 0.612662 | 5 | 5 | 0.810877 | 3/9 |
+| historical cal500 / pooled | 78.856 | 0.800330 | 0.749374 | 9 | 12 | 0.877338 | 4/11 |
+
+Pooled throughput is total decoded frames / sum of live pipeline seconds; range01 decoded2599 frames, GT scoring covers2595. F1 scores emitted MOT boxes, not raw detector AP. Case2 defaults: gap15, before30, return60, IoU.5; all11 returns retained. Comparator scores/timings are prior measured Pi runs, not new reruns. IDs are observed and summed per clip, never assumed.
+
+Selected old run1 plus train-only SHA-bound calibration by highest pooled IDF1 (.809999 vs .407956); tie-break unnecessary. New flight has no GT and was not tuned on. Raw six-column Pi output and detection dump remain external in newvid; checksum, FPS/frame/ID/row counts are in report_e.md. No HEF, video or new-flight output committed. Host regression on Apple M3 Pro CPU:601 passed,7 skipped. No source/default changes or new dependencies; existing model export remains AGPL-3.0. External evidence: sanity_e_summary.json, pi/range01_e/manifest.json, pi/cache_run1_range01, pi/scored_range01 and pi/case2_range01.
