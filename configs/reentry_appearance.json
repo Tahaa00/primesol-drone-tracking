@@ -1,0 +1,8 @@
+{
+  "lost_expire_s": 20.0,
+  "reentry_gate_growth": 0.0,
+  "confirm_s": 0.1,
+  "appearance_weight": 0.0,
+  "appearance_gallery_k": 5,
+  "appearance_sample_s": 1.0
+}

@@ -58,6 +58,11 @@ class TrackerConfig:
     cardinality_slack: int = 1
     cardinality_penalty: float = 0.2
     detection_iou_gate: float = 0.5
+    # All new recovery controls preserve the deployed behavior at zero/default.
+    reentry_gate_growth: float = 0.0
+    appearance_weight: float = 0.0
+    appearance_gallery_k: int = 5
+    appearance_sample_s: float = 1.0
     backfill: bool = False
     reentry_terms: list["ReentryTerm"] = field(default_factory=list)
 
@@ -69,14 +74,17 @@ class TrackerConfig:
                     "measurement_noise_boxes", "min_noise_px", "initial_velocity_boxes_s",
                     "process_noise_boxes_s", "blind_noise_multiplier", "match_gate",
                     "lost_growth_boxes_s", "reentry_uncertainty_boxes", "max_speed_boxes_s",
-                    "birth_cost", "match_motion_window_s")
+                    "birth_cost", "match_motion_window_s", "appearance_sample_s")
         nonnegative = ("confirm_s", "match_size_weight", "speed_margin_boxes",
                        "position_weight", "size_weight", "motion_weight", "reuse_margin",
-                       "cardinality_slack", "cardinality_penalty", "match_motion_weight")
+                       "cardinality_slack", "cardinality_penalty", "match_motion_weight",
+                       "appearance_weight", "reentry_gate_growth")
         if any(not np.isfinite(getattr(self, k)) or getattr(self, k) <= 0 for k in positive):
             raise ValueError("Time scales, noise, gates and birth_cost must be finite and positive")
         if any(not np.isfinite(getattr(self, k)) or getattr(self, k) < 0 for k in nonnegative):
             raise ValueError("Durations, weights, margins and slack must be finite and nonnegative")
+        if not isinstance(self.appearance_gallery_k, int) or self.appearance_gallery_k < 1:
+            raise ValueError("appearance_gallery_k must be a positive integer")
         if (not np.isfinite(self.size_ratio_gate) or self.size_ratio_gate <= 1
                 or not 0 < self.detection_iou_gate <= 1
                 or self.confirm_s > self.confirm_window_s
@@ -105,6 +113,10 @@ class TrackState:
     pending: list[Track] = field(default_factory=list)
     history: deque = field(default_factory=deque)
     score: float = 0.0
+    appearance_gallery: deque = field(default_factory=deque)
+    appearance_sampled: float = -np.inf
+    appearance_box: np.ndarray | None = None
+    appearance_query: np.ndarray | None = None
 
     @property
     def id(self):
@@ -169,13 +181,17 @@ class ReentryTerm:
 
 
 class SkyTracker:
-    def __init__(self, fps, img_w, img_h, cfg=None, reentry_terms=None):
+    def __init__(self, fps, img_w, img_h, cfg=None, reentry_terms=None, appearance=None):
         if not np.isfinite(fps) or fps <= 0 or img_w <= 0 or img_h <= 0:
             raise ValueError("fps and image dimensions must be positive")
         self.fps, self.img_w, self.img_h = float(fps), int(img_w), int(img_h)
         self.cfg = cfg if cfg is not None else TrackerConfig()
         if reentry_terms is not None:
             self.cfg = replace(self.cfg, reentry_terms=list(reentry_terms))
+        if self.cfg.appearance_weight and appearance is None:
+            raise ValueError("appearance_weight requires an appearance embedder")
+        self.appearance = appearance
+        self._appearance_frame = None
         self.reentry_terms = self.cfg.reentry_terms
         self.tracks: list[TrackState] = []
         self.frame = 0
@@ -339,7 +355,9 @@ class SkyTracker:
         if distance > scale * (cfg.max_speed_boxes_s * gap + cfg.speed_margin_boxes):
             return np.inf
         ratios = np.abs(np.log(candidate.size / lost.size))
-        if ratios.max() > np.log(cfg.size_ratio_gate):
+        # Size uncertainty grows with sqrt(seconds lost); unchanged at growth=0.
+        size_gate = cfg.size_ratio_gate * (1 + cfg.reentry_gate_growth * np.sqrt(gap))
+        if ratios.max() > np.log(size_gate):
             return np.inf
         variance = np.diag(lost.P)[:2] + np.diag(candidate.P)[:2]
         variance += (cfg.reentry_uncertainty_boxes * scale) ** 2
@@ -354,6 +372,13 @@ class SkyTracker:
             direction = 1 - np.clip(np.dot(old_velocity, candidate.x[2:]) / (old_speed * new_speed), -1, 1)
         cost = cfg.position_weight * position + cfg.size_weight * ratios.sum()
         cost += cfg.motion_weight * (speed_fit + direction)
+        if cfg.appearance_weight and lost.appearance_gallery and self._appearance_eligible(candidate):
+            from .appearance import unit_feature
+            if candidate.appearance_query is None:
+                candidate.appearance_query = unit_feature(self.appearance(self._appearance_frame, candidate.appearance_box))
+            centroid = unit_feature(np.mean(lost.appearance_gallery, axis=0))
+            # Bounded additive evidence only; physical gates always run first.
+            cost += cfg.appearance_weight * float(np.clip(1 - centroid @ candidate.appearance_query, 0, 1))
         for term in self.cfg.reentry_terms:
             extra = float(term.cost(lost, candidate, ctx))
             if not np.isfinite(extra):
@@ -382,6 +407,9 @@ class SkyTracker:
             if col < len(lost):
                 previous = lost[col]
                 candidate.track_id = previous.track_id
+                if cfg.appearance_weight:
+                    candidate.appearance_gallery = deque(previous.appearance_gallery)
+                    candidate.appearance_sampled = previous.appearance_sampled
                 candidate.history = deque([*previous.history, *candidate.history])
                 cutoff = ctx.time_s - cfg.history_s
                 while candidate.history and candidate.history[0]["time_s"] < cutoff:
@@ -395,7 +423,13 @@ class SkyTracker:
             candidate.status = "active"
         self.tracks = [t for t in self.tracks if id(t) not in reused]
 
-    def step(self, dets, T_img2sky, blind=False) -> list[Track]:
+    def _appearance_eligible(self, track):
+        box = track.appearance_box
+        return (box is not None and track.score >= self.cfg.birth
+                and box[0] > 1 and box[1] > 1 and box[2] < self.img_w - 1
+                and box[3] < self.img_h - 1 and min(box[2:] - box[:2]) >= 4)
+
+    def step(self, dets, T_img2sky, blind=False, frame_bgr=None) -> list[Track]:
         """Advance one frame; dets are image-space [x1,y1,x2,y2,score].
 
         T maps image points into first-frame sky coordinates. With backfill=True,
@@ -408,6 +442,10 @@ class SkyTracker:
             raise ValueError("dets must be finite (N,5)")
         if T.shape != (2, 3) or not np.isfinite(T).all() or abs(np.linalg.det(T[:, :2])) < 1e-12:
             raise ValueError("T_img2sky must be a finite nonsingular (2,3) affine transform")
+        if self.cfg.appearance_weight:
+            if frame_bgr is None or frame_bgr.shape != (self.img_h, self.img_w, 3):
+                raise ValueError("Appearance requires the current BGR frame at source resolution")
+            self._appearance_frame = frame_bgr
         self.frame += 1
         self._motion_blind = bool(blind)
         now, cfg = self.frame * self._dt, self.cfg
@@ -498,6 +536,9 @@ class SkyTracker:
                 reliable = not np.any(nearby & (visible_objects != id(track)))
             observation = self._observe(track, centres[index], sizes[index], dets[index, :4],
                                         dets[index, 4], now, motion_reliable=reliable)
+            if cfg.appearance_weight:
+                track.appearance_box = dets[index, :4].copy()
+                track.appearance_query = None
             observations.append((track, observation))
             if (track.status == "tentative" and track.hits
                     and now - track.hits[0] + 1e-9 >= cfg.confirm_s
@@ -509,6 +550,18 @@ class SkyTracker:
         ctx = ReentryContext(self.frame, now, self.fps, self.img_w, self.img_h, T.copy(), bool(blind),
                              frozenset(t.track_id for t in self.tracks if t.status == "active"))
         self._confirm(candidates, ctx)
+        if cfg.appearance_weight:
+            from .appearance import unit_feature
+            for track, _ in observations:
+                if (track.status == "active" and self._appearance_eligible(track)
+                        and now - track.appearance_sampled >= cfg.appearance_sample_s):
+                    feature = track.appearance_query
+                    if feature is None:
+                        feature = unit_feature(self.appearance(frame_bgr, track.appearance_box))
+                    track.appearance_gallery.append(feature)
+                    while len(track.appearance_gallery) > cfg.appearance_gallery_k:
+                        track.appearance_gallery.popleft()
+                    track.appearance_sampled = now
         output = []
         for track, observation in observations:
             if track.status != "active":
