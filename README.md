@@ -37,7 +37,8 @@ Measured on Pi 5 + Hailo-8 (stock yolov8s_h8.hef): `--inflight 2` 124.5 FPS (p50
 The HEF must expose one NHWC image input and one HAILO_NMS_BY_CLASS output; RGB bytes are submitted to inference.
 Stock multi-class HEFs track all classes together; use the one-class drone HEF for the drone demo.
 Placeholder tracker: [src/primesol/simple_track.py](src/primesol/simple_track.py); synthetic ID tests: [tests/test_simple_track.py](tests/test_simple_track.py).
-Task scope: [tasks/hailo-pi.md](tasks/hailo-pi.md). Stock-model Pi throughput is measured in docs/RESULTS.md; custom drone HEF performance remains unmeasured.
+Custom 576×1024 drone HEF compiled with DFC 3.34 and ran on existing HailoRT 4.23: **115.76 FPS**, p50/p95 **36.68/45.17 ms** at inflight 4 (683 measured frames; placeholder tracker, CNN/ID layer excluded; quantized accuracy pending).
+Task scope: [tasks/hailo-pi.md](tasks/hailo-pi.md). Stock-model Pi throughput is measured in docs/RESULTS.md; custom detector benchmark and limits are in scripts/hailo/HANDOFF.md.
 ## Baseline evaluation
 
 ```bash

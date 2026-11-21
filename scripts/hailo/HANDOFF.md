@@ -1,5 +1,38 @@
 # Hailo compile continuation — 2026-11-21
 
+## Completed outcome
+
+The custom detector compiled with DFC **3.34** and ran successfully on the Pi's
+existing HailoRT/firmware **4.23.0**. No OS, driver or firmware upgrade was needed.
+HEF: `yolov8s_drone_576x1024.hef`, **9,768,821 bytes**, SHA256
+`916108405558d7438a8e6015f11cd2f3f18bfc9f598703a6a94f96dd9005cd5f`.
+Its file header is version **2**. `parse-hef` confirms HAILO8, single context,
+UINT8 NHWC input 576×1024×3 and FLOAT32 NMS-by-class output (one class, max 50).
+Actual inference and full benchmark completed without errors on runtime 4.23.
+
+Dedicated x86 Colab CPU, DFC 3.34, Python 3.10.22: mapping 2m33s, kernel
+compilation 54s; compile-only retry wall time **264.19 s** including HAR loading
+and setup. It reused the successful quantized checkpoint without repeating
+optimization. YOLOv8 NMS runs on CPU; CPU optimization level 0 used 64 entries
+from the prepared 500 train images. Quantized detector accuracy remains unmeasured.
+
+Pi 5 + Hailo-8, Python 3.13.5, ffmpeg decode-scale, 1080p practice clip,
+score threshold 0.05, no drawing, placeholder SimpleTracker:
+
+- Inflight 2: **85.96 FPS**, p50/p95/max **33.02/37.38/56.22 ms**.
+- Inflight 4: **115.76 FPS**, p50/p95/max **36.68/45.17/52.25 ms**.
+- Each full run: 683 measured frames after 30 warmup; 1,152 exact six-column MOT rows, no errors.
+- Infer-only inflight 4: **128.95 FPS**, p50/p95 **30.92/30.94 ms**, 1,000 measured frames; excludes NMS conversion/tracking.
+
+Raw JSON/MOT/log evidence is retained under ignored `runs/pi-custom334/`.
+This benchmarks the custom detector plus placeholder tracker, not the complete
+CNN/ID-recovery/cloud pipeline. The end-to-end worker owns the next real
+SkyTracker adapter test. The Pi remains on for other connected users; coordinate
+before shutdown. Keep both existing Drive `runs` folders until the lead reconciles
+the duplicate created during the earlier mount recovery.
+
+## Historical inspection and recovery notes
+
 ## Verified state
 
 - Pi 5 + Hailo-8 is reachable over the existing SSH key. Firmware/HailoRT is 4.23.0.

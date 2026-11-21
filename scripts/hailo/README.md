@@ -96,3 +96,14 @@ On the same Colab runtime, skip translation/calibration/quantization and run:
 [resume_compile_colab.py](resume_compile_colab.py) loads the existing quantized
 HAR from the compiler folder's `runs/`, writes the HEF and its SHA256, and never
 repeats optimization. Capture stdout/stderr to `runs/compile_resume.log`.
+
+## Verified custom HEF
+
+DFC 3.34 compilation and actual HailoRT 4.23 execution succeeded; no runtime
+upgrade was required. The HEF uses file header version 2. Pi 5 + Hailo-8 full
+benchmark with this 576×1024 single-class model, score 0.05 and placeholder
+tracker measured **115.76 FPS** at inflight 4 (p50/p95 36.68/45.17 ms); inflight 2
+measured **85.96 FPS** (33.02/37.38 ms). Both used 683 measured frames after
+30 warmup, 1080p video and ffmpeg decode-scale. These are not full CNN/ID-recovery
+numbers, and reduced-optimization quantized accuracy is still unmeasured.
+Checksums, metadata, evidence paths and recovery history: [HANDOFF.md](HANDOFF.md).

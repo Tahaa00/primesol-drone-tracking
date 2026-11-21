@@ -1,3 +1,10 @@
+## 2026-11-21 15:00 · Ran our custom drone detector on the Pi · Taha (AI: Codex GPT-6)
+- **What:** compiled the existing drone ONNX with DFC 3.34, recovered from a runtime setup failure using its saved checkpoint, and verified real Pi execution on existing HailoRT 4.23.
+- **Why it matters:** replaces the stock model speed estimate with a measured custom detector deployment for track and monitor.
+- **Proof:** Pi 5 + Hailo-8 custom detector + placeholder tracker: 115.76 FPS, 36.68/45.17 ms p50/p95, 683 measured frames, 1,152 valid six-column MOT rows; infer-only 128.95 FPS. Host tests: 203 passed, 6 skipped.
+- **Slide idea:** show the custom detector running beside measured Pi throughput and the six-column output.
+- **Honest limits:** CPU NMS; reduced-optimization quantized accuracy pending; these timings exclude CNN and the final ID-recovery tracker.
+
 ## 2026-11-21 14:51 · Preserved quantization and fixed compiler runtime setup · Taha (AI: Codex GPT-6)
 - **What:** saved the custom detector's quantized checkpoint and added a compile-only retry after fixing a missing Colab environment variable.
 - **Why it matters:** avoids repeating completed preparation and keeps deployment failures recoverable.

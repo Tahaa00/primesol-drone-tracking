@@ -41,3 +41,5 @@ Dated one-liners. Append, never rewrite. Format: `- YYYY-MM-DD (who): lesson`
 - 2026-11-21 (Taha): Actual DFC 3.34 CPU run confirms default YOLOv8 NMS engine=cpu and optimization level 0 consumes 64 entries despite preparing a 500-image train pool. DriveFS may become mounted after a reported credential-propagation failure; test os.path.ismount before starting an API mirroring watcher, and preserve duplicate output folders until reconciliation.
 
 - 2026-11-21 (Taha): DFC 3.34 on minimal CPU Colab completed quantization, then compile failed immediately with KeyError USER. Initialize USER from getpass.getuser and resume ClientRunner from the saved quantized HAR rather than repeating translation/quantization. Original 211,087,360-byte HAR and error logs persisted.
+
+- 2026-11-21 (Taha): Actual deployment resolves the version uncertainty: DFC 3.34 produced HEF header 2 that both parses and executes on existing Pi HailoRT/firmware 4.23; no upgrade needed. Custom 576×1024 detector + placeholder tracker achieved 115.76 FPS at inflight 4; this does not establish quantized accuracy or full CNN/SkyTracker throughput.
