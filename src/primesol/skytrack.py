@@ -1,0 +1,454 @@
+"""Detector-independent identity tracking in camera-stabilised sky coordinates.
+
+Only measured detections are emitted. ``backfill`` additionally returns earlier
+tentative observations on confirmation; consumers must sort by Track.frame.
+No image, detector, or stabilizer dependency is needed to run this module.
+"""
+from collections import deque
+from dataclasses import dataclass, field, replace
+
+import numpy as np
+from scipy.optimize import linear_sum_assignment
+
+from .types import Track
+
+
+@dataclass
+class TrackerConfig:
+    """Physical defaults, shared across resolutions, drone counts and frame rates.
+
+    *_s are seconds; *_boxes_* use the drone's largest box dimension as one
+    length unit. Noise is in box lengths (position), boxes/s (velocity), or
+    boxes/s**1.5 (continuous white acceleration). Gates, weights, costs and
+    score thresholds are dimensionless. min_noise_px is a sky-pixel floor.
+    Confirmation requires birth-score observations spanning confirm_s inside
+    confirm_window_s. detection_iou_gate is image-box overlap / union in [0, 1].
+    """
+
+    hi: float = 0.5
+    lo: float = 0.05
+    birth: float = 0.5
+    confirm_s: float = 0.10
+    confirm_window_s: float = 0.35
+    tentative_miss_s: float = 0.15
+    active_miss_s: float = 0.20
+    lost_expire_s: float = 20.0
+    velocity_decay_s: float = 0.8
+    size_s: float = 0.2
+    history_s: float = 2.0
+    measurement_noise_boxes: float = 0.15
+    min_noise_px: float = 1.0
+    initial_velocity_boxes_s: float = 8.0
+    process_noise_boxes_s: float = 24.0
+    blind_noise_multiplier: float = 4.0
+    match_gate: float = 3.5
+    size_ratio_gate: float = 3.0
+    match_size_weight: float = 0.6
+    lost_growth_boxes_s: float = 3.0
+    reentry_uncertainty_boxes: float = 0.75
+    max_speed_boxes_s: float = 12.0
+    speed_margin_boxes: float = 2.0
+    position_weight: float = 1.0
+    size_weight: float = 1.0
+    motion_weight: float = 0.3
+    birth_cost: float = 3.0
+    reuse_margin: float = 0.4
+    cardinality_slack: int = 1
+    cardinality_penalty: float = 0.2
+    detection_iou_gate: float = 0.5
+    backfill: bool = False
+    reentry_terms: list["ReentryTerm"] = field(default_factory=list)
+
+    def __post_init__(self):
+        if not 0 <= self.lo <= self.hi <= 1 or not self.lo <= self.birth <= 1:
+            raise ValueError("Require 0 <= lo <= hi <= 1 and lo <= birth <= 1")
+        positive = ("confirm_window_s", "tentative_miss_s", "active_miss_s",
+                    "lost_expire_s", "velocity_decay_s", "size_s", "history_s",
+                    "measurement_noise_boxes", "min_noise_px", "initial_velocity_boxes_s",
+                    "process_noise_boxes_s", "blind_noise_multiplier", "match_gate",
+                    "lost_growth_boxes_s", "reentry_uncertainty_boxes", "max_speed_boxes_s",
+                    "birth_cost")
+        nonnegative = ("confirm_s", "match_size_weight", "speed_margin_boxes",
+                       "position_weight", "size_weight", "motion_weight", "reuse_margin",
+                       "cardinality_slack", "cardinality_penalty")
+        if any(not np.isfinite(getattr(self, k)) or getattr(self, k) <= 0 for k in positive):
+            raise ValueError("Time scales, noise, gates and birth_cost must be finite and positive")
+        if any(not np.isfinite(getattr(self, k)) or getattr(self, k) < 0 for k in nonnegative):
+            raise ValueError("Durations, weights, margins and slack must be finite and nonnegative")
+        if (not np.isfinite(self.size_ratio_gate) or self.size_ratio_gate <= 1
+                or not 0 < self.detection_iou_gate <= 1
+                or self.confirm_s > self.confirm_window_s
+                or self.lost_expire_s <= self.active_miss_s):
+            raise ValueError("Invalid size gate, confirmation window, or lost lifetime")
+
+
+@dataclass
+class TrackState:
+    """Hook-visible sky state; history entries reserve crop and feature slots.
+
+    track_id is None until joint confirmation. last_position/last_velocity are
+    the last measured state, preserved while LOST predictions move and decay.
+    """
+
+    x: np.ndarray
+    P: np.ndarray
+    size: np.ndarray
+    created: float
+    last_seen: float
+    last_position: np.ndarray
+    last_velocity: np.ndarray
+    track_id: int | None = None
+    status: str = "tentative"
+    hits: deque = field(default_factory=deque)
+    pending: list[Track] = field(default_factory=list)
+    history: deque = field(default_factory=deque)
+    score: float = 0.0
+
+    @property
+    def id(self):
+        return self.track_id
+
+    @property
+    def cx(self):
+        return float(self.x[0])
+
+    @property
+    def cy(self):
+        return float(self.x[1])
+
+    @property
+    def w(self):
+        return float(self.size[0])
+
+    @property
+    def h(self):
+        return float(self.size[1])
+
+
+@dataclass(frozen=True)
+class ReentryContext:
+    frame: int
+    time_s: float
+    fps: float
+    img_w: int
+    img_h: int
+    T_img2sky: np.ndarray
+    blind: bool
+    active_ids: frozenset[int]
+    pd_map: np.ndarray | None = None
+
+    @property
+    def t_s(self):
+        return self.time_s
+
+
+class ReentryTerm:
+    """Optional evidence with no-op lifecycle defaults; +inf cost vetoes reuse.
+
+    Positions/sizes are sky pixels, velocities sky pixels/second, times seconds.
+    on_frame receives image-pixel detections and the current image-to-sky affine.
+    ctx.pd_map is an optional float32 image-space detection-probability grid in
+    [0, 1]; the core tracker does not estimate one and supplies None.
+    """
+
+    def on_lost(self, track_id, cx_sky, cy_sky, vx_sky, vy_sky, w, h, t_s):
+        pass
+
+    def on_frame(self, t_s, T_img2sky, blind, dets, img_w, img_h):
+        pass
+
+    def on_drop(self, track_id, reason):
+        """Remove term state: reason is 'reacquired' or 'expired'."""
+        pass
+
+    def cost(self, lost_track: TrackState, candidate: TrackState,
+             ctx: ReentryContext) -> float:
+        return 0.0
+
+
+class SkyTracker:
+    def __init__(self, fps, img_w, img_h, cfg=None, reentry_terms=None):
+        if not np.isfinite(fps) or fps <= 0 or img_w <= 0 or img_h <= 0:
+            raise ValueError("fps and image dimensions must be positive")
+        self.fps, self.img_w, self.img_h = float(fps), int(img_w), int(img_h)
+        self.cfg = cfg if cfg is not None else TrackerConfig()
+        if reentry_terms is not None:
+            self.cfg = replace(self.cfg, reentry_terms=list(reentry_terms))
+        self.reentry_terms = self.cfg.reentry_terms
+        self.tracks: list[TrackState] = []
+        self.frame = 0
+        self.ids_created = 0
+        self.max_simultaneous = 0
+        self.reentries = 0
+        self._dt = 1 / self.fps
+
+    def _notify_terms(self, method, *args):
+        for term in self.cfg.reentry_terms:
+            # Preserve legacy duck-typed, cost-only constructor terms.
+            callback = getattr(term, method, None)
+            if callback is not None:
+                callback(*args)
+
+    def _noise(self, size):
+        return max(self.cfg.min_noise_px, self.cfg.measurement_noise_boxes * max(size)) ** 2
+
+    def _bounded_velocity(self, velocity, size):
+        # Use the same physical speed limit for prediction and re-entry gating.
+        speed = np.linalg.norm(velocity)
+        limit = self.cfg.max_speed_boxes_s * max(size)
+        return velocity * (limit / speed) if speed > limit else velocity
+
+    def _predict(self, track, now, blind):
+        dt, cfg = self._dt, self.cfg
+        F = np.eye(4)
+        F[0, 2] = F[1, 3] = dt
+        track.x[2:] = self._bounded_velocity(track.x[2:], track.size)
+        if track.status == "lost":
+            decay = np.exp(-dt / cfg.velocity_decay_s)
+            F[0, 2] = F[1, 3] = cfg.velocity_decay_s * (1 - decay)
+            F[2, 2] = F[3, 3] = decay
+        track.x = F @ track.x
+        q = (cfg.process_noise_boxes_s * max(track.size)) ** 2
+        if blind:
+            q *= cfg.blind_noise_multiplier
+        Q = np.array([[dt**3 / 3, 0, dt**2 / 2, 0],
+                      [0, dt**3 / 3, 0, dt**2 / 2],
+                      [dt**2 / 2, 0, dt, 0], [0, dt**2 / 2, 0, dt]]) * q
+        if track.status == "lost":
+            gap = now - track.last_seen
+            growth = (cfg.lost_growth_boxes_s * max(track.size)) ** 2
+            Q[0, 0] += growth * (gap**2 - max(0, gap - dt)**2)
+            Q[1, 1] += growth * (gap**2 - max(0, gap - dt)**2)
+        track.P = F @ track.P @ F.T + Q
+
+    def _observe(self, track, centre, size, box, score, now):
+        # Birth already initialises the position and covariance from this sample.
+        if now > track.created:
+            R = np.eye(2) * self._noise(size)
+            S = track.P[:2, :2] + R
+            K = np.linalg.solve(S, track.P[:2, :]).T
+            track.x += K @ (centre - track.x[:2])
+            # Joseph form preserves nonnegative uncertainty through long sequences.
+            A = np.eye(4)
+            A[:, :2] -= K
+            track.P = A @ track.P @ A.T + K @ R @ K.T
+        alpha = 1 - np.exp(-(now - track.last_seen) / self.cfg.size_s)
+        track.size += alpha * (size - track.size)
+        track.last_seen = now
+        track.last_position = centre.copy()
+        track.last_velocity = track.x[2:].copy()
+        track.score = float(score)
+        # A single confident seed followed only by weak clutter is not evidence
+        # of a persistent new object. Low scores can maintain an existing ID.
+        if score >= self.cfg.birth:
+            track.hits.append(now)
+        while track.hits and now - track.hits[0] > self.cfg.confirm_window_s + 1e-9:
+            track.hits.popleft()
+        while track.history and track.history[0]["time_s"] < now - self.cfg.history_s:
+            track.history.popleft()
+        track.history.append({"time_s": now, "centre": centre.copy(), "crop": None, "feature": None})
+        observation = Track(track.track_id or 0, self.frame, box.copy(), float(score))
+        if track.status == "tentative" and self.cfg.backfill:
+            track.pending.append(observation)
+        return observation
+
+    def _match(self, tracks, indices, centres, sizes):
+        if not tracks or not len(indices):
+            return [], list(tracks), list(indices)
+        indices = np.asarray(indices, dtype=int)
+        means = np.array([t.x[:2] for t in tracks])
+        variances = np.array([np.diag(t.P)[:2] for t in tracks])
+        noise = np.maximum(self.cfg.min_noise_px,
+                           self.cfg.measurement_noise_boxes * sizes[indices].max(axis=1)) ** 2
+        delta = means[:, None, :] - centres[indices][None, :, :]
+        distance = np.sqrt(np.sum(delta**2 / (variances[:, None, :] + noise[None, :, None]), axis=2))
+        ratio = np.abs(np.log(sizes[indices][None, :, :] / np.array([t.size for t in tracks])[:, None, :]))
+        costs = distance + self.cfg.match_size_weight * ratio.sum(axis=2)
+        valid = (distance <= self.cfg.match_gate) & (ratio.max(axis=2) <= np.log(self.cfg.size_ratio_gate))
+        # A dummy per track allows unmatched rows without infeasible assignments.
+        augmented = np.full((len(tracks), len(indices) + len(tracks)), np.inf)
+        augmented[:, :len(indices)] = np.where(valid, costs, np.inf)
+        penalty = self.cfg.match_gate + 2 * self.cfg.match_size_weight * np.log(self.cfg.size_ratio_gate) + 1
+        augmented[np.arange(len(tracks)), len(indices) + np.arange(len(tracks))] = penalty
+        rows, cols = linear_sum_assignment(augmented)
+        pairs = [(int(r), int(c)) for r, c in zip(rows, cols) if c < len(indices)]
+        used_rows, used_cols = {r for r, _ in pairs}, {c for _, c in pairs}
+        return ([(tracks[r], int(indices[c])) for r, c in pairs],
+                [t for r, t in enumerate(tracks) if r not in used_rows],
+                [int(i) for c, i in enumerate(indices) if c not in used_cols])
+
+    def _reentry_cost(self, lost, candidate, ctx):
+        cfg = self.cfg
+        # Their observed lifetimes must not overlap, including buffered frames.
+        if candidate.created <= lost.last_seen:
+            return np.inf
+        gap = ctx.time_s - lost.last_seen
+        scale = max(lost.size)
+        displacement = candidate.last_position - lost.last_position
+        distance = np.linalg.norm(displacement)
+        if distance > scale * (cfg.max_speed_boxes_s * gap + cfg.speed_margin_boxes):
+            return np.inf
+        ratios = np.abs(np.log(candidate.size / lost.size))
+        if ratios.max() > np.log(cfg.size_ratio_gate):
+            return np.inf
+        variance = np.diag(lost.P)[:2] + np.diag(candidate.P)[:2]
+        variance += (cfg.reentry_uncertainty_boxes * scale) ** 2
+        position = np.sqrt(np.sum((candidate.x[:2] - lost.x[:2]) ** 2 / variance))
+        implied = displacement / max(gap, self._dt)
+        # Direction and speed continuity are soft: a drone can turn off-screen.
+        old_velocity = self._bounded_velocity(lost.last_velocity, lost.size)
+        speed_fit = np.linalg.norm(implied - old_velocity) / (cfg.max_speed_boxes_s * scale)
+        old_speed, new_speed = np.linalg.norm(old_velocity), np.linalg.norm(candidate.x[2:])
+        direction = 0.0
+        if old_speed > self.cfg.min_noise_px and new_speed > self.cfg.min_noise_px:
+            direction = 1 - np.clip(np.dot(old_velocity, candidate.x[2:]) / (old_speed * new_speed), -1, 1)
+        cost = cfg.position_weight * position + cfg.size_weight * ratios.sum()
+        cost += cfg.motion_weight * (speed_fit + direction)
+        for term in self.cfg.reentry_terms:
+            extra = float(term.cost(lost, candidate, ctx))
+            if not np.isfinite(extra):
+                return np.inf
+            cost += extra
+        return cost
+
+    def _confirm(self, candidates, ctx):
+        if not candidates:
+            return
+        lost = [t for t in self.tracks if t.status == "lost"]
+        cfg = self.cfg
+        excess = max(0, self.ids_created - self.max_simultaneous - cfg.cardinality_slack)
+        birth_cost = cfg.birth_cost + cfg.cardinality_penalty * excess
+        costs = np.full((len(candidates), len(lost) + len(candidates)), np.inf)
+        for i, candidate in enumerate(candidates):
+            for j, previous in enumerate(lost):
+                cost = self._reentry_cost(previous, candidate, ctx)
+                if cost < birth_cost - cfg.reuse_margin:
+                    costs[i, j] = cost
+            costs[i, len(lost) + i] = birth_cost
+        rows, cols = linear_sum_assignment(costs)
+        reused = set()
+        for row, col in zip(rows, cols):
+            candidate = candidates[row]
+            if col < len(lost):
+                previous = lost[col]
+                candidate.track_id = previous.track_id
+                candidate.history = deque([*previous.history, *candidate.history])
+                cutoff = ctx.time_s - cfg.history_s
+                while candidate.history and candidate.history[0]["time_s"] < cutoff:
+                    candidate.history.popleft()
+                reused.add(id(previous))
+                self.reentries += 1
+                self._notify_terms("on_drop", previous.id, "reacquired")
+            else:
+                self.ids_created += 1
+                candidate.track_id = self.ids_created
+            candidate.status = "active"
+        self.tracks = [t for t in self.tracks if id(t) not in reused]
+
+    def step(self, dets, T_img2sky, blind=False) -> list[Track]:
+        """Advance one frame; dets are image-space [x1,y1,x2,y2,score].
+
+        T maps image points into first-frame sky coordinates. With backfill=True,
+        returned Tracks can refer to previous frames; each (frame, ID) occurs once.
+        on_frame runs once before joint re-entry; visible IDs are excluded.
+        """
+        dets = np.asarray(dets, dtype=float)
+        T = np.asarray(T_img2sky, dtype=float)
+        if dets.ndim != 2 or dets.shape[1] != 5 or not np.isfinite(dets).all():
+            raise ValueError("dets must be finite (N,5)")
+        if T.shape != (2, 3) or not np.isfinite(T).all() or abs(np.linalg.det(T[:, :2])) < 1e-12:
+            raise ValueError("T_img2sky must be a finite nonsingular (2,3) affine transform")
+        self.frame += 1
+        now, cfg = self.frame * self._dt, self.cfg
+        self._notify_terms("on_frame", now, T.copy(), bool(blind), dets.copy(), self.img_w, self.img_h)
+        dets = dets[(dets[:, 4] >= cfg.lo) & (dets[:, 2] > dets[:, 0]) & (dets[:, 3] > dets[:, 1])]
+        centres = ((dets[:, :2] + dets[:, 2:4]) / 2) @ T[:, :2].T + T[:, 2]
+        sizes = (dets[:, 2:4] - dets[:, :2]) * np.sqrt(abs(np.linalg.det(T[:, :2])))
+        keep = []
+        for track in self.tracks:
+            gap = now - track.last_seen
+            if track.status == "tentative" and gap > cfg.tentative_miss_s + 1e-9:
+                continue
+            became_lost = track.status == "active" and gap > cfg.active_miss_s + 1e-9
+            if became_lost:
+                track.status = "lost"
+            self._predict(track, now, blind)
+            if became_lost:
+                self._notify_terms("on_lost", track.id, *track.x, *track.size, now)
+            if gap > cfg.lost_expire_s + 1e-9:
+                if track.status == "lost":
+                    self._notify_terms("on_drop", track.id, "expired")
+                continue
+            keep.append(track)
+        self.tracks = keep
+        visible_tracks = [t for t in keep if t.status in {"active", "tentative"}]
+        # Reserve measurements with a joint, gated assignment to predicted
+        # active/tentative tracks before dedup. A reservation must also be a
+        # nearest explanation within measurement noise: a permissive assignment
+        # gate alone could give a duplicate to a nearby, currently missed drone.
+        proposals, _, _ = self._match(visible_tracks, np.arange(len(dets)), centres, sizes)
+        owners = {}
+        if proposals:
+            residuals = np.linalg.norm(np.array([t.x[:2] for t in visible_tracks])[:, None, :]
+                                       - centres[None, :, :], axis=2)
+            nearest = residuals.min(axis=0)
+            for track, index in proposals:
+                if np.linalg.norm(track.x[:2] - centres[index]) <= nearest[index] + np.sqrt(self._noise(sizes[index])):
+                    owners[index] = id(track)
+        order = np.argsort(-dets[:, 4], kind="stable")
+        selected = []
+        areas = np.prod(dets[:, 2:4] - dets[:, :2], axis=1)
+        while len(order):
+            index, rest = order[0], order[1:]
+            selected.append(index)
+            overlap = np.prod(np.maximum(0, np.minimum(dets[index, 2:4], dets[rest, 2:4])
+                                        - np.maximum(dets[index, :2], dets[rest, :2])), axis=1)
+            iou = overlap / (areas[index] + areas[rest] - overlap)
+            distinct = np.array([index in owners and other in owners
+                                 and owners[index] != owners[other] for other in rest], dtype=bool)
+            order = rest[(iou <= cfg.detection_iou_gate) | distinct]
+        dets, centres, sizes = dets[selected], centres[selected], sizes[selected]
+        high = np.flatnonzero(dets[:, 4] >= cfg.hi)
+        low = np.flatnonzero(dets[:, 4] < cfg.hi)
+        # Include existing tentatives in each assignment: a nearby active track
+        # must not consume their measurements merely because it is matched first.
+        matches, unmatched, remaining_high = self._match(visible_tracks, high, centres, sizes)
+        second, _, remaining_low = self._match(unmatched, low, centres, sizes)
+        matches.extend(second)
+        for index in [*remaining_high, *remaining_low]:
+            if dets[index, 4] < cfg.birth:
+                continue
+            centre, size = centres[index], sizes[index]
+            variance = self._noise(size)
+            velocity_variance = (cfg.initial_velocity_boxes_s * max(size)) ** 2
+            track = TrackState(x=np.r_[centre, 0.0, 0.0],
+                               P=np.diag([variance, variance, velocity_variance, velocity_variance]),
+                               size=size.copy(), created=now, last_seen=now,
+                               last_position=centre.copy(), last_velocity=np.zeros(2))
+            self.tracks.append(track)
+            matches.append((track, index))
+        observations, candidates = [], []
+        for track, index in matches:
+            observation = self._observe(track, centres[index], sizes[index], dets[index, :4], dets[index, 4], now)
+            observations.append((track, observation))
+            if (track.status == "tentative" and track.hits
+                    and now - track.hits[0] + 1e-9 >= cfg.confirm_s
+                    and dets[index, 4] >= cfg.birth):
+                candidates.append(track)
+        # Count observed confirmed/candidate tracks, never predicted ghosts.
+        visible = sum(t.status == "active" for t, _ in observations) + len(candidates)
+        self.max_simultaneous = max(self.max_simultaneous, visible)
+        ctx = ReentryContext(self.frame, now, self.fps, self.img_w, self.img_h, T.copy(), bool(blind),
+                             frozenset(t.track_id for t in self.tracks if t.status == "active"))
+        self._confirm(candidates, ctx)
+        output = []
+        for track, observation in observations:
+            if track.status != "active":
+                continue
+            if track.pending:
+                output.extend(Track(track.track_id, t.frame, t.xyxy, t.conf) for t in track.pending)
+                track.pending.clear()
+            else:
+                observation.track_id = track.track_id
+                output.append(observation)
+        return sorted(output, key=lambda t: (t.frame, t.track_id))
