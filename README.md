@@ -7,7 +7,7 @@ Deployment target: static ONNX (opset 11, height 576 × width 1024) → Hailo-8 
 Compile ONNX with the Hailo Dataflow Compiler on x86 Linux (Colab); compilation runs there, not on the Pi or Mac.
 Tracking: BoT-SORT/ByteTrack → re-ID gallery for re-entry → MOT eval. The Python pipeline supports Ultralytics weights and Hailo inference. Measured Pi results apply to the frozen sources recorded below; newer tracker changes require separate device validation.
 
-Current-main motion-history check: [fixed cached-detection comparison](docs/MAIN_TRACKER_VALIDATION.md). All three outputs match the zero-weight baseline; current-main Hailo/Pi validation is still separate.
+Source-pinned motion-history check: [fixed cached-detection comparison](docs/MAIN_TRACKER_VALIDATION.md). All three cached outputs match between weights0/2. The separate [actual-Pi tracker comparison](docs/PI_MAIN_MOTION_AB.md) is complete; full integrated-runtime device validation remains separate.
 
 Motion-history matching remains opt-in after the actual-Hailo adoption check;
 the deployment default is `match_motion_weight=0.0`. Explicit weight2 remains

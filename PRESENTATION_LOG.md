@@ -1,3 +1,10 @@
+## 2026-11-21 16:35 · Preserved explicit experimental reproduction · Taha (AI: Codex GPT-6)
+- **What:** Made historical cached-replay commands explicitly select both motion weights after the default changed.
+- **Why it matters:** Re-running a comparison must still test its two stated settings.
+- **Proof:** Independent source review and all 37 existing motion-history tests passed; benchmark explicitly enables weight2.
+- **Slide idea:** Show the controlled baseline and optional experiment as two explicit settings.
+- **Honest limits:** Documentation correction; no new accuracy or hardware measurement.
+
 ## 2026-11-21 16:34 · Kept experimental motion matching opt-in · Taha (AI: Codex GPT-6)
 - **What:** Restored the validated zero-weight deployment default and explicitly enabled motion history in its existing feature benchmark and tests.
 - **Why it matters:** Actual deployed detections favor the baseline for overall identity continuity, despite one fewer switch with the experiment.
