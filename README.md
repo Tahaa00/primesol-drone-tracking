@@ -351,3 +351,5 @@ Opt-in birth guard (default OFF; KEEP OFF after reused-practice scoring):
 [task](tasks/fix-birthguard.md), [handoff](.agent/summary.md), [full evidence](.agent/out/report.md).
 
 Combined optional tracker controls: [summary/default verdict](docs/TRACKER_FIXES.md), [reproducible evaluator](scripts/eval_tracker_fixes.py), [size-gate regression coverage](tests/test_sizegate.py). All three remain OFF.
+
+Run1 confidence diagnosis and exact fresh-recompile procedure: [report](docs/RUN1_HEF_DIAGNOSIS.md), [task](tasks/run1-fix.md). Compiler now preserves the full sigmoid range of resolved single-class heads; a rebuilt HEF and recovery validation are still required.

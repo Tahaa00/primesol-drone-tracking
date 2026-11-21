@@ -136,3 +136,7 @@ medium worsens. This is a measured tradeoff, not a universal accuracy claim.
 The new full pipeline measured **39.84 FPS including 720p radar encoding** on
 medium; easy/hard headless runs measured **83.28/73.99 FPS**. See
 [HANDOFF.md](HANDOFF.md) for exact controls, checksums, evidence and limits.
+
+## Run1 confidence repair candidate
+
+The compiler now constrains resolved sigmoid class heads to `[0,1]` before NMS, following Hailo’s few-class guidance. Keep RGB uint8 input and the single /255 normalization. This affects fresh optimization only, never an already quantized HAR or HEF. The exact controlled recompile command, measured evidence, source checksum and limits are in [RUN1_HEF_DIAGNOSIS.md](../../docs/RUN1_HEF_DIAGNOSIS.md). The older run1 notebook pins pre-change compiler source; do not use it unchanged for this rebuild. Recovery has not been measured; retain cal500.

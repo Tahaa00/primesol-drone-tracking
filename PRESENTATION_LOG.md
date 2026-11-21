@@ -1,3 +1,10 @@
+## 2026-11-21 19:41 · Located confidence loss before tracking · Tahaa00 (AI: Codex GPT-6)
+- **What:** compared matching float and Pi detections, added a class-range compiler safeguard and documented the exact fresh rebuild.
+- **Why it matters:** track and monitor needs confidence strong enough to confirm stable IDs; retain the proven cal500 deployment.
+- **Proof:** Apple M3 Pro CPU: 599 tests passed, 7 skipped; Pi5/Hailo8: raw F1 .896191, tracking-box F1 .477037; docs/RUN1_HEF_DIAGNOSIS.md.
+- **Slide idea:** show nearly identical boxes beside .843 float and .388 native HEF confidence.
+- **Honest limits:** no new HEF compiled; compiler mitigation recovery remains unmeasured; practice clips are not blind.
+
 ## 2026-11-21 19:28 · Kept hardware evidence reviewable · Tahaa00 (AI: Codex GPT-6)
 - **What:** reconciled the benchmark records with the latest main branch while preserving the measured runtime source.
 - **Why it matters:** judges can compare track and monitor evidence without confusing later tracker features with this hardware run.
