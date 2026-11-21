@@ -288,6 +288,29 @@ def test_early_decode_error_does_not_replace_previous_output(tmp_path,monkeypatc
     assert output.read_text()=='existing result\n'
 
 
+def test_first_run_on_a_short_video_still_writes_every_decoded_frame(tmp_path,monkeypatch):
+    import run_pipeline as module
+    original=cv2.VideoCapture
+    class Truncated:
+        def __init__(self,path):
+            self.cap=original(path); self.reads=0
+        def isOpened(self): return self.cap.isOpened()
+        def get(self,key): return self.cap.get(key)
+        def read(self):
+            self.reads+=1
+            return (False,None) if self.reads>=5 else self.cap.read()
+        def release(self): self.cap.release()
+    class Model:
+        def predict(self,image,**kwargs): return [SimpleNamespace(boxes=None)]
+    source=fixture_video(tmp_path)
+    output=tmp_path/'detection.txt'
+    monkeypatch.setattr(module.cv2,'VideoCapture',Truncated)
+    summary=run_pipeline(source,output,model=Model())
+    rows=[line.split(',') for line in output.read_text().splitlines()]
+    assert [r[:6] for r in rows]==[[str(i),'-1','0','0','0','0'] for i in range(1,5)]
+    assert 'ended early' in summary['detection_txt']['warning']
+
+
 def test_small_video_frame_count_hint_drift_is_tolerated(tmp_path,monkeypatch):
     import run_pipeline as module
     original=cv2.VideoCapture

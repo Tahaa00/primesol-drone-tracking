@@ -1,3 +1,10 @@
+## 2026-11-21 22:50 · A short test video still gets a result file · Waleed (AI: Claude Opus 5.5)
+- **What:** if a video ends earlier than its header says, the first run now still writes detection.txt for every frame it read (with a warning) instead of stopping with no file; a re-run never replaces an earlier complete result.
+- **Why it matters:** on Sunday a missing file scores zero for that clip; phone videos can have approximate frame counts.
+- **Proof:** new test cuts a 12-frame video after 4 frames: detection.txt has frames 1-4 with -1 rows and the summary warns; the existing "keep previous result" test still passes; full suite 681 passed / 1 skipped (5 failures identical on main in this runner). Pi run: not measured.
+- **Slide idea:** none (robustness detail for Q&A).
+- **Honest limits:** the warning is only in the console and the JSON summary; nobody is paged.
+
 ## 2026-11-21 · One submission file per video · Tahaa00
 - The team can hand in the `detection.txt` beside each video directly. Each frame has its box and ID rows or a timed empty-frame row.
 - On Apple Silicon, all three practice replays created exactly one file apiece and ran silently. All 3,310 rows matched the saved Pi results in the first six fields. The full suite passed 685 tests with one optional cache check skipped.
