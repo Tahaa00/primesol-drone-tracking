@@ -9,6 +9,13 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 13:05 · Extra public drone datasets checked and ranked · Waleed (AI: Claude)
+- **What:** we reviewed about 30 public drone, bird and multi-drone datasets against their own pages, papers or repos and ranked them against the test footage (ground-filmed Pixel, small drones, open sky) in `docs/research/DATASETS.md`, with a Top 3 to add (MAV-VID, FBD-SV-2024 birds, MCL USC) and a rejected list with one-line reasons.
+- **Why it matters:** more of the right data means fewer missed small drones and fewer false alarms on birds, and every licence is written down, so the judges and Fara can see what the detector learned from.
+- **Proof:** every row links its source and is marked checked or UNVERIFIED; Fara's data stays about 46% of the training list (computed from documented counts). Repo tests: `python -m pytest -q tests` 39 passed, 2 not run because Ultralytics is not installed in this cloud container (docs-only change).
+- **Slide idea:** a "what our detector learned from" table: Fara data first, then external drones, bird negatives and synthetic drones, with licence ticks.
+- **Honest limits:** no free ground-filmed multi-drone set with track IDs arrives today; none of the new sets is trained on yet; MAV-VID's zip size and licence are not stated by its authors.
+
 ## 2026-11-21 12:35 · No fixed drone count, export follows the real video, comparable scores · Waleed (AI: Claude)
 - **What:** after a team review, the training notebook (now v4) always writes six columns, sizes the Hailo export from the practice videos instead of assuming 16:9, finds the video whatever its file name, and also scores with `scripts/eval_mot.py`; our re-entry rules now learn how many drones there are instead of assuming 2.
 - **Why it matters:** the system does not break if the final test has more drones or a different video shape, and our numbers line up with the team's baseline score.
