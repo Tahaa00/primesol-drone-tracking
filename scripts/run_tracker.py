@@ -21,6 +21,7 @@ def main():
     p.add_argument("--device", default=None)
     p.add_argument("--reid", action="store_true")
     p.add_argument("--out", default="runs/pred/out.txt")
+    p.add_argument("--cols", type=int, choices=(6, 7, 9), default=6)
     p.add_argument("--show", action="store_true")
     a = p.parse_args()
 
@@ -37,7 +38,7 @@ def main():
             n += 1
             img_h, img_w = frame.shape[:2]
             for t in tracks:
-                line = t.to_mot(img_w=img_w, img_h=img_h)
+                line = t.to_mot(img_w=img_w, img_h=img_h, cols=a.cols)
                 if line is None:
                     continue
                 f.write(line + "\n")
