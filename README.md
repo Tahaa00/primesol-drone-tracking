@@ -43,6 +43,8 @@ Stock multi-class HEFs track all classes together; use the one-class drone HEF f
 Placeholder tracker: [src/primesol/simple_track.py](src/primesol/simple_track.py); synthetic ID tests: [tests/test_simple_track.py](tests/test_simple_track.py).
 Custom 576×1024 drone HEF compiled with DFC 3.34 and ran on existing HailoRT 4.23: **115.76 FPS**, p50/p95 **36.68/45.17 ms** at inflight 4 (683 measured frames; placeholder tracker, CNN/ID layer excluded; quantized accuracy pending).
 Task scope: [tasks/hailo-pi.md](tasks/hailo-pi.md). Stock-model Pi throughput is measured in docs/RESULTS.md; custom detector benchmark and limits are in scripts/hailo/HANDOFF.md.
+Full Colab training, CPU export-reference checks and paired deployment evidence: [CNN results](docs/CNN_COLAB_RESULTS.md). The three-frame model and paired Pi comparisons are complete: retain CNN off for the global demo; the one-frame ablation remains in progress.
+
 ## Baseline evaluation
 
 ```bash
