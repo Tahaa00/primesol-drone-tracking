@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 15:30 · Pass-behind paths now really cross the chosen tree, and fail fast when impossible · Marc-Antoine (AI: Claude Fable fix subagent, Codex review)
+- **What:** two more Codex-confirmed `path3d` bugs fixed: a "hide behind this obstacle" path could miss that obstacle in every frame, and rejecting thin branches at 1080p took 8-9 s.
+- **Why it matters:** the "lost behind an obstacle, found again" case must truly involve the obstacle named in the labels, or tracking and monitoring scores are measured on the wrong event.
+- **Proof:** review repro now within the 2 s budget (was 8-9 s); 14 of 14 review tests and all path tests pass; both new regression tests fail on the old code.
+- **Slide idea:** before/after path crossing a thin tree.
+- **Honest limits:** 1 px wide targets are rejected rather than crossed.
 ## 2026-11-21 15:20 · Clip grader now scores occlusion realism and projection consistency · Marc-Antoine (AI: Codex draft, Claude Sonnet review)
 - **What:** `grade_clips.py` gets an occlusion-realism sub-score (weight 0.10) and a projection-consistency diagnostic (100 at 10 % box-width error or less); both stay blank when scene metadata is missing.
 - **Why it matters:** judges can see that hiding behind obstacles and drone size vs distance are checked, not just looks, for tracking and monitoring.

@@ -276,26 +276,38 @@ def _cross(camera, rng, n_frames, fps, wingspan, length, target, own, alpha, dep
     phases = np.linspace(-0.5, 0.5, 9)[:, None] * length / (n_frames - 1)
     columns = np.arange(width)
     for row in rng.permutation(rows):
+        # Depth, footprint and height depend on the row only, not on the column.
+        centers = camera._at_world_depth(camera.cx, row, depths)
+        depth = camera.project(centers)[2]
+        scale = camera.f_px / depth
+        radius = wingspan * scale / 2
+        step = scale * length / (n_frames - 1)
+        high = centers[:, 1] + camera.h_cam > MIN_HEIGHT_M
+        if not high.any():
+            continue
         # Each connected branch of the silhouette in this row is its own crossing.
         edges = np.flatnonzero(np.diff(np.r_[False, outside[row] == 0, False]))
-        for branch in rng.permutation(len(edges) // 2):
+        thickest = np.maximum.reduceat(np.r_[core[row], 0], edges)[::2]
+        on_target = np.maximum.reduceat(np.r_[own[row], 0], edges)[::2] >= 230
+        # Branches too thin to hide the footprint at any depth are dropped at once.
+        wide = np.flatnonzero(on_target & (thickest > radius[high].min()))
+        own_core = own[row] >= 230
+        spans = None
+        for branch in rng.permutation(wide):
             start, stop = edges[2 * branch], edges[2 * branch + 1] - 1
-            if not np.any(own[row, start:stop + 1] >= 230):
-                continue
             midpoint = (start + stop) / 2
-            centers = camera._at_world_depth(midpoint, row, depths)
-            depth = camera.project(centers)[2]
-            scale = camera.f_px / depth
-            radius = wingspan * scale / 2
-            step = scale * length / (n_frames - 1)
-            usable = ((centers[:, 1] + camera.h_cam > MIN_HEIGHT_M)
-                      & (stop - start + 2 * radius < length * scale)
-                      & (core[row, start:stop + 1].max() > radius))
-            # A solid span the flight must cross hides the drone for at least
-            # span // step frames in every phase, so drop those depths early.
-            solid = np.diff(core[row] >= radius[:, None], axis=1, prepend=False, append=False)
-            k, edge = np.nonzero(solid)
-            k, first, last = k[::2], edge[::2], edge[1::2] - 1
+            usable = (high & (stop - start + 2 * radius < length * scale)
+                      & (thickest[branch] > radius))
+            if not usable.any():
+                continue
+            if spans is None:
+                # A solid span the flight must cross hides the drone for at least
+                # span // step frames in every phase, so drop those depths early.
+                solid = np.diff(core[row] >= radius[:, None], axis=1,
+                                prepend=False, append=False)
+                k, edge = np.nonzero(solid)
+                spans = k[::2], edge[::2], edge[1::2] - 1
+            k, first, last = spans
             half = (length * scale - step) / 2
             too_long = ((last >= midpoint - half[k]) & (first <= midpoint + half[k])
                         & ((last - first) // step[k] > MAX_HIDDEN_S * fps + 1))
@@ -307,12 +319,17 @@ def _cross(camera, rng, n_frames, fps, wingspan, length, target, own, alpha, dep
                 hidden = in_frame & (np.interp(u, columns, core[row]) >= radius[i])
                 overlap = np.interp(u, columns, outside[row]) < radius[i] + 1
                 partial = in_frame & overlap & ~hidden
-                candidates = hidden.any(axis=1) & ~overlap[:, 0] & ~overlap[:, -1]
+                # A sampled centre must lie on the requested obstacle's own core,
+                # not only on a neighbour merged into the combined silhouette.
+                pixel = np.clip(np.rint(u), 0, width - 1).astype(int)
+                centred = in_frame & own_core[pixel] & (np.abs(u - pixel) < 0.5)
+                candidates = (hidden.any(axis=1) & centred.any(axis=1)
+                              & ~overlap[:, 0] & ~overlap[:, -1])
                 for p in rng.permutation(np.flatnonzero(candidates)):
                     if _max_run(hidden[p]) / fps > MAX_HIDDEN_S:
                         continue
-                    first, last = np.flatnonzero(hidden[p])[[0, -1]]
-                    if (partial[p, :first].any() and partial[p, last + 1:].any()
+                    first_hidden, last_hidden = np.flatnonzero(hidden[p])[[0, -1]]
+                    if (partial[p, :first_hidden].any() and partial[p, last_hidden + 1:].any()
                             and _crosses_silhouette(alpha, row, u[p], radius[i], overlap[p], fps)):
                         path = camera.unproject(u[p], row, depth[i])
                         # Use the exact world depth even at a depth boundary.

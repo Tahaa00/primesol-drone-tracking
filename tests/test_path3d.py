@@ -162,3 +162,55 @@ def test_pass_behind_counts_nearer_neighbours_and_fails_fast(scene):
     scene["obstacles"].append(wall)
     with pytest.raises(ValueError):
         plan_path(scene, np.random.default_rng(0), 180, 30, 0.5, 10, "pass_behind", target)
+
+
+def _flat_scene():
+    f = 960 / math.tan(math.radians(30))
+    return {
+        "size": [1920, 1080],
+        "camera": dict(f_px=f, cx=960, cy=540, h_cam=1.6, horizon_y=540, pitch_deg=0.0),
+        "obstacles": [],
+    }
+
+
+@pytest.mark.parametrize("target_width", [1, 4])
+def test_pass_behind_centre_crosses_requested_target_not_only_neighbour(target_width):
+    scene = _flat_scene()
+    left = 913 - target_width
+    own = np.zeros((1080, 1920), dtype=np.uint8)
+    own[200:604, left:913] = 255
+    target = dict(id=1, type="tree", dist_m=42, mask=own, bbox=[left, 200, target_width, 404])
+    neighbour = np.zeros_like(own)
+    neighbour[200:647, 913:1009] = 255
+    scene["obstacles"] = [
+        target, dict(id=2, type="tree", dist_m=25, mask=neighbour, bbox=[913, 200, 96, 447])]
+    camera = Camera.from_scene(scene)
+    found = 0
+    for seed in range(6):
+        try:
+            path = plan_path(scene, np.random.default_rng(seed), 180, 30, 0.5, 10,
+                             "pass_behind", target)
+        except ValueError:
+            continue
+        found += 1
+        u, v, _ = camera.project(path)
+        on_target = (u >= left - 0.5) & (u < 912.5) & (v >= 199.5) & (v < 603.5)
+        assert on_target.any(), f"seed {seed}: no sampled centre on the target mask"
+        assert np.all(path[on_target, 2] > target["dist_m"] + 3)
+    if target_width > 1:
+        assert found, "a 4 px target beside a wide neighbour must stay plannable"
+
+
+def test_pass_behind_rejects_thin_branches_quickly():
+    import time
+
+    scene = _flat_scene()
+    mask = np.zeros((1080, 1920), dtype=np.uint8)
+    mask[220:316, 8:1913:16] = 255
+    mask[220, 8:1913] = 255
+    target = dict(id=1, type="tree", dist_m=42, mask=mask, bbox=[8, 220, 1905, 96])
+    scene["obstacles"] = [target]
+    start = time.perf_counter()
+    with pytest.raises(ValueError):
+        plan_path(scene, np.random.default_rng(0), 180, 30, 0.5, 10, "pass_behind", target)
+    assert time.perf_counter() - start <= 2
