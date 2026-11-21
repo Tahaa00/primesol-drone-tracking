@@ -1,3 +1,24 @@
+## 2026-11-21 15:13 · Integrated the camera-correction benchmark · Taha (AI: Codex GPT-6)
+- **What:** Added the evaluator comparison to the shared Pi and pipeline results.
+- **Why it matters:** The team can reproduce the ground-truth-box comparison and identify which runs used camera correction.
+- **Proof:** All 293 combined tests passed on Mac with FFmpeg 7.1.
+- **Slide idea:** Compare evaluator results with camera correction on and off.
+- **Honest limits:** FFmpeg 9.0 rejected the Pi benchmark decoder’s legacy -vsync option in four tests.
+
+## 2026-11-21 15:10 · Camera correction switched off by default after Pi A/B tests · Almoez (AI: Claude Opus 5.5)
+- **What:** the ID-layer evaluator and Pi benchmark now track without camera correction unless `--camera-correction on`; tested first on perfect boxes and on simulated imperfect detections.
+- **Why it matters:** steadier drone IDs while we track and monitor, about 9 ms per frame saved on the Pi, and the same result on every machine.
+- **Proof:** Pi 5 CPU, practice videos: perfect boxes IDF1 0.768 → 0.872; simulated detector errors, off better in 4/4 seeds (+0.111 mean IDF1). Tests: 181 passed, 2 failed only because Ultralytics was not installed (Mac arm64, Python 3.12).
+- **Slide idea:** "We measured before keeping a feature": on/off bars per seed, plus ms per frame on the Pi.
+- **Honest limits:** not yet checked on real detector output; ID switches are not consistently lower, so re-entry decisions remain the main error; the Pi throttled at 82.9 °C during the runs.
+
+## 2026-11-21 14:52 · Pi check: tracker is fast, camera correction costs IDs and time · Almoez (AI: Claude Opus 5.5)
+- **What:** ran the ID-recovery layer on the Raspberry Pi 5 CPU with perfect boxes (the gt answers) to time it and to compare camera correction on vs off.
+- **Why it matters:** shows where the Pi spends time while we track and monitor, and that today's camera correction lowers ID consistency before any detector error is involved.
+- **Proof:** Pi 5 CPU: CameraMotion 8.0–9.2 ms/frame, tracker 0.70–0.91 ms; pooled IDF1 0.872 (correction off) vs 0.768 (on), medium 0.999 vs 0.725 (docs/RESULTS.md). Tests: 180 passed, 2 failed only because Ultralytics was not installed (Mac arm64, Python 3.12).
+- **Slide idea:** "IDF1 with perfect detections: camera correction on vs off" beside "ms per frame on the Pi".
+- **Honest limits:** perfect boxes only, not real detections; no end-to-end FPS with the Hailo; the Pi hit its soft temperature limit (77.9 °C) during the runs.
+
 ## 2026-11-21 15:11 · Combined the Pi benchmark and pipeline results · Taha (AI: Codex GPT-6)
 - **What:** Reconciled the compiler and tracking pipeline records.
 - **Why it matters:** The presentation can show how throughput changes when the complete tracker runs.

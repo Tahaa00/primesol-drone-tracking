@@ -38,6 +38,13 @@ Dated one-liners. Append, never rewrite. Format: `- YYYY-MM-DD (who): lesson`
 - 2026-11-21 (Taha): On Mac arm64 CPU, newly installed Ultralytics 8.4.216 rejects the existing tracker config tests' frame_rate constructor argument; keep validation on the already recorded 8.3.253 until the separate baseline integration is updated. This follow-up leaves requirements and existing config tests unchanged.
 
 - 2026-11-21 (Taha): On Darwin arm64 CPU, three-video LOO grid selection gives mean IDF1 0.688 versus shared final 0.770; the all-video winner is 0.5/48/6 (0.855), while final ranks 28/96. The hard-video LOO choice scores below untuned; three already-used practice videos cannot establish independent generalization.
+- 2026-11-21 (Almoez): On perfect gt boxes, the post-review CameraMotion lowers pooled IDF1 from 0.872 (identity transform) to 0.768 on the Pi (medium 0.999 → 0.725, 0 → 5 ID switches), and it costs 8–9 ms/frame on the Pi 5 CPU vs ~1.8 ms on Mac; re-check on real detections before keeping it on by default.
+- 2026-11-21 (Almoez): The same stabiliser + tracker code gives different ID decisions on Mac (OpenCV 5.1) and Pi (OpenCV 4.10): medium IDF1 0.576 vs 0.718. Small camera-transform differences flip re-entry decisions; score on the Pi before trusting a Mac number.
+- 2026-11-21 (Almoez): The Pi 5 reached 77.9 °C and `throttled=0xe0000` (soft temperature limit hit) after a few minutes of CPU benchmarks: fit an active cooler before long demo runs.
+- 2026-11-21 (Almoez): The Pi's system Python lacks scipy (needed by skytrack) and motmetrics; a venv with `--system-site-packages` keeps hailo_platform and cv2 and adds them with pip. If ssh from a Mac IDE fails with "No route to host" while Terminal works, enable the IDE under System Settings → Privacy & Security → Local Network.
+- 2026-11-21 (Almoez): Simulated detector errors (jitter, 15 % misses, miss bursts, 0.1 false alarms/frame) still favour camera correction off: Pi 4/4 seeds, +0.111 mean IDF1; Mac 6/8, +0.056. ID switches are not consistently lower either way, so the remaining errors are re-entry decisions.
+- 2026-11-21 (Almoez): Five minutes of CPU benchmarks pushed the Pi to 82.9 °C with `throttled=0xe0008` (soft temperature limit active right now, not only in the past): cool it before timing anything.
+
 
 - 2026-11-21 (Taha): Actual DFC 3.34 CPU run confirms default YOLOv8 NMS engine=cpu and optimization level 0 consumes 64 entries despite preparing a 500-image train pool. DriveFS may become mounted after a reported credential-propagation failure; test os.path.ismount before starting an API mirroring watcher, and preserve duplicate output folders until reconciliation.
 

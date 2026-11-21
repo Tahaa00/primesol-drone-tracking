@@ -23,6 +23,8 @@ Every number names its hardware. FPS is **end-to-end** for full runs (decode →
 | 2026-11-21 | v8s_mac best.pt + ByteTrack (configs/bytetrack_drone.yaml), imgsz 832, conf 0.1, 3 practice videos overall | MacBook, Apple MPS | 67.5 | not measured | 0.373 | 0.658 | 51 | `scripts/baseline_eval.py`; 72 pred IDs vs 6 GT IDs; P 0.907 R 0.749 |
 | 2026-11-21 | same + BoT-SORT (configs/botsort_drone.yaml), imgsz 832 | MacBook, Apple MPS | 48.0 | not measured | 0.487 | 0.724 | 36 | 63 pred IDs vs 6; P 0.879 R 0.851 |
 | 2026-11-21 | same + ByteTrack, imgsz 1024 | MacBook, Apple MPS | 52.8 | not measured | 0.363 | 0.668 | 51 | 81 pred IDs vs 6; no gain over 832 |
+| 2026-11-21 | ID layer on **gt boxes** (perfect detections), camera correction **on**, `backfill=True`, default `TrackerConfig` | Raspberry Pi 5 CPU (Hailo not used) | not measured (ID layer alone 100.7–113.5 fps on one core) | n/a (gt boxes) | 0.768 | 0.992 | 12 | `scripts/bench_idlayer_gt.py --camera-correction on --backfill`; CameraMotion 8.0–9.2 ms/frame mean (p95 14.5–16.5), tracker 0.70–0.79 ms; 10 pred IDs vs 6 |
+| 2026-11-21 | same, camera correction **off** (identity transform; now the default) | Raspberry Pi 5 CPU (Hailo not used) | not measured (ID layer alone >1000 fps on one core) | n/a (gt boxes) | 0.872 | 0.996 | 7 | tracker 0.78–0.91 ms/frame; medium 0.999 / 0 IDSW vs 0.725 / 5 with correction; 10 pred IDs vs 6 |
 | 2026-11-21 | Possibility cloud defect regressions; 10 clouds × 256 ghosts, 10 candidates/detections, mean over 200 calls | Local macOS arm64 CPU (model unavailable in sandbox), Python 3.13 | not measured | not measured | not measured | not measured | not measured | 93 tests passed; step 1.303 ms, posterior 0.177 ms, combined 1.480 ms; texture map 0.097 ms. Active-observation mass/spread agreement tested at 9.4, 18.25, 30 FPS over 24 seeds. Synthetic only; Pi runtime and real tracking quality unmeasured. |
 
 Cloud integration details (same Darwin arm64 CPU): cached detections and camera transforms, unchanged tracker/cloud defaults, existing MOT scorer at IoU 0.5; no training or per-video tuning. Timing includes PD conversion/setter and excludes diagnostic inspection, GT matching, detector, stabilization, I/O and drawing. Baseline MOT is byte-identical to `eval_idlayer.py` on all three videos. Extra no-GT A→C: IDs 8→13, re-entries 12→7; per-video IDs 3/1/1/3→4/1/1/7 and re-entries 7/0/0/5→6/0/0/1. Counts do not measure correctness. Above 0.95 top cloud probability, fraction correct is B 2/11 and C 2/10 evaluable confirmations with lost IDs (includes new-ID choices; unknown GT excluded). Full table, decision CSV links, cost evidence and calibration: `.agent/cloud_results.md`. Hard C demo: external `demo_hard.mp4`, 1,375 frames, 1280×720 at source 30 FPS; renderer remains offline. Synthetic wrapper tests and full suite: **202 passed**, one existing pandas deprecation warning. End-to-end FPS, mAP@50 and Pi performance not measured. Keep no-cloud for the live demo.
@@ -204,3 +206,45 @@ Same medium first150: 17.522 FPS, p50/p95 56.80/69.12 ms, 145 rows. With full-HD
 Stage-instrumented same150-frame synchronous replay: **17.042 FPS**; mean/p95 decode **10.34/14.62 ms**, detector **28.50/33.76**, stabilization **18.29/29.42**, tracker **1.47/3.01**, writing **0.034/0.068**. Capture/header timings are advisory; later optimization must preserve frame order and source coordinates. The synchronous path is below30 FPS; async/decode overlap is next, not claimed complete.
 
 Mac Darwin arm64 CPU full suite **266 passed, 2 skipped**, one existing pandas warning. Fake-backend tests cover RGB/rounded letterboxing, inverse box projection, scores/classes, native NMS validation and resource cleanup; pipeline tests cover inference failure preserving prior output and substantial early-decode truncation. A reproduced prior bug silently replaced output after premature EOF; the new guard tolerates max(2frames,1%) header-count drift. Hard cached1375-frame output stays byte-identical to the earlier no-cloud baseline. Hardware artifacts and source hashes remain outside git in the external Pi-pipeline output directory.
+
+## ID-recovery layer on the Pi, ground-truth boxes: camera correction on vs off (2026-11-21, Almoez)
+
+Raspberry Pi 5 Model B Rev 1.1, CPU only (Hailo not used), Debian 13, Python 3.13.5, OpenCV 4.10.0, NumPy 2.2.4, SciPy 1.18.1. Every `gt.txt` box is fed to `SkyTracker` as a detection with score 0.9, so detector misses and false alarms are excluded; any ID error comes from the stabiliser or the tracker. Default `TrackerConfig` (0.5 / 24 / 3), `backfill=True`. Run with `scripts/bench_idlayer_gt.py`, scored with `scripts/baseline_eval.py --score-dir` (IoU 0.5).
+
+| Video | Camera correction on: IDF1 / MOTA / IDSW / IDs | Camera correction off: IDF1 / MOTA / IDSW / IDs |
+|---|---|---|
+| Easy | 0.915 / 0.993 / 3 / 3 | 0.915 / 0.993 / 3 / 3 |
+| Medium | 0.725 / 0.983 / 5 / 3 | **0.999 / 0.999 / 0 / 2** |
+| Hard | 0.726 / 0.995 / 4 / 4 | 0.806 / 0.996 / 4 / 5 |
+| Pooled | 0.768 / 0.992 / 12 / 10 | **0.872 / 0.996 / 7 / 10** |
+
+Per-frame cost on the Pi CPU (mean, p95 in brackets):
+
+| Stage | Easy | Medium | Hard |
+|---|---|---|---|
+| Decode 1080p (OpenCV) | 6.6 ms | 6.3 ms | 6.8 ms |
+| CameraMotion | 9.1 ms (16.5) | 9.2 ms (16.4) | 8.0 ms (14.5) |
+| SkyTracker | 0.79 ms | 0.70 ms | 0.78 ms |
+
+- Camera correction is about 5× slower on the Pi than on the Mac (Mac arm64 CPU, same script: 1.7–1.9 ms) and caps the ID layer at about 100–113 fps on one core.
+- `backfill=True` vs `False` (same Pi runs): missed boxes drop from 18 / 30 / 46 to 3 / 8 / 7 (easy / medium / hard) with camera correction on, and from 18 / 13 / 44 to 3 / 1 / 5 with it off; ID switches are unchanged.
+- Cross-check on the Mac (OpenCV 5.1.0, camera correction on, no backfill): medium IDF1 0.576 / 3 IDSW / 4 IDs vs 0.718 / 5 / 3 on the Pi. The same code gives different ID decisions on the two machines.
+- Limits: perfect boxes only; real detections may change the picture, so camera correction should be re-checked on cached real detections before changing the default. Even with correction off, easy gets 3 IDs for 2 drones and hard 5 for 2: the remaining errors are re-entry decisions. During these runs the Pi reached 77.9 °C and reported `throttled=0xe0000` (soft temperature limit and throttling occurred); timings were stable across repeated runs.
+
+## Camera correction on vs off with simulated detector errors (2026-11-21, Almoez)
+
+Same script with `--noise-seed N`: each gt box is jittered (5 % of box size), missed with probability 0.15 per frame, dropped for 5–20 frames with probability 0.01 per frame (miss bursts), and about 0.1 false alarms per frame are added (scores 0.3–0.95 for drones, 0.3–0.75 for false alarms). This gives detection F1 0.83–0.87, close to the Mac baseline detector (P 0.88–0.91, R 0.75–0.85). For each seed, on and off see identical detections. `backfill=True`, default `TrackerConfig`, scored with `primesol.evaluation` (IoU 0.5).
+
+| Seed | Pi 5 CPU: pooled IDF1 on → off | Pi IDSW on → off | Mac arm64: pooled IDF1 on → off |
+|---|---|---|---|
+| 0 | 0.558 → **0.737** | 12 → 8 | 0.575 → **0.737** |
+| 1 | 0.637 → **0.696** | 12 → 21 | 0.591 → **0.696** |
+| 2 | 0.598 → **0.734** | 19 → 14 | 0.620 → **0.734** |
+| 3 | 0.529 → **0.599** | 14 → 15 | 0.529 → **0.599** |
+| 4–7 | not run on the Pi | | off better in 2 of 4 (0.549 → 0.626, 0.618 → 0.544, 0.570 → 0.554, 0.469 → 0.482) |
+
+- Pi: off is better in 4 of 4 seeds, mean +0.111 IDF1 (min +0.059). Mac: off better in 6 of 8, mean +0.056 (min −0.073).
+- Camera correction off gives identical results on the Mac and the Pi; on, the two machines disagree.
+- ID switches do not drop consistently (seed 1: 12 → 21), so remaining errors are re-entry decisions, not camera motion.
+- Decision recorded in docs/DECISIONS.md: camera correction off by default (`--camera-correction on` re-enables it). Re-check with cached real detections when the trained detector exists.
+- The Pi reached 82.9 °C during these runs and reported `throttled=0xe0008` (soft temperature limit active).

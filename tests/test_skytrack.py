@@ -366,7 +366,8 @@ def test_cache_evaluator_smoke_and_sorted_backfill(tmp_path, no_gt):
     config = tmp_path / "config.json"
     config.write_text(json.dumps({"backfill": True}))
     out = tmp_path / "out"
-    rows, overall = evaluator().run(SimpleNamespace(cache_dir=cache, videos=root, out=out, config=config, no_gt=no_gt))
+    rows, overall = evaluator().run(SimpleNamespace(cache_dir=cache, videos=root, out=out, config=config, no_gt=no_gt,
+                                                    camera_correction="on"))
     lines = [line.split(",") for line in (out / "tiny.txt").read_text().splitlines()]
     assert all(len(line) == 6 for line in lines)
     assert [int(line[0]) for line in lines] == list(range(1, 21))
@@ -379,6 +380,23 @@ def test_cache_evaluator_smoke_and_sorted_backfill(tmp_path, no_gt):
     if not no_gt:
         assert overall["metrics"]["idf1"] == 1
         assert overall["metrics"]["num_switches"] == 0
+
+
+def test_cache_camera_correction_off_by_default_ignores_cached_transforms(tmp_path):
+    cache = synthetic_cache(tmp_path) / "tiny.npz"
+    with np.load(cache) as source:
+        data = dict(source)
+    # A still drone, but the cached camera transform jumps 3000 sky pixels at frame 11.
+    data["T"] = np.tile(IDENTITY, (20, 1, 1))
+    data["T"][10:, 0, 2] = 3000.0
+    data["blind"][:] = True
+    np.savez(cache, **data)
+    module = evaluator()
+    off, _, stab_off = module.replay_cache(cache, tmp_path / "off.txt", TrackerConfig())
+    on, _, stab_on = module.replay_cache(cache, tmp_path / "on.txt", TrackerConfig(), camera_correction=True)
+    assert off["predicted_ids"] == 1
+    assert on["predicted_ids"] == 2
+    assert max(stab_off) == 0 and min(stab_on) == .25
 
 
 def test_cache_unsorted_and_empty_detection_frames(tmp_path):
