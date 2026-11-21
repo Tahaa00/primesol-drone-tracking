@@ -1,3 +1,10 @@
+## 2026-11-21 18:14 · Tested optional return size gate · Taha (AI: Codex gpt-6.1-sol)
+- **What:** added an optional capped size gate for returning tracks, preserving deployed defaults.
+- **Why it matters:** measured whether wider return gates help track and monitor stable identities without changing deployment.
+- **Proof:** Apple M3 Pro CPU, reused practice data, not blind: 506 tests passed, seven skipped; 36 OFF MOT files match original bytes; docs/RESULTS.md.
+- **Slide idea:** show unchanged cal500 results beside the L0 regression and keep-OFF verdict.
+- **Honest limits:** wider gates alone do not repair competing identity history or clipped-box costs; no Pi or blind validation.
+
 ## 2026-11-21 18:00 · Measured the perfect-box tracking ceiling · Tahaa00 (AI: Codex gpt-6.1-sol)
 - **What:** compared deployed detections with perfect and degraded GT-box detectors without changing tracking behavior.
 - **Why it matters:** separates detection gaps from identity-layer limits when we track and monitor returning drones.

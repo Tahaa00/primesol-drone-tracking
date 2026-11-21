@@ -330,3 +330,9 @@ Oracle detector ceiling (analysis only; reused practice data, not blind):
 [report summary](docs/ORACLE_TEST.md), [GT cache generator](scripts/oracle_detections.py),
 [study runner](scripts/eval_oracle.py), [tests](tests/test_oracle_detections.py),
 [task](tasks/oracle-detector-test.md), [handoff](.agent/codex-report.md).
+
+Opt-in size-gate experiment: [task and scope](tasks/fix-sizegate.md),
+[offline evaluation runner](scripts/eval_sizegate.py), [focused tests](tests/test_sizegate.py).
+Use `reentry_size_gate_mode="growing"` with explicit `reentry_gate_growth` and
+`reentry_size_gate_max`; `fixed` preserves the deployed gate. Evidence is recorded
+in [RESULTS](docs/RESULTS.md); generated evidence stays under `.agent/out/`.

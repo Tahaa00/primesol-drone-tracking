@@ -593,3 +593,58 @@ External `diagnosis.csv` has 11 rows; `diagnosis_evidence.json` preserves observ
 Full host suite: 439 passed, eight skipped, one existing pandas warning. Pi worker finished and benchmark lock was independently confirmed free; sampled final temperature 48.3°C, current throttle bits clear. No dependencies installed or device rebooted. Task and reproduction commands are indexed in README.md.
 
 - 2026-11-21 — Oracle detector ceiling, Apple M3 Pro CPU / Darwin arm64, Python 3.14; reused practice data, not blind. Default cal500 replay IDF1 0.800330, MOTA 0.749374, 9 IDSW, 12 IDs, 4/11 returns reproduced. L0: 0.867744 / 0.977191 / 7 IDSW / 10 IDs / 6/11. Five-seed pooled IDF1 means [min–max]: L1 .742279 [.471949–.846232], L2 .581949 [.501594–.656753], L3 .411993 [.324548–.477797], L2 misses alone .749235 [.712688–.782570], L2 FPs alone .627850 [.567196–.669699]. Complete MOTA/IDSW/IDs/DetF1 and per-video means/ranges: docs/ORACLE_TEST.md. End-to-end FPS and mAP@50 not measured. No source/default changes; 493 tests passed, seven skipped.
+
+
+# Opt-in re-entry size gate — reused practice data, not blind
+
+Hardware: Apple M3 Pro CPU, Darwin arm64. Existing Python environment; no training, installs, network, Pi access or commits. Base d7bdf47. Camera/CNN/cloud/motion/backfill OFF. End-to-end FPS and mAP@50 not measured.
+
+`reentry_size_gate_mode="fixed"` (default) preserves the previous formula including optional legacy square-root growth. `growing` uses min(reentry_size_gate_max, size_ratio_gate × (1 + reentry_gate_growth × gap_seconds)); growth remains zero by default. Candidates: g03c5 = growth .3/s, cap 5; g06c6 = .6/s, cap 6; g10c6 = 1/s, cap 6. Size costs, confirmation, active matching, reachability, output schema and existing revival override are unchanged. The branch adds constant work to each existing re-entry pair; no new pairwise loop.
+
+All results below are reused practice data, not blind. Noisy rows are pooled per seed, then arithmetic mean [min–max] across seeds 0–4. Returns keep the unchanged GT-defined denominator, eleven across all videos. Predictions remain six columns. All three ON variants produce identical MOT bytes for all 36 tested replay files.
+
+| Variant / data | IDF1 | MOTA | IDSW | IDs | Returns /11 |
+|---|---:|---:|---:|---:|---:|
+| off / cal500 | 0.800330 | 0.749374 | 9.0 | 12.0 | 4.0 |
+| off / L0 | 0.867744 | 0.977191 | 7.0 | 10.0 | 6.0 |
+| off / L1 | 0.742279 [0.471949–0.846232] | 0.918999 [0.917663–0.921001] | 10.0 [7.0–14.0] | 10.4 [10.0–11.0] | 5.8 [5.0–7.0] |
+| off / L0+FPs-only | 0.627850 [0.567196–0.669699] | 0.570737 [0.568289–0.575800] | 11.6 [9.0–16.0] | 15.2 [14.0–16.0] | 4.0 [2.0–5.0] |
+| g03c5 / cal500 | 0.800330 | 0.749374 | 9.0 | 12.0 | 4.0 |
+| g03c5 / L0 | 0.805622 | 0.976912 | 8.0 | 10.0 | 5.0 |
+| g03c5 / L1 | 0.745577 [0.471949–0.862722] | 0.918943 [0.917663–0.920723] | 10.2 [8.0–14.0] | 10.2 [9.0–11.0] | 5.6 [5.0–7.0] |
+| g03c5 / L0+FPs-only | 0.607208 [0.567196–0.656636] | 0.570626 [0.568289–0.575522] | 12.0 [10.0–16.0] | 15.0 [14.0–16.0] | 3.6 [2.0–5.0] |
+| g06c6 / cal500 | 0.800330 | 0.749374 | 9.0 | 12.0 | 4.0 |
+| g06c6 / L0 | 0.805622 | 0.976912 | 8.0 | 10.0 | 5.0 |
+| g06c6 / L1 | 0.745577 [0.471949–0.862722] | 0.918943 [0.917663–0.920723] | 10.2 [8.0–14.0] | 10.2 [9.0–11.0] | 5.6 [5.0–7.0] |
+| g06c6 / L0+FPs-only | 0.607208 [0.567196–0.656636] | 0.570626 [0.568289–0.575522] | 12.0 [10.0–16.0] | 15.0 [14.0–16.0] | 3.6 [2.0–5.0] |
+| g10c6 / cal500 | 0.800330 | 0.749374 | 9.0 | 12.0 | 4.0 |
+| g10c6 / L0 | 0.805622 | 0.976912 | 8.0 | 10.0 | 5.0 |
+| g10c6 / L1 | 0.745577 [0.471949–0.862722] | 0.918943 [0.917663–0.920723] | 10.2 [8.0–14.0] | 10.2 [9.0–11.0] | 5.6 [5.0–7.0] |
+| g10c6 / L0+FPs-only | 0.607208 [0.567196–0.656636] | 0.570626 [0.568289–0.575522] | 12.0 [10.0–16.0] | 15.0 [14.0–16.0] | 3.6 [2.0–5.0] |
+
+LOVO: select ON growth/cap on the two training videos using cal500 pooled IDF1, then returns, then fewer switches, then declared order. All candidates tie on training in all folds, selecting .3/5 without using the held-out scores. Easy and medium are the same recording; these folds are correlated, not blind generalization. Table shows held-out scores; noisy cells are mean [min–max] over seeds. Per-fold return denominators are shown in the last cell.
+
+| Held out / data | Chosen growth/cap | IDF1 OFF → ON | IDSW OFF → ON | IDs OFF → ON | Returns OFF → ON |
+|---|---|---|---|---|---|
+| easy / cal500 | .3 / 5 | 0.903306 → 0.903306 | 3.0 → 3.0 | 3.0 → 3.0 | 0.0 → 0.0 (/1) |
+| easy / L0 | .3 / 5 | 0.911911 → 0.911911 | 3.0 → 3.0 | 3.0 → 3.0 | 0.0 → 0.0 (/1) |
+| easy / L1 | .3 / 5 | 0.748816 [0.605481–0.923372] → 0.748816 [0.605481–0.923372] | 4.0 [3.0–5.0] → 4.0 [3.0–5.0] | 3.4 [3.0–4.0] → 3.4 [3.0–4.0] | 0.0 [0.0–0.0] → 0.0 [0.0–0.0] (/1) |
+| easy / L0+FPs-only | .3 / 5 | 0.732762 [0.669474–0.776545] → 0.732762 [0.669474–0.776545] | 3.6 [3.0–6.0] → 3.6 [3.0–6.0] | 5.2 [5.0–6.0] → 5.0 [4.0–6.0] | 0.0 [0.0–0.0] → 0.0 [0.0–0.0] (/1) |
+| medium / cal500 | .3 / 5 | 0.797732 → 0.797732 | 1.0 → 1.0 | 4.0 → 4.0 | 1.0 → 1.0 (/1) |
+| medium / L0 | .3 / 5 | 0.991531 → 0.991531 | 0.0 → 0.0 | 2.0 → 2.0 | 1.0 → 1.0 (/1) |
+| medium / L1 | .3 / 5 | 0.897599 [0.685024–0.962466] → 0.897599 [0.685024–0.962466] | 1.2 [0.0–2.0] → 1.2 [0.0–2.0] | 2.6 [2.0–3.0] → 2.6 [2.0–3.0] | 0.8 [0.0–1.0] → 0.8 [0.0–1.0] (/1) |
+| medium / L0+FPs-only | .3 / 5 | 0.546503 [0.529199–0.567133] → 0.546503 [0.529199–0.567133] | 1.8 [1.0–4.0] → 1.8 [1.0–4.0] | 4.2 [4.0–5.0] → 4.2 [4.0–5.0] | 0.2 [0.0–1.0] → 0.2 [0.0–1.0] (/1) |
+| hard / cal500 | .3 / 5 | 0.760902 → 0.760902 | 5.0 → 5.0 | 5.0 → 5.0 | 3.0 → 3.0 (/9) |
+| hard / L0 | .3 / 5 | 0.801915 → 0.690524 | 4.0 → 5.0 | 5.0 → 5.0 | 5.0 → 4.0 (/9) |
+| hard / L1 | .3 / 5 | 0.679495 [0.335407–0.791699] → 0.685410 [0.335407–0.799481] | 4.8 [3.0–8.0] → 5.0 [3.0–8.0] | 4.4 [4.0–5.0] → 4.2 [4.0–5.0] | 5.0 [4.0–6.0] → 4.8 [4.0–6.0] (/9) |
+| hard / L0+FPs-only | .3 / 5 | 0.619062 [0.540324–0.672443] → 0.581723 [0.540324–0.647108] | 6.2 [4.0–9.0] → 6.6 [5.0–9.0] | 5.8 [5.0–6.0] → 5.8 [5.0–6.0] | 3.8 [2.0–5.0] → 3.4 [2.0–4.0] (/9) |
+
+Timing: off 0.155013 [0.153307–0.156673] ms/frame; g03c5 0.154735 [0.153150–0.156919] ms/frame; g06c6 0.155146 [0.153147–0.157415] ms/frame; g10c6 0.154777 [0.152988–0.158020] ms/frame. Five paired complete cal500 passes after one warmup pass, alternating variant order. Each value is the mean across five pooled all-frame means [min–max]. Only tracker.step is timed; no cache reading, writing, scoring, detector, decoding or stabilization. These CPU differences are too small to establish a speed change.
+
+OFF compatibility: all 36 replay MOTs match the frozen pre-change source byte for byte; all three cal500 MOTs also match supplied deployed output files. Tests include a pre-change synthetic MOT SHA256 golden, linear gap growth, short gaps, absolute cap, unchanged accepted-pair cost, zero growth, legacy square-root behavior and invalid configuration.
+
+Target evidence: at L0 easy frame 437, ratio 4.707797 becomes eligible but its cost 3.267648 exceeds both reuse threshold 2.6 and competitor cost 2.293052. At hard frame 931, the growing trajectory admits ratio 3.072819 but cost 3.198595 remains above 2.6; earlier identity history already differs. Thus gate relaxation alone does not repair either target. Edge truncation was considered but no size correction was added: clipping can bias both the stored size and its cost, which this isolated gate change does not repair. Instrumented MOTs match corresponding uninstrumented files.
+
+Verdict: keep OFF. No cal500 IDF1 or return improvement; L0 drops from .867744/6 returns to .805622/5, the hard LOVO fold regresses on L0 and FPs-only, and mean L1 returns decline despite slightly higher mean IDF1. This fails the requested default rule.
+
+Validation on Apple M3 Pro CPU, Darwin arm64: 506 passed, seven skipped (full python -m pytest -q); 13 new focused tests. Evidence: .agent/out/{provenance,original,off,g03c5,g06c6,g10c6,lovo,timing,gate_evidence}.json, pytest.txt, caches and MOT directories. Reproduce with scripts/eval_sizegate.py --cache-dir "$CAL500_CACHE" --videos "$PRACTICE_ROOT" --out .agent/out --variant PHASE; run prepare, original, off, g03c5, g06c6, g10c6, lovo, timing in order. Original source is captured locally via git show, never fetched.

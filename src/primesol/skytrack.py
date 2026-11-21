@@ -59,6 +59,8 @@ class TrackerConfig:
     cardinality_penalty: float = 0.2
     detection_iou_gate: float = 0.5
     # All new recovery controls preserve the deployed behavior at zero/default.
+    reentry_size_gate_mode: str = "fixed"  # fixed preserves legacy sqrt growth
+    reentry_size_gate_max: float = 6.0  # absolute ratio cap in growing mode only
     reentry_gate_growth: float = 0.0
     appearance_weight: float = 0.0
     appearance_gallery_k: int = 5
@@ -82,6 +84,12 @@ class TrackerConfig:
         if (not np.isfinite(self.revival_size_gate) or
                 (self.revival_size_gate != 0 and self.revival_size_gate < self.size_ratio_gate)):
             raise ValueError("revival_size_gate must be zero or at least size_ratio_gate")
+        if self.reentry_size_gate_mode not in ("fixed", "growing"):
+            raise ValueError("reentry_size_gate_mode must be fixed or growing")
+        if (not np.isfinite(self.reentry_size_gate_max) or self.reentry_size_gate_max <= 1
+                or (self.reentry_size_gate_mode == "growing"
+                    and self.reentry_size_gate_max < self.size_ratio_gate)):
+            raise ValueError("reentry_size_gate_max must exceed one and cover the growing base gate")
         if self.appearance_tiebreak is not None:
             t = self.appearance_tiebreak
             if (set(t) != {"margin", "weight", "pooling"}
@@ -378,6 +386,10 @@ class SkyTracker:
         ratios = np.abs(np.log(candidate.size / lost.size))
         # Size uncertainty grows with sqrt(seconds lost); unchanged at growth=0.
         size_gate = cfg.size_ratio_gate * (1 + cfg.reentry_gate_growth * np.sqrt(gap))
+        if cfg.reentry_size_gate_mode == "growing":
+            # Only the lost-ID gate changes; size costs and active matching stay intact.
+            size_gate = min(cfg.reentry_size_gate_max,
+                            cfg.size_ratio_gate * (1 + cfg.reentry_gate_growth * gap))
         if cfg.revival_size_gate and (gap >= cfg.history_s or self._edge_clipped(candidate) or self._edge_clipped(lost)):
             size_gate = max(size_gate, cfg.revival_size_gate)
         if ratios.max() > np.log(size_gate):
