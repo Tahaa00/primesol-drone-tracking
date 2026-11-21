@@ -45,10 +45,11 @@ real-time drone detection + tracking with **stable IDs** (fast motion, close pas
 3. Your task file in `tasks/`
 
 ### Stack
-- Python 3.11, Ultralytics YOLO11n/s (fine-tuned on drone data) → `src/primesol/detect.py`
+- Python 3.11, Ultralytics YOLO fine-tuned on drone data → `src/primesol/detect.py`
+- Detector: OPEN, decide after benchmark on the Pi. Option A: YOLOv8s (default in code; Hailo Model Zoo ~491 FPS on Hailo-8 at 640, batch 1). Option B: YOLO11s (Model Zoo ~111 FPS; possibly more accurate, compile path less proven). Both go Ultralytics .pt -> ONNX -> Hailo DFC -> .hef.
 - Tracking: BoT-SORT / ByteTrack via Ultralytics trackers, configs in `configs/` → `src/primesol/track.py`
 - Re-ID gallery for re-entry → `src/primesol/reid.py`
-- Export: ONNX / TensorRT FP16 for speed
+- Export: static ONNX (opset 11, height 576 × width 1024) → Hailo-8 `.hef` on Raspberry Pi 5 + AI HAT+; compile with the Hailo Dataflow Compiler on x86 Linux (Colab), not on the Pi or Mac
 - Training: Colab (`notebooks/finetune_colab.ipynb`), weights never committed
 
 ### How to run
@@ -70,7 +71,7 @@ python scripts/eval_mot.py --gt data/gt/seq1.txt --pred runs/pred/seq1.txt
 - Re-run any bug a reviewer claims before "fixing" it.
 
 ### Do not
-- Commit weights (`*.pt`, `*.onnx`, `*.engine`), datasets, videos, or `runs/`.
+- Commit weights or compiled models (`*.pt`, `*.onnx`, `*.hef`), datasets, videos, or `runs/`.
 - Change shared interfaces in `src/primesol/types.py` without a DECISIONS.md entry and telling the lead.
 - Break `scripts/run_tracker.py` on `main`: it is the demo path.
 - Add features after feature freeze (45 min before pitch).

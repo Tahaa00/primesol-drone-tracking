@@ -18,7 +18,18 @@ class Track:
     conf: float
     embedding: np.ndarray | None = field(default=None, repr=False)
 
-    def to_mot(self) -> str:
-        """MOTChallenge line: frame,id,x,y,w,h,conf,-1,-1,-1 (1-based frame)."""
+    def to_mot(self, img_w: int | None = None, img_h: int | None = None) -> str | None:
+        """Fara gt.txt line: frame,id,left,top,width,height,1,1,1 (1-based frame).
+
+        Clip to nonnegative coordinates and any supplied image bounds; omit empty boxes.
+        """
         x1, y1, x2, y2 = self.xyxy
-        return f"{self.frame},{self.track_id},{x1:.1f},{y1:.1f},{x2-x1:.1f},{y2-y1:.1f},{self.conf:.3f},-1,-1,-1"
+        x1, y1 = max(0.0, x1), max(0.0, y1)
+        if img_w is not None:
+            x2 = min(x2, img_w)
+        if img_h is not None:
+            y2 = min(y2, img_h)
+        width, height = x2 - x1, y2 - y1
+        if width <= 0 or height <= 0:
+            return None
+        return f"{self.frame},{self.track_id},{x1:.2f},{y1:.2f},{width:.2f},{height:.2f},1,1,1"

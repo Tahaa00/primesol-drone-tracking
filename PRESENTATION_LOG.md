@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 10:24 · MOT output matches Fara format; detector options documented for Hailo-8 · Taha (AI: Claude Opus 5.5 review, Codex gpt-6.1-sol)
+- **What:** our tracker now writes results in exactly Fara's ground-truth format (9 columns, boxes clipped to the frame), and both detector options (YOLOv8s default, YOLO11s alternative) are documented on the same path: ONNX → Hailo-8 `.hef` on Raspberry Pi 5 + AI HAT+.
+- **Why it matters:** Fara can score our output with their own gt.txt tooling unchanged, and we pick the detector by measuring both on the Pi rather than guessing (Hailo Model Zoo: YOLOv8s ~491 FPS vs YOLO11s ~111 FPS at 640, batch 1; vendor numbers, not ours).
+- **Proof:** `python -m pytest -q tests`: 20 passed (Mac arm64, Python 3.13). `scripts/eval_mot.py` on a 9-column gt file against itself: IDF1 100.0%, MOTA 100.0%, 0 ID switches. This is a self-check that the evaluator runs (it crashed on NumPy 2 before), not a pipeline metric.
+- **Slide idea:** one line of our output next to one line of Fara's gt.txt: identical format; later, the A-vs-B benchmark table.
+- **Honest limits:** detector A vs B not decided; Hailo export, compile and on-device FPS not measured yet; no real tracking metrics yet.
 ## 2026-11-21 03:35 · Commit hook made executable · Taha (AI: Claude Opus 5.5)
 - **What:** the presentation-log commit hook is now stored as executable in git, so it actually runs after `git config core.hooksPath .githooks`.
 - **Why it matters:** the evidence trail the final pitch is built from is enforced on every laptop, not just by the GitHub check.
