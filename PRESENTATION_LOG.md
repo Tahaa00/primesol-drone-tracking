@@ -1,3 +1,10 @@
+## 2026-11-21 18:50 · Built the side-by-side demo view · Taha (AI: Antigravity Gemini 4)
+- **What:** offline split-screen render of plain YOLO + BoT-SORT vs our ID-recovery pipeline on the same cached detections, with on-screen re-entry/veto reasons and a sky radar where lost drones keep a fading predicted dot and uncertainty circle.
+- **Why it matters:** judges see ID stability and the reason behind each re-entry decision instead of a number on a slide.
+- **Proof:** Apple M3 Pro CPU, cal500 cache: hard clip baseline IDF1 .485 / 12 ID switches / 39 IDs vs ours .761 / 5 / 5; pooled .482 vs .800; our replay byte-identical to run_pipeline --cache; render 1375 frames in 14 s; 499 tests passed, 7 skipped.
+- **Slide idea:** play 10 s of the hard clip split-screen and pause on a re-entry banner.
+- **Honest limits:** reused practice clips, not blind; offline render, not live on the Pi; mp4v encoding (no ffmpeg on this Mac).
+
 ## 2026-11-21 17:33 · Tested targeted return recovery · Taha (AI: Codex GPT-6)
 - **What:** tested three optional recovery rules and smaller appearance crops on cached detections.
 - **Why it matters:** tracking and monitoring retains the proven baseline when an extra counted return hides worse identity accuracy.
