@@ -23,6 +23,8 @@ def load_mot(path):
     data["Confidence"] = data["Confidence"].fillna(1)
     # Match motmetrics' MOTChallenge loader coordinate convention for both files.
     data[["X", "Y"]] -= 1
+    # detection.txt (organisers' 8 columns) marks empty frames with id -1 and a zero box.
+    data = data[(data["Id"] >= 0) & (data["Width"] > 0) & (data["Height"] > 0)]
     return data[data["Confidence"] >= -1].set_index(["FrameId", "Id"])
 
 

@@ -188,6 +188,24 @@ Tests: [test_pipeline.py](tests/test_pipeline.py). Scope and limits:
 [PD cache utility](scripts/cache_pd_maps.py), [cloud tests](tests/test_cloud.py),
 [adapter tests](tests/test_cloud_term.py).
 
+### Live test: organisers' `detection.txt`
+
+For Sunday's test add `--detection-txt auto`: the run then also writes
+`detection.txt` next to `video.mp4` in the organisers' eight-column format
+`frame,id,left,top,width,height,time_got_frame,time_answer` (frames from 1, every
+frame at least one line, `-1,0,0,0,0` when nothing is tracked, full-resolution
+pixels, Unix seconds). The six-column `--out` file is unchanged for our scorers.
+
+```bash
+python scripts/run_pipeline.py --source "$TEST_DIR/video.mp4" --hef "$DRONE_HEF" \
+  --out runs/live/tracks.txt --detection-txt auto
+```
+
+Rows that the tracker releases late (0.75 s output support, backfill) carry the
+release time as `time_answer` for their frame, so the reported latency is honest.
+The JSON sidecar shows `detection_txt.answer_latency_ms` and `delayed_frames`.
+`eval_mot.py --pred detection.txt` ignores the `-1` rows.
+
 ### Raspberry Pi Hailo detector
 
 The same command accepts a compiled detector HEF with `--hef`:

@@ -1,3 +1,10 @@
+## 2026-11-21 22:15 · Result file in the organisers' format · Waleed (AI: Claude Opus 5.5)
+- **What:** the pipeline can now write `detection.txt` exactly as Fara asked: our boxes plus the time each frame arrived and the time we knew the answer.
+- **Why it matters:** Sunday's live test scores this file, including our latency; every frame gets a line, empty frames are marked, no video is saved.
+- **Proof:** 5 new format tests (frames 1..N, 8 columns, `-1` empty rows, honest late-release times); full suite 655 passed / 1 skipped, 5 failures identical on unchanged main (newer Ultralytics/timing in the cloud runner). Pi run: not measured.
+- **Slide idea:** three lines of detection.txt with the latency column highlighted ("answer 13 ms after the frame arrived").
+- **Honest limits:** frames whose rows wait for the 0.75 s confirmation report that wait as latency.
+
 ## 2026-11-21 21:33 · Headless Pi pipeline, videos drawn from the output · Almoez (AI: Claude Opus 5.5)
 - **What:** removed the pipeline's built-in demo video; a separate script now draws each tracked box on its own frame from the output file.
 - **Why it matters:** the Pi does only what is scored (track and monitor → six-column output), and demo videos can no longer show late boxes on the wrong frame.

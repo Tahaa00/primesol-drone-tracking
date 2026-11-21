@@ -5,6 +5,13 @@ Headless: no video is written here. Draw videos afterwards from the finished MOT
 (scripts/render_mot_video.py), so every box lands on its own frame.
 Cloud is experimental and disabled by default. --cache replays existing detections
 and camera transforms offline; its timing is not inference speed.
+
+--detection-txt writes the organisers' result file (eight columns):
+frame,id,left,top,width,height,time_got_frame,time_answer
+Frames start at 1, every frame has at least one line (id -1 and a zero box when
+nothing is tracked), boxes are full-resolution pixels (top-left corner), times are
+Unix seconds. Rows the tracker releases later (backfill, output support) move that
+frame's time_answer to the release moment, so the latency stays honest.
 """
 import argparse
 from contextlib import ExitStack, contextmanager
@@ -67,7 +74,16 @@ class DetectionDump:
                 fps=np.float64(fps), n_frames=np.int64(n))
 
 
-def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=None, cnn_threshold=None,
+def _submission_line(mot_line, got, answer):
+    """Append the organisers' two Unix timestamps to a six-column MOT row."""
+    return f'{mot_line},{got:.6f},{answer:.6f}'
+
+
+def _empty_line(frame, got, answer):
+    return f'{frame},-1,0,0,0,0,{got:.6f},{answer:.6f}'
+
+
+def run_pipeline(source, output, *, detection_txt=None, model=None, cache=None, detector=None, cnn=None, cnn_threshold=None,
                  cloud_enabled=False, device='cpu', imgsz=832, max_frames=0, decoder='auto', camera_correction='off', dump_detections=None, motion_bridge='off', active_velocity_evidence='off', output_min_support_s=0.0):
     source, output = Path(source), Path(output)
     if source.resolve() == output.resolve():
@@ -76,6 +92,10 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
             Path(p).resolve() for p in (source, output, cache) if p is not None}:
         raise ValueError('Detection dump must have a separate path')
     dump = DetectionDump() if dump_detections else None
+    if detection_txt is not None:
+        detection_txt = Path(detection_txt)
+        if detection_txt.resolve() in {Path(p).resolve() for p in (source, output, cache, dump_detections) if p is not None}:
+            raise ValueError('detection.txt must have a separate path')
     if sum(value is not None for value in (model, cache, detector)) != 1:
         raise ValueError('Provide exactly one YOLO model, Hailo detector or detection cache')
     if camera_correction not in ('on','off'):
@@ -127,6 +147,10 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
     output.parent.mkdir(parents=True, exist_ok=True)
     rows, identities, frame_num, capped, rejected = 0, set(), 0, 0, 0
     frame_times = []
+    # One wall clock for both organiser timestamps: perf_counter offsets mapped
+    # onto Unix time once, so got/answer differences stay monotonic.
+    wall_offset = time.time() - time.perf_counter()
+    got_times, answer_times, frame_rows, delayed = [], [], {}, set()
     stage_times = {key: [] for key in ('decode','detector','stabilize','cnn','track','write')}
     start = time.perf_counter()
     with ExitStack() as outputs, ExitStack() as resources:
@@ -190,11 +214,21 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
                 if dump is not None:
                     dump.append(dets, transform, blind, stages['stabilize'])
                 tracks = tracker.step(dets, transform, blind)
+                answered = time.perf_counter() + wall_offset
                 stages['track'] = (time.perf_counter() - stage_start) * 1000
+                if detection_txt is not None:
+                    got_times.append(packet.decoded + wall_offset)
+                    answer_times.append(answered)
                 stage_start = time.perf_counter()
                 for track in tracks:
                     line = track.to_mot(img_w=width, img_h=height)
                     if line is not None:
+                        if detection_txt is not None:
+                            frame_rows.setdefault(track.frame, []).append((track.track_id, line))
+                            if track.frame < frame_num:
+                                # Released after its own frame: that frame's answer is only known now.
+                                answer_times[track.frame - 1] = max(answer_times[track.frame - 1], answered)
+                                delayed.add(track.frame)
                         if cfg.output_min_support_s:
                             buffered_output.append((track.frame, track.track_id, line))
                         else:
@@ -220,6 +254,17 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
             raise ValueError('Video ended before detection cache')
         if dump is not None:
             dump.save(dump_temp, width, height, fps)
+        if detection_txt is not None:
+            detection_txt.parent.mkdir(parents=True, exist_ok=True)
+            submission = outputs.enter_context(_staged_output(detection_txt.with_name(detection_txt.name + '.partial'), detection_txt))
+            with submission.open('w') as handle:
+                for index in range(1, frame_num + 1):
+                    got, answer = got_times[index - 1], answer_times[index - 1]
+                    rows_here = sorted(frame_rows.get(index, []))
+                    if rows_here:
+                        handle.writelines(_submission_line(line, got, answer) + '\n' for _, line in rows_here)
+                    else:
+                        handle.write(_empty_line(index, got, answer) + '\n')
     elapsed = time.perf_counter() - start
     summary = {'frames': frame_num, 'rows': rows, 'predicted_ids': len(identities),
                'seconds': elapsed, 'processing_fps': frame_num / elapsed,
@@ -237,6 +282,13 @@ def run_pipeline(source, output, *, model=None, cache=None, detector=None, cnn=N
                'cnn_enabled': cnn is not None, 'cnn_rejected': rejected, 'cnn_capped': capped,
                'active_velocity_evidence': active_velocity_evidence, 'output_min_support_s': output_min_support_s,
                'motion_bridge': motion_bridge, 'cloud_enabled': cloud_enabled, 'source_fps': fps, 'source_frame_count_hint': expected_frames, 'reentries': tracker.reentries}
+    if detection_txt is not None:
+        answer_ms = (np.asarray(answer_times) - np.asarray(got_times)) * 1000
+        summary['detection_txt'] = {'path': str(detection_txt), 'frames': frame_num,
+                                    'empty_frames': int(sum(1 for i in range(1, frame_num + 1) if i not in frame_rows)),
+                                    'answer_latency_ms': {'mean': float(np.mean(answer_ms)), 'p50': float(np.percentile(answer_ms, 50)),
+                                                          'p95': float(np.percentile(answer_ms, 95)), 'max': float(np.max(answer_ms))},
+                                    'delayed_frames': len(delayed)}
     output.with_suffix(output.suffix + '.json').write_text(json.dumps(summary, indent=2) + '\n')
     return summary
 
@@ -255,6 +307,7 @@ def main(argv=None):
     choice.add_argument('--cache', help='Offline detection/transform NPZ matching source exactly')
     parser.add_argument('--dump-detections', help='Lossless NPZ of ordered inputs consumed by tracker, after optional CNN; class is not consumed')
     parser.add_argument('--out', required=True, help='Six-column MOT output')
+    parser.add_argument('--detection-txt', help="Organisers' 8-column result file; 'auto' = detection.txt next to the video")
     parser.add_argument('--cnn-model', help='Opt-in validated temporal CNN ONNX')
     parser.add_argument('--cnn-card', help='Frozen Fara-val model card beside ONNX by default')
     parser.add_argument('--cloud', action='store_true', help='Experimental cloud; worsened current practice IDF1')
@@ -290,7 +343,8 @@ def main(argv=None):
             if args.hef:
                 from primesol.hailo_detect import HailoDetector
                 detector = resources.enter_context(HailoDetector(args.hef, score_calibration=args.hef_score_calibration, classes=args.hailo_class, inflight=0 if args.hailo_sync else args.hailo_inflight))
-            summary = run_pipeline(args.source, args.out, model=model, cache=args.cache, detector=detector, cnn=runner,
+            detection_txt = (Path(args.source).parent / 'detection.txt') if args.detection_txt == 'auto' else args.detection_txt
+            summary = run_pipeline(args.source, args.out, detection_txt=detection_txt, model=model, cache=args.cache, detector=detector, cnn=runner,
                                    cnn_threshold=threshold, cloud_enabled=args.cloud,
                                    device=args.device, imgsz=args.imgsz, max_frames=args.max_frames, decoder=args.decoder, camera_correction=args.camera_correction, dump_detections=args.dump_detections, motion_bridge=args.motion_bridge, active_velocity_evidence=args.active_velocity_evidence, output_min_support_s=args.output_min_support_s)
     except (ValueError, OSError, RuntimeError) as exc:

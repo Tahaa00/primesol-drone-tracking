@@ -397,3 +397,63 @@ def test_velocity_cli_rejects_invalid_mode(tmp_path):
     with pytest.raises(SystemExit):
         main(['--source', 'unused', '--cache', 'unused', '--out', str(tmp_path/'bad.txt'),
               '--active-velocity-evidence', 'invalid'])
+
+
+def _late_drone_cache(tmp_path, n=12, first=4):
+    """One drone visible from frame `first`; earlier frames have no detections."""
+    path = tmp_path / 'late_cache.npz'
+    frames = np.arange(first, n + 1)
+    boxes = np.array([[40. + 2 * i, 40., 55. + 2 * i, 55.] for i in range(len(frames))])
+    np.savez(path, frames=np.arange(1, n+1), n_frames=np.array(n), boxes=boxes, scores=np.ones(len(frames))*.9,
+             frame_index=frames, T=np.tile(np.eye(3)[:2], (n,1,1)), blind=np.zeros(n,bool),
+             width=np.array(160), height=np.array(120), fps=np.array(20.), stab_ms=np.zeros(n))
+    return path
+
+
+@pytest.mark.parametrize('support_s', [0.0, 0.2])
+def test_detection_txt_matches_organiser_format(tmp_path, support_s):
+    source, cache = fixture_video(tmp_path), _late_drone_cache(tmp_path)
+    output, submission = tmp_path/'tracks.txt', tmp_path/'detection.txt'
+    summary = run_pipeline(source, output, cache=cache, detection_txt=submission, output_min_support_s=support_s)
+    lines = submission.read_text().splitlines()
+    rows = [line.split(',') for line in lines]
+    assert all(len(r) == 8 for r in rows)
+    assert not any(' ' in line for line in lines)
+    # Frames start at 1, none skipped or out of order, every frame at least once.
+    frames = [int(r[0]) for r in rows]
+    assert frames == sorted(frames) and sorted(set(frames)) == list(range(1, 13))
+    # The first six columns are exactly the six-column MOT rows; the rest are empty frames.
+    tracked = [','.join(r[:6]) for r in rows if r[1] != '-1']
+    assert tracked == output.read_text().splitlines()
+    empty = [r for r in rows if r[1] == '-1']
+    assert all(r[2:6] == ['0', '0', '0', '0'] for r in empty)
+    assert {int(r[0]) for r in empty} == set(range(1, 13)) - {int(r[0]) for r in rows if r[1] != '-1'}
+    assert 1 in {int(r[0]) for r in empty}
+    # Unix seconds with decimals; answer never before got; same times for one frame.
+    for r in rows:
+        got, answer = float(r[6]), float(r[7])
+        assert 1.7e9 < got <= answer < got + 60
+        assert len(r[6].split('.')[1]) >= 3 and len(r[7].split('.')[1]) >= 3
+    by_frame = {}
+    for r in rows:
+        assert by_frame.setdefault(r[0], (r[6], r[7])) == (r[6], r[7])
+    info = summary['detection_txt']
+    assert info['frames'] == 12 and info['empty_frames'] == len(empty)
+    if support_s:
+        # Rows held back for output support are answered when released, not earlier.
+        assert info['delayed_frames'] > 0
+        assert info['answer_latency_ms']['max'] >= info['answer_latency_ms']['p50']
+
+
+def test_cli_detection_txt_auto_lands_next_to_video(tmp_path):
+    source, cache = fixture_video(tmp_path), fixture_cache(tmp_path)
+    main(['--source', str(source), '--cache', str(cache), '--out', str(tmp_path/'out'/'tracks.txt'),
+          '--detection-txt', 'auto'])
+    lines = (tmp_path/'detection.txt').read_text().splitlines()
+    assert len({line.split(',')[0] for line in lines}) == 12
+
+
+def test_detection_txt_cannot_overwrite_the_video(tmp_path):
+    source, cache = fixture_video(tmp_path), fixture_cache(tmp_path)
+    with pytest.raises(ValueError, match='separate path'):
+        run_pipeline(source, tmp_path/'tracks.txt', cache=cache, detection_txt=source)
