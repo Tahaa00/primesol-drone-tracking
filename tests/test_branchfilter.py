@@ -120,6 +120,7 @@ def test_branchfilter_random_onnx(tmp_path,export_batch):
     torch.onnx.export(model,torch.zeros(export_batch,3,64,64),str(path),opset_version=11,
                       input_names=["patches"],output_names=["logit"],dynamo=False)
     runner = BranchFilter(path)
+    training = load_script("cnn_train")
     gray = np.random.default_rng(2).integers(0,256,(100,100),np.uint8)
     for boxes in ([[25,25,40,40]],[[25,25,40,40],[50,50,60,60]],
                   [[25,25,40,40]]*17,[]):
@@ -133,6 +134,14 @@ def test_branchfilter_random_onnx(tmp_path,export_batch):
             with torch.no_grad():
                 expected = model(torch.from_numpy(blob)).sigmoid().numpy().reshape(-1)
             np.testing.assert_allclose(scores,expected,atol=2e-6)
+            # Reproduce training-device rounding drift without training a model:
+            # a correct CPU export must pass, while a truly corrupt export fails.
+            loader = [(torch.from_numpy(blob), None)]
+            error, drift = training.validate_export_scores(model, loader, scores, expected + .0008434)
+            assert error < 1e-4
+            assert drift > .0008
+            with pytest.raises(ValueError, match="CPU reference"):
+                training.validate_export_scores(model, loader, scores + .01, expected + .01)
     # Exercise the Pi fallback even when ORT is installed on the test machine.
     runner.session = None
     actual = runner.score([gray]*3,[[25,25,40,40]])
@@ -490,3 +499,17 @@ def test_recrop_cli_preserves_metadata_and_stats_without_weights(tmp_path,monkey
     assert actual["recropped"] is True
     for key,value in stats.items():
         assert actual[key] == value
+
+
+@pytest.mark.parametrize("bad", [np.nan, np.inf, -np.inf])
+def test_export_guard_rejects_nonfinite_scores(monkeypatch, bad):
+    training = load_script("cnn_train")
+    class SelectedCheckpoint:
+        def to(self, device):
+            assert device == "cpu"
+            return self
+    monkeypatch.setattr(training, "predict", lambda model, loader, device: np.array([.5], np.float32))
+    with pytest.raises(ValueError, match="finite scores"):
+        training.validate_export_scores(SelectedCheckpoint(), [], np.array([bad]), np.array([.5]))
+    with pytest.raises(ValueError, match="finite scores"):
+        training.validate_export_scores(SelectedCheckpoint(), [], np.array([.5]), np.array([bad]))

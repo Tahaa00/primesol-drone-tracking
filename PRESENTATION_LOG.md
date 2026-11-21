@@ -1,8 +1,35 @@
+## 2026-11-21 16:29 · Preserved the Colab and cached-video checks in the Pi branch · Taha
+- **What:** Integrated the two latest reports and their regression tests into the Pi review branch.
+- **Why it matters:** Readers can trace each result to the model and tracker that produced it.
+- **Proof:** On Mac arm64, all 50 CNN and Colab resume tests passed. The combined suite passed 425 tests and reproduced the known decoder comparison failure.
+- **Slide idea:** Label each result with its recording, tracker revision and hardware.
+
+## 2026-11-21 16:24 · Reconciled CNN and tracking evidence · Taha (AI: Codex GPT-6)
+- **What:** retained both validated reports while clarifying the detector-cache provenance used for the CNN box check.
+- **Why it matters:** judges can distinguish real Pi inference from provided cached detections.
+- **Proof:** each evaluation cache records a matching detector SHA-256; full CNN tree previously passed 413 tests, four skipped.
+- **Slide idea:** label cache-based and actual-hardware results separately.
+- **Honest limits:** cache video linkage records size and modification time; one-frame training continues.
+
+## 2026-11-21 16:23 · Checked new motion history on real detection caches · Taha (AI: Codex GPT-6)
+- **What:** Compared current-main defaults with motion history disabled on the same three recorded detection streams.
+- **Why it matters:** Synthetic crossing gains need checks against the detections used in our demonstration.
+- **Proof:** All three prediction files are byte-identical; pooled IDF1 0.780364, seven switches; 406 host tests passed, four skipped.
+- **Slide idea:** Show fixed-input parity beside the separate pending current-main Pi check.
+- **Honest limits:** Cached 832-pixel detections on Mac CPU, not new Hailo inference or independent held-out evidence.
+
 ## 2026-11-21 16:22 · Connected Pi results to the tested tracker revision · Taha
 - **What:** Reconciled the original Pi pipeline records with the calibration, CNN and motion-history reports on main.
 - **Why it matters:** The original Pi measurements predate the tracker update in PR #27.
 - **Proof:** On Mac arm64 with FFmpeg 7.1, the combined suite passed 418 tests and reproduced the known decoder pixel comparison failure.
 - **Slide idea:** Identify the tracker revision beside the measured throughput.
+
+## 2026-11-21 16:21 · Verified CNN exports and safe Colab resume · Taha (AI: Codex GPT-6)
+- **What:** preserved the trained CNN checkpoint, fixed CPU export comparisons and restored completed models before fresh Colab runs.
+- **Why it matters:** reproducible checks prevent unnecessary retraining and keep the live demo on the measured stronger pipeline.
+- **Proof:** 413 tests passed, 4 skipped on Mac arm64 CPU; unchanged CNN export differs from its matching CPU reference by at most 5.54e-6.
+- **Slide idea:** show the export check and the real Pi result supporting CNN off.
+- **Honest limits:** one-frame ablation continues; three-frame patch recall is not tracking performance.
 
 ## 2026-11-21 16:16 · Kept paired CNN results separate from new tracker code · Taha (AI: Codex GPT-6)
 - **What:** Reconciled current-main documents while retaining the original model and runtime hashes for the Pi comparison.
