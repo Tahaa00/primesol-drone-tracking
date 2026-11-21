@@ -1,0 +1,25 @@
+# Tracker test t07: camera pan 25 deg + shake 0.3 deg; drone 1 exits left (side the camera pans away from), returns after 30 frames. 120 frames @30.
+scene: forest
+camera: {spot: cam_hunting_stand, resolution: 1920x1080, pan: 25}
+scenario: free
+seconds: 4
+fps: 30
+look: different
+env: {preset: noon}
+hazards: {shake: 0.3}
+drones:
+  - id: 1
+    model: x500
+    wingspan_m: 0.9
+    path:
+      - {at: 0, pos: [0.45, 0.50], dist_m: 20}
+      - {at: 1.0, pos: [0.15, 0.50]}
+      - {at: 1.5, exit: left}
+      - {at: 2.5, enter: left}
+      - {at: 4, pos: [0.40, 0.52]}
+  - id: 2
+    model: mavic
+    wingspan_m: 0.4
+    path:
+      - {at: 0, pos: [0.70, 0.62], dist_m: 26}
+      - {at: 4, pos: [0.60, 0.58]}

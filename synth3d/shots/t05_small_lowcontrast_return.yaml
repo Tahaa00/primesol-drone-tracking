@@ -1,0 +1,25 @@
+# Tracker test t05: small grey low-contrast drone (box ~10-16 px) exits top at 1.0 s, returns top at 2.5 s (gap 45 frames). 120 frames @30.
+scene: forest
+camera: {spot: cam_hunting_stand, resolution: 1920x1080}
+scenario: free
+seconds: 4
+fps: 30
+look: different
+env: {preset: overcast}
+hazards: {exposure: -0.5, noise: 0.3}
+drones:
+  - id: 1
+    model: cf2
+    wingspan_m: 0.45
+    colour: [0.45, 0.46, 0.48]
+    path:
+      - {at: 0, pos: [0.40, 0.25], dist_m: 52}
+      - {at: 1.0, exit: top}
+      - {at: 2.5, enter: top}
+      - {at: 4, pos: [0.60, 0.28]}
+  - id: 2
+    model: cf2
+    wingspan_m: 0.45
+    path:
+      - {at: 0, pos: [0.80, 0.35], dist_m: 58}
+      - {at: 4, pos: [0.20, 0.38]}

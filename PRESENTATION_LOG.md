@@ -2,6 +2,11 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 21:15 · Three tracker test shots written as editable files · Marc-Antoine (AI: Claude Sonnet 5.5)
+- **What:** small fixes (3 files): shot YAMLs t04b_cross_perpendicular, t07_pan_shake_return, t05_small_lowcontrast_return for the forest scene, each reproducing one tracker failure.
+- **Why it matters:** each clip tests one weak spot (crossing, camera pan + shake with return, tiny low-contrast return) with exact labels; we track and monitor.
+- **Proof:** all three parse with the shot schema; rendered clips not measured yet.
+- **Slide idea:** none until rendered.
 ## 2026-11-21 19:45 · Learning noted: mask IDs above 2048 collide · Marc-Antoine (AI: Claude Sonnet 5.5)
 - **What:** small fixes (1 file): LEARNINGS line for the object-ID overflow fixed in 272cb48.
 - **Why it matters:** the next big scene does not lose drone labels silently (track and monitor).

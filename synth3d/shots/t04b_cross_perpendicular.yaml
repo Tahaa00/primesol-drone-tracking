@@ -1,0 +1,22 @@
+# Tracker test t04b: 2 identical drones cross at 90 deg, near/far, boxes overlap ~8 frames. 90 frames @30.
+scene: forest
+camera: {spot: cam_hunting_stand, resolution: 1920x1080}
+scenario: cross
+seconds: 3
+fps: 30
+look: same
+env: {preset: overcast}
+drones:
+  - id: 1
+    model: x500
+    wingspan_m: 0.8
+    path:
+      - {at: 0, pos: [0.15, 0.50], dist_m: 20}
+      - {at: 3, pos: [0.85, 0.50]}
+  - id: 2
+    model: x500
+    wingspan_m: 0.8
+    path:
+      - {at: 0, pos: [0.50, 0.12], dist_m: 30}
+      - {at: 1.5, cross_behind: 1}
+      - {at: 3, pos: [0.50, 0.88]}
