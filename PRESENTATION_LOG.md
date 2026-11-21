@@ -1,3 +1,9 @@
+## 2026-11-21 · Recovering an ID at the image border · Tahaa00
+- A drone returning partly outside the right edge regained ID 2 across 29 measured boxes.
+- On three practice clips the same-ID return count rose from 6/11 to 7/11, with no additional missed or extra boxes. The candidate runs in offline cache replay.
+- Full test suite on the main-based branch: 675 passed, 1 skipped.
+- A before/after clip at frame 436 shows the same box labeled ID 3 and ID 2.
+
 ## 2026-11-21 21:55 · Every video frame has a timed result · Tahaa00
 - **What** — Each frame gets its receipt and final answer times in the organisers’ new `detection.txt`, including frames with no drones.
 - **Why it matters** — The judges can measure how long a decision took, including time spent confirming a track.
