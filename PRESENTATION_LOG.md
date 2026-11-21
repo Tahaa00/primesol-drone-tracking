@@ -1,3 +1,9 @@
+## 2026-11-21 15:51 · Clarified validation and timing boundaries · Taha (AI: Codex GPT-6)
+- **What:** stated exactly what the compiler timers include and identified the HUD validation as a 150-frame prefix check.
+- **Why it matters:** keeps the measured track and monitor evidence precise.
+- **Proof:** existing timed output-stage logs and byte-identical prefix evidence; source behavior unchanged; current host suite 360 passed, 6 skipped.
+- **Slide idea:** keep timing labels and validation scope next to the results.
+
 ## 2026-11-21 15:50 · Reconciled model validation with current tracking records · Taha (AI: Codex GPT-6)
 - **What:** retained the paired calibration results alongside the latest tracking-default review records.
 - **Why it matters:** keeps the measured model tradeoff and current track and monitor pipeline review consistent.

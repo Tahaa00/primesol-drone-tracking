@@ -305,7 +305,7 @@ Protocol, MOTA, all seeds and sensitivity: [audit](KALMAN_HUNGARIAN_AUDIT.md), [
 
 Dedicated x86 Colab CPU, DFC 3.34, Python 3.10.22, optimization level 0:
 Statistics Collector actually consumed **500/500 train images**, finishing in
-15m30.47s; optimization 1000.38s, mapping 2m26s, kernel compile 55s, compile call
+15m30.47s; optimization 1000.38s, mapping 2m26s, kernel compile 55s, timed compile/output stage
 273.78s. New HEF is 9,766,143 bytes, header 2, SHA256
 91c091216b53c1a2ec0e67002b5db37e4f8e9ffc7039513c1decc70b192d426c.
 It parses and executes on existing Pi HailoRT/firmware 4.23. The known 64-entry

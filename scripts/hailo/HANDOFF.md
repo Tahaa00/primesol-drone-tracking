@@ -4,7 +4,7 @@
 
 The corrected compiler consumed **all 500 train calibration entries**. Statistics
 collection completed in **15m30.47s**; total optimization was **1000.38 s**.
-Mapping took **2m26s**, kernel compilation **55s**, and the compile call **273.78 s**.
+Mapping took **2m26s**, kernel compilation **55s**, and the timed compile/output stage **273.78 s**.
 No detector retraining or practice-data calibration occurred.
 
 New artifact: `yolov8s_drone_576x1024_cal500.hef`, **9,766,143 bytes**, SHA256
@@ -19,7 +19,7 @@ pipeline (source SHA256 `f1d6b8bed15e166d2c5d570d0e2ce2060bd46a304d6a2904390ef67
 OpenCV decoder, four inference slots, four OpenCV threads, camera correction OFF,
 CNN/cloud OFF, unchanged score/NMS/tracker controls. This staged async path is
 reviewed in [PR 23](https://github.com/Tahaa00/primesol-drone-tracking/pull/23).
-The later HUD-only update preserves inference/MOT behavior.
+The later HUD-only update leaves inference/tracking unchanged; its 150-frame hard-video MOT prefix was verified byte-identical.
 
 - **64 entries:** pooled IDF1 **0.738428**, MOTA **0.753547**, **9 switches**, **12 IDs**.
 - **500 entries:** pooled IDF1 **0.800330**, MOTA **0.749374**, **9 switches**, **12 IDs**.
@@ -51,8 +51,7 @@ UINT8 NHWC input 576×1024×3 and FLOAT32 NMS-by-class output (one class, max 50
 Actual inference and full benchmark completed without errors on runtime 4.23.
 
 Dedicated x86 Colab CPU, DFC 3.34, Python 3.10.22: mapping 2m33s, kernel
-compilation 54s; compile-only retry wall time **264.19 s** including HAR loading
-and setup. It reused the successful quantized checkpoint without repeating
+compilation 54s; timed compile/output stage **264.19 s** (compile, output write and checksum, excluding the initial HAR constructor load). It reused the successful quantized checkpoint without repeating
 optimization. YOLOv8 NMS runs on CPU; CPU optimization level 0 used 64 entries
 from the prepared 500 train images. Quantized detector accuracy remains unmeasured.
 
