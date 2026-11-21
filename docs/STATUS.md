@@ -1,6 +1,8 @@
 # STATUS
 
-- Motion bridge Pi follow-up — Tahaa00, existing agent/p90-medium worktree: complete, uncommitted; 616 passed/7 skipped; actual Pi pooled ON/OFF IDF1 .872192/.809999, FPS76.913/78.020; ON replay parity3/3, calibrated OFF parity3/3, historical uncalibrated reference differs; Pi left on/lock free; report .agent/report2.md. User-authorized scope scripts/run_pipeline.py, tests/test_pipeline.py, .agent/report2.md, task and required records. Wire opt-in CLI, paired live Pi practice measurement under flock; no commit/push/PR.
+- Range01 validation/new flight — Tahaa00, `task/run1-fix`: complete measurements; Pi5/Hailo8 range01 IDF1 .407956/0-of-11 returns/80.015FPS; selected old run1 + SHA-bound train calibration (.809999/6-of-11). New flight1080 frames/778 rows/2 observed IDs/128.604FPS, unchanged six-column Pi/Mac SHA verified. Host601 passed/7 skipped; Pi idle, lock free, on. Scope: required records only; results ready for PR42 lead review.
+
+- Motion bridge Pi follow-up — Tahaa00, existing agent/p90-medium worktree: complete, uncommitted; 616 passed/7 skipped; actual Pi pooled ON/OFF IDF1 .872192/.809999, FPS76.913/78.020; ON replay parity3/3, calibrated OFF parity3/3, historical uncalibrated reference differs; Pi left on/lock free; report .agent/report2.md. User-authorized scope scripts/run_pipeline.py, tests/test_pipeline.py, .agent/report2.md, task and required records. Wire opt-in CLI (off by default), paired live Pi practice measurement under flock; no commit/push/PR.
 
 - Medium run1 calibrated-cache diagnosis — Tahaa00, `agent/p90-medium`: complete implementation/evaluation; scope tasks/p90-medium.md. Medium IDF1 .647→.921, pooled .810→.872; easy/hard and4 extra MOTs byte-identical;613 passed/7 skipped. Conservative LOVO cannot select flag without medium; keep default OFF. Report .agent/report.md. Pull/staging/local commit blocked by shared Git metadata permissions; no Pi/training/push/PR.
 
