@@ -405,6 +405,17 @@ def weather_layer(frame, kind, k, state, rng):
 
 # ---------------------------------------------------------------- one clip
 def make_clip(job: dict) -> dict:
+    """Render one clip; if the ffmpeg pipe dies (e.g. low RAM), redo the clip with the OpenCV writer."""
+    try:
+        return _make_clip(job)
+    except (OSError, BrokenPipeError) as e:
+        if job.get("writer", "ffmpeg") != "ffmpeg":
+            raise
+        print(f"[warn] {job['name']}: ffmpeg writer failed ({e}); retrying with OpenCV writer", flush=True)
+        return _make_clip(dict(job, writer="cv2"))
+
+
+def _make_clip(job: dict) -> dict:
     assets = Assets(job["assets"])
     rng = np.random.default_rng(job["seed"])
     c = sample_conditions(job["preset"], rng, job.get("overrides"))
@@ -449,7 +460,7 @@ def make_clip(job: dict) -> dict:
     shake = shake_track(n, c["shake_px"], rng)
     wstate: dict = {}
 
-    vw = VideoOut(out / "clip.mp4", fps)
+    vw = VideoOut(out / "clip.mp4", fps, job.get("writer", "ffmpeg") == "ffmpeg")
     gt_lines = []
     yolo_dir = Path(job["out"]) / "yolo"
     preview_at = set(np.linspace(0, n - 1, 10).astype(int).tolist())
@@ -536,14 +547,14 @@ def make_clip(job: dict) -> dict:
 class VideoOut:
     """H.264 via an ffmpeg pipe (fast, runs in its own process); falls back to OpenCV mp4v."""
 
-    def __init__(self, path: Path, fps: int):
+    def __init__(self, path: Path, fps: int, use_ffmpeg: bool = True):
         import shutil
         import subprocess
         self.p = None
-        if shutil.which("ffmpeg"):
+        if use_ffmpeg and shutil.which("ffmpeg"):
             self.p = subprocess.Popen(
                 ["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}",
-                 "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                 "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-threads", "2",
                  "-pix_fmt", "yuv420p", str(path)], stdin=subprocess.PIPE)
         else:
             self.vw = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), fps, (W, H))
@@ -604,6 +615,16 @@ def main() -> None:
     p.add_argument("--set", action="append", default=[], help="override a knob, e.g. --set n_drones=5")
     p.add_argument("--preview", action="store_true", help="show the first clip in an OpenCV window")
     a = p.parse_args()
+    import sys
+    import time
+    valid = sorted(f.stem for f in PRESET_DIR.glob("*.yaml"))
+    if not Path(a.preset).exists() and a.preset not in valid:
+        sys.exit(f"Unknown preset '{a.preset}'. Valid presets: {', '.join(valid)}")
+    ad = Path(a.assets)
+    if not ad.is_dir() or not (ad / "crops.json").exists() or not any((ad / "crops").glob("*")):
+        sys.exit(f"No assets found in '{a.assets}' (it is missing or empty).\n"
+                 "Build them once first: double-click START_SYNTH.bat and choose 4, "
+                 "or run python -m synth.prepare_assets (see synth/README.md).")
     preset = load_preset(a.preset)
     overrides = {}
     for kv in a.set:
@@ -616,19 +637,30 @@ def main() -> None:
     jobs = [dict(assets=a.assets, out=str(out), preset=preset, seed=a.seed * 100000 + i, name=f"{pname}_s{a.seed}_{i:04d}",
                  overrides=overrides, yolo_every=a.yolo_every, yolo_class=a.yolo_class,
                  preview_window=a.preview and i == 0) for i in range(a.clips)]
-    import time
     t0 = time.time()
+    res = []
+
+    def done(r):
+        res.append(r)
+        print(f"clip {len(res)}/{len(jobs)} done, {r['n_frames']} frames, {r.get('n_drones', '?')} drones, "
+              f"{time.time() - t0:.0f} s elapsed", flush=True)
+
     if a.preview or a.workers <= 1:
-        res = [make_clip(j) for j in jobs]
+        for j in jobs:
+            done(make_clip(j))
     else:
         with Pool(min(a.workers, len(jobs))) as pool:
-            res = pool.map(make_clip, jobs)
+            for r in pool.imap_unordered(make_clip, jobs):
+                done(r)
     dt = time.time() - t0
     frames = sum(r["n_frames"] for r in res)
     (out / "yolo" / "data.yaml").write_text(
         f"path: {out.resolve().as_posix()}/yolo\ntrain: images\nval: images\nnames:\n  {a.yolo_class}: drone\n")
     print(f"{len(res)} clips, {frames} frames in {dt:.1f} s wall = {dt / max(frames, 1) * 1000:.1f} ms/frame "
           f"({a.workers} workers)")
+    print(f"Done. Output: {out.resolve()}\n"
+          f"  clips: {out.resolve() / 'clips'}  (open a clip's preview/ folder to look at labelled frames)\n"
+          f"  next: python -m synth.check_labels \"{out}\"")
 
 
 if __name__ == "__main__":

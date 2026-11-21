@@ -4,7 +4,7 @@ fps: 30
 n_drones: [2, 2]
 tone: {dark: 0.8, light: 0.2}          # share of drones per crop tone
 size_px: [30, 180]                     # drone width range in px (pinhole: f*size_m/Z)
-speed_mps: [2, 10]                     # max horizontal speed of the drones
+speed_mps: [3, 14]                     # max horizontal speed of the drones
 exit_rate_per_min: [0.3, 1.2]            # how often each drone flies out of the picture
 exit_seconds: [1, 6]                   # how long it stays out (same ID when it returns)
 crossing_prob: 0.4                     # chance per clip that two drones are steered across each other

@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 06:22 · Generator "ready to use" + first real-vs-synthetic training result · Marc-Antoine (AI: Claude Opus 5.5, Claude Sonnet subagents)
+- **What:** double-click `START_SYNTH.bat` (menu: make clips, preview, check labels, build assets), a plain-English `synth/README.md`, a label checker with contact sheet, progress lines and friendly errors; plus the first training test and the ghost-track result.
+- **Why it matters:** any teammate can make labelled stress clips in 3 steps; the training test tells us honestly whether synthetic data helps fara's detector.
+- **Proof:** yolo26n, 8 epochs, 960 px, RTX 3050 Ti, held-out medium clip: real only F1 0.946 vs real + synthetic 1:1 F1 0.933 (precision 0.92 → 0.95, recall 0.97 → 0.91). Ghost tracks on 11 held-out synthetic clips (simulated detections): IDF1 0.892 vs 0.908 for plain nearest re-association, recovery 62 % vs 75 %. Generator 72 ms/frame wall (3 workers, laptop CPU). 24 tests pass.
+- **Slide idea:** "we tested our own idea and it did not help yet" — honest bar chart real vs real+synthetic.
+- **Honest limits:** one hold-out clip from the same recording as a training clip; second fold (hard clip held out) still running; ghost test uses simulated, not real, detections.
 ## 2026-11-21 06:05 · Realism check + ghost-track tracker variant · Marc-Antoine (AI: Claude Opus 5.5, Claude Sonnet subagents)
 - **What:** a realism benchmark (real vs synthetic histograms + a real-vs-fake crop classifier) and a "ghost track" re-entry tracker that predicts where a drone that left the picture will come back; the generator now removes real drones by filling from neighbour frames and no longer flickers labels at tree edges.
 - **Why it matters:** we only trust synthetic stress tests if they look like fara's footage; ghost tracks target the "recovery after exits" score (20 %).
