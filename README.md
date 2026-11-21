@@ -194,3 +194,7 @@ The existing HailoRT Python library is MIT licensed; no GStreamer code is used.
 Checked sources: [HailoRT 4.23 API](https://github.com/hailo-ai/hailort/blob/v4.23.0/hailort/libhailort/bindings/python/platform/hailo_platform/pyhailort/pyhailort.py)
 and [license](https://github.com/hailo-ai/hailort/blob/v4.23.0/hailort/LICENSE).
 Hailo calibration count fix and separate 500-entry run: [scripts/hailo/run_cal500_colab.py](scripts/hailo/run_cal500_colab.py); CLI-to-SDK regression checks: [tests/test_hailo_compile.py](tests/test_hailo_compile.py). Controlled float-ONNX/HEF accuracy comparison is recorded in docs/RESULTS.md.
+
+## Kalman and assignment audit
+
+[Measured synthetic audit](docs/KALMAN_HUNGARIAN_AUDIT.md), [per-run results](docs/kalman_hungarian_results.json), [reproducer](scripts/bench_kalman_hungarian.py), [independent tests](tests/test_kalman_hungarian.py), and [task scope](tasks/kalman-hungarian-audit.md). Existing tracking defaults are unchanged; real-video accuracy remains a separate validation.

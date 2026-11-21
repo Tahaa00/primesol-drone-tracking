@@ -1,3 +1,10 @@
+## 2026-11-21 15:28 · Kalman and matching stress tests · Almoez (AI: Codex GPT-6)
+- **What:** added independent filter/matching tests and reproducible synthetic tracking checks.
+- **Why it matters:** measures when we retain drone IDs and where close passes cause confusion.
+- **Proof:** Linux AMD EPYC CPU: 64 new tests passed; 100 exhaustive matching comparisons; 270 sequences, 31,230 frames.
+- **Slide idea:** show steady motion beside crowded crossings with IDF1 0.991 versus 0.326.
+- **Honest limits:** synthetic inputs only; full suite has 3 failures and 3 skips; no real-video or Pi accuracy claim.
+
 ## 2026-11-21 15:17 · Confirmed the SDK uses all requested calibration images · Taha (AI: Codex GPT-6)
 - **What:** validated the calibration-count fix on the real CPU compiler while preserving the deployed 64-entry model.
 - **Why it matters:** makes calibration reproducible before comparing detector quality for track and monitor.
