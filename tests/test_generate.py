@@ -145,3 +145,49 @@ def test_depth_change_widens_boxes():
         return max(w) / min(w)
     assert width_range(0.0) < 1.5
     assert width_range(1.0) > 2 * width_range(0.0)
+
+
+def _drone_crop(w=80, h=40):
+    crop = np.zeros((h, w, 4), np.uint8)
+    crop[..., :3] = (200, 190, 180)                               # old sky under the transparent part
+    cv2.ellipse(crop, (w // 2, h // 2), (w // 2 - 8, h // 4), 0, 0, 360, (30, 30, 30, 255), -1)
+    return crop
+
+
+def test_matte_quality_rejects_junk_cutouts():
+    ref = [200, 190, 180]
+    clean = _drone_crop()
+    assert g.matte_ok(g.matte_quality(clean, ref))
+    speck = clean.copy()                                          # speckled matte: many loose opaque crumbs
+    rng = np.random.default_rng(0)
+    for x, y in zip(rng.integers(1, 79, 60), rng.integers(1, 39, 60)):
+        speck[y, x] = (90, 60, 40, 255)
+    q = g.matte_quality(speck, ref)
+    assert q["specks"] > g.MATTE_LIMITS["specks_max"] and not g.matte_ok(q)
+    pale = clean.copy()                                           # opaque patch of the old pale background
+    pale[10:30, 20:60] = (200, 190, 180, 255)
+    assert not g.matte_ok(g.matte_quality(pale, ref))
+    green = clean.copy()                                          # green rim
+    ring = cv2.dilate(clean[..., 3], np.ones((7, 7), np.uint8)) - clean[..., 3]
+    green[ring > 0] = (40, 160, 40, 255)
+    assert not g.matte_ok(g.matte_quality(green, ref))
+    box = clean.copy()                                            # filled rectangle
+    box[2:-2, 2:-2] = (30, 30, 30, 255)
+    assert not g.matte_ok(g.matte_quality(box, ref))
+
+
+def test_assets_drop_junk_cutouts_and_cache(assets):
+    junk = _drone_crop()
+    junk[2:-2, 2:-2] = (30, 30, 30, 255)
+    cv2.imwrite(str(assets / "crops" / "junk.png"), junk)
+    cv2.imwrite(str(assets / "crops" / "good.png"), _drone_crop())
+    meta = json.load(open(assets / "crops.json"))
+    base = dict(source="test", w=80, h=40, tone="dark", contrast=0.8, bg_ref=[200, 190, 180], sharpness=50.0,
+                fill=0.4, bg_noise=3.0)
+    meta += [dict(base, file="junk.png"), dict(base, file="good.png")]
+    json.dump(meta, open(assets / "crops.json", "w"))
+    for _ in range(2):                                            # second pass reads the cache
+        a = g.Assets(str(assets))
+        assert sorted(m["file"] for m in a.crops["dark"]) == ["c.png", "good.png"]
+        assert a.matte_rejected == {"test": 1}
+    assert (assets / ".crop_quality_cache.json").exists()

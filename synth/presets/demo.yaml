@@ -23,6 +23,7 @@ camera_move: [50, 70]                   # visible parallax (hard cap 70: more te
 depth_change: [0.5, 1.0]
 jpeg_quality: [70, 92]
 haze_beta: [0.0, 0.01]
+air_light: [0.08, 0.2]                 # lift the drone toward the local sky (real: drone-vs-sky contrast ~0.73)
 occlusion: 0.5
 pass_behind_prob: 0.55                 # per drone: scripted flight behind a tree/building (photo backgrounds)
 camouflage: [0.0, 0.0]

@@ -164,6 +164,7 @@ def sample_conditions(preset: dict, rng: np.random.Generator, overrides: dict | 
     c["pan_px"] = _pick(rng, preset.get("pan_px", 0.0))
     c["camera_move"] = _pick(rng, preset.get("camera_move", 60.0))
     c["depth_change"] = _pick(rng, preset["depth_change"]) if "depth_change" in preset else None
+    c["air_light"] = _pick(rng, preset.get("air_light", 0.0))
     c["crop_sources"] = list(preset.get("crop_sources") or [])
     c["crop_min_sharpness"] = float(preset.get("crop_min_sharpness", 0.0) or 0.0)
     cat = preset.get("photo_category")
@@ -189,11 +190,47 @@ def sample_conditions(preset: dict, rng: np.random.Generator, overrides: dict | 
 
 
 # ---------------------------------------------------------------- assets
+# matte quality limits, picked from the 216 sharp dark practice cut-outs (p50 / p95: cc 1.00 / p5 0.98, pale 0.25 / 0.44,
+# perim 6.3 / 9.0, green -2 / 2): beyond them the cut-out is a speckled, pale-patched, green-rimmed or box-shaped paste.
+# Only cut-outs at least MATTE_MIN_W px wide are judged: smaller ones are pixel noise for these signals.
+MATTE_LIMITS = dict(cc_min=0.985, specks_max=8, perim_max=9.5, pale_max=0.36, green_max=12.0, rect_max=0.80)
+MATTE_MIN_W = 40
+
+
+def matte_quality(crop: np.ndarray, bg_ref) -> dict:
+    """Signals of a bad cut-out (BGRA crop): cc = share of the opaque matte in its largest connected part, specks =
+    number of other parts, perim = outline length / sqrt(area) (ragged speckle mattes), pale = share of the opaque
+    core that is as bright as the old background, green = green excess of the matte (p90, green-screen style rim),
+    rect = share of the matte's bounding box that is opaque (a filled rectangle is not a drone)."""
+    a = crop[..., 3].astype(np.float32) / 255.0
+    op = (a > 0.5).astype(np.uint8)
+    area = float(op.sum())
+    if area < 4:
+        return dict(cc=0.0, specks=99, perim=99.0, pale=1.0, green=0.0, rect=1.0)
+    n, _, st, _ = cv2.connectedComponentsWithStats(op, connectivity=8)
+    cs, _ = cv2.findContours(op, cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)
+    _, _, bw, bh = cv2.boundingRect(op)
+    rgb = crop[..., :3].astype(np.float32)
+    wl = np.array([0.114, 0.587, 0.299], np.float32)
+    core = a > 0.9
+    pale = float(((rgb @ wl)[core] > 0.75 * float(np.array(bg_ref, np.float32) @ wl)).mean()) if core.any() else 1.0
+    g = rgb[..., 1] - np.maximum(rgb[..., 0], rgb[..., 2])
+    return dict(cc=float(st[1:, cv2.CC_STAT_AREA].max() / area), specks=int(n - 2),
+                perim=float(sum(len(c) for c in cs) / math.sqrt(area)), pale=pale,
+                green=float(np.percentile(g[a > 0.3], 90)), rect=float(area / (bw * bh)))
+
+
+def matte_ok(q: dict, tone: str = "dark", lim: dict = MATTE_LIMITS) -> bool:
+    return bool(q["cc"] >= lim["cc_min"] and q["specks"] <= lim["specks_max"] and q["perim"] <= lim["perim_max"]
+                and q["green"] <= lim["green_max"] and q["rect"] <= lim["rect_max"] and (tone != "dark" or q["pale"] <= lim["pale_max"]))
+
+
 class Assets:
     def __init__(self, root: str, max_bg_noise: float = 10.0, min_w: int = 10):
         self.root = Path(root)
         meta = json.load(open(self.root / "crops.json"))
         ok = [m for m in meta if m.get("bg_noise", 0) <= max_bg_noise and m["w"] >= min_w and 0.08 < m["fill"] <= 0.7]   # fill > 0.7 = opaque rectangle with background pasted in (pale/green box halo)
+        ok, self.matte_rejected = self._filter_mattes(ok)
         self.crops = {"dark": [m for m in ok if m["tone"] == "dark"], "light": [m for m in ok if m["tone"] == "light"]}
         self.videos = []
         for j in sorted((self.root / "bg_video").glob("*.json")):
@@ -206,6 +243,49 @@ class Assets:
         self.stills, self.n_stills_all = self._filter_stills()
         self.photos_skipped: list[str] = []
         self.photos = self._load_photos()
+
+    # -- cut-out matte filter (cached in <assets>/.crop_quality_cache.json)
+    def _filter_mattes(self, metas: list[dict]):
+        cpath = self.root / ".crop_quality_cache.json"
+        try:
+            cache = json.load(open(cpath))
+        except Exception:
+            cache = {}
+        dirty, keep, rejected = False, [], {}
+        for m in metas:
+            if m["w"] < MATTE_MIN_W:
+                keep.append(m)
+                continue
+            f = self.root / "crops" / m["file"]
+            try:
+                st = f.stat()
+            except OSError:
+                keep.append(m)                               # missing file: fails later with a clear error
+                continue
+            e = cache.get(m["file"])
+            if not (e and "rect" in e and e.get("mtime") == st.st_mtime and e.get("size") == st.st_size):
+                img = cv2.imread(str(f), cv2.IMREAD_UNCHANGED)
+                if img is None or img.ndim != 3 or img.shape[2] != 4:
+                    keep.append(m)
+                    continue
+                e = dict(matte_quality(img, m.get("bg_ref", [255, 255, 255])), mtime=st.st_mtime, size=st.st_size)
+                cache[m["file"]] = e
+                dirty = True
+            if matte_ok(e, m.get("tone", "dark")):
+                keep.append(m)
+            else:
+                rejected[m["source"]] = rejected.get(m["source"], 0) + 1
+        if dirty:
+            try:
+                tmp = self.root / f".crop_quality_cache.{os.getpid()}.tmp"
+                json.dump(cache, open(tmp, "w"))
+                os.replace(tmp, cpath)
+            except OSError:
+                pass
+        if metas and not keep:
+            print("[warn] matte filter rejected every cut-out; using all", flush=True)
+            return metas, {}
+        return keep, rejected
 
     # -- background image filters (cached in <assets>/.bg_filter_cache.json)
     def _load_filter_cache(self) -> dict:
@@ -757,6 +837,7 @@ class Drone:
 
 
 ALPHA_TIGHT = (0.35, 0.9)
+RIM_KEY = (0.55, 0.85)          # rim pixels darker than 0.55 x old background stay, brighter than 0.85 x go
 
 
 def line_kernel(length: float, angle_deg: float) -> np.ndarray:
@@ -801,6 +882,15 @@ def render_drone(frame, crop, meta, cx, cy, wpx, angle, vel_px, d: Drone, c, z, 
     a = patch[..., 3].astype(np.float32) / 255.0
     # tighten the matte: the soft outer rim of the cut-outs is mostly old background (pale halo on a blue sky)
     a = np.clip((a - ALPHA_TIGHT[0]) / (ALPHA_TIGHT[1] - ALPHA_TIGHT[0]), 0.0, 1.0)
+    if meta.get("tone", "dark") == "dark" and RIM_KEY:
+        # luma key against the cut-out's old background, in the outer band of the matte only: many mattes keep an
+        # opaque ring of the old pale sky around the dark body (pale/pink outline on a blue or dark sky)
+        bl = float(np.maximum(np.array(meta["bg_ref"], np.float32), 1.0) @ np.array([0.114, 0.587, 0.299], np.float32))
+        lum = rgb @ np.array([0.114, 0.587, 0.299], np.float32)
+        key = np.clip((RIM_KEY[1] * bl - lum) / ((RIM_KEY[1] - RIM_KEY[0]) * bl), 0.0, 1.0)
+        kk = max(3, int(round(0.12 * wpx))) | 1
+        inner = cv2.erode((a > 0.5).astype(np.uint8), np.ones((kk, kk), np.uint8)) > 0
+        a = a * np.where(inner, 1.0, key).astype(np.float32)
     # decontaminate edge colours: partly transparent pixels take the colour of the solid interior (no bright/dark fringe)
     core = cv2.erode((a > 0.92).astype(np.float32), np.ones((3, 3), np.uint8))
     if core.sum() > 4:
@@ -835,6 +925,7 @@ def render_drone(frame, crop, meta, cx, cy, wpx, angle, vel_px, d: Drone, c, z, 
     rgb *= ratio                                                         # colour/brightness match (2604.19999)
     t = math.exp(-c["haze_beta"] * z)                                    # atmospheric haze
     cam = c["camouflage"]
+    t *= 1.0 - float(c.get("air_light", 0.0))                           # veiling glare: real drones are never pure black
     rgb = rgb * t * (1 - cam) + haze_col * (1 - t * (1 - cam))
     if d.soft:
         rgb = cv2.GaussianBlur(rgb, (0, 0), 0.7)
@@ -1284,6 +1375,9 @@ def main() -> None:
     if pre.photos_skipped:
         print(f"photos skipped (too little sky): {', '.join(pre.photos_skipped)}", flush=True)
     print(f"stills: kept {len(pre.stills)} of {pre.n_stills_all}; photos: {len(pre.photos)}", flush=True)
+    n_ok = sum(len(v) for v in pre.crops.values())
+    print(f"cut-outs: kept {n_ok}, rejected {sum(pre.matte_rejected.values())} by the matte filter "
+          f"{dict(sorted(pre.matte_rejected.items()))}", flush=True)
     out = Path(a.out)
     (out / "yolo" / "images").mkdir(parents=True, exist_ok=True)
     (out / "yolo" / "labels").mkdir(parents=True, exist_ok=True)

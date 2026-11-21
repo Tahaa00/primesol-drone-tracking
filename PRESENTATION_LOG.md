@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-21 12:45 · Bad drone cut-outs filtered out automatically · Marc-Antoine (AI: Claude Opus 5.5, Claude Fable review subagent)
+- **What:** an automatic quality check throws out drone cut-outs with speckles, coloured rims or broken outlines, and a rim key removes leftover background rings; drones get a touch of air haze.
+- **Why it matters:** one pasted-looking drone ruins a demo and teaches a detector a shortcut; now the clips look clean without hand-picking.
+- **Proof:** 465 of 1536 cut-outs rejected (demo pool 216 -> 175); drone-vs-sky contrast p50 0.85 -> 0.77 (real 0.73); 8 clips `runs/synth/demo_v6`, label check 8/8 OK, 47 tests pass, 96.3 ms/frame.
+- **Slide idea:** "rejected vs kept" cut-out grid next to a clean demo frame.
+- **Honest limits:** drones now slightly crisper (edge 0.57 vs real 0.46) and large ones rarer (width p90 89 vs 116 px); the filter also shrinks the training presets' cut-out pool.
 ## 2026-11-21 12:20 · Synthetic drones now as sharp and as big as real ones · Marc-Antoine (AI: Claude Opus 5.5, Claude Fable review subagent)
 - **What:** measured 60 real vs 64 synthetic drone crops, found the blur came from an over-eager edge-colour fix, too much motion blur, soft source cut-outs and oversized drones, and fixed all four.
 - **Why it matters:** blurry fake drones teach a detector the wrong thing; matching real stats is the minimum before synthetic data can help.
