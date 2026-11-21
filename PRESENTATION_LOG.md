@@ -1,3 +1,10 @@
+## 2026-11-21 15:29 · Matched the tracker’s practice replay outputs · Taha (AI: Codex GPT-6)
+- **What:** The offline evaluation and demo commands keep the experimental cloud off by default.
+- **Why it matters:** The team can reproduce the IDs and boxes shown in a replay.
+- **Proof:** Both entry points produced identical tracking files across three practice clips in each camera mode on Mac arm64. The cloud-defaults branch passed 301 tests.
+- **Slide idea:** Show the same clip and its matching evaluation output side by side.
+- **Honest limits:** All six comparisons used cached detections.
+
 ## 2026-11-21 15:17 · Confirmed the SDK uses all requested calibration images · Taha (AI: Codex GPT-6)
 - **What:** validated the calibration-count fix on the real CPU compiler while preserving the deployed 64-entry model.
 - **Why it matters:** makes calibration reproducible before comparing detector quality for track and monitor.

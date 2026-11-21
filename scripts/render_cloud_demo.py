@@ -15,7 +15,7 @@ import tempfile
 import cv2
 import numpy as np
 
-from eval_cloud import TrackerConfig, load_cache, replay_cache
+from eval_cloud import TrackerConfig, add_cloud_options, load_cache, parse_cloud_args, replay_cache
 
 
 def colour(identity):
@@ -196,13 +196,11 @@ def main(argv=None):
     p.add_argument('--video', required=True)
     p.add_argument('--cache', required=True, help='Detection + camera NPZ for this video')
     p.add_argument('--out', required=True)
-    p.add_argument('--pd-maps')
-    p.add_argument('--cloud-weight', type=float, default=1.)
-    p.add_argument('--no-cloud', action='store_true')
+    add_cloud_options(p)
     p.add_argument('--config')
     p.add_argument('--height', type=int, default=720)
     p.add_argument('--snapshots', help='Optional directory for event-triggered QA JPEGs')
-    args = p.parse_args(argv)
+    args = parse_cloud_args(p, argv)
     if args.height < 2:
         p.error('--height must be at least 2')
     try:

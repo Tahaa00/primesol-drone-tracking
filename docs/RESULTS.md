@@ -286,3 +286,7 @@ Same script with `--noise-seed N`: each gt box is jittered (5 % of box size), mi
 - The Pi reached 82.9 °C during these runs and reported `throttled=0xe0008` (soft temperature limit active).
 
 - Calibration follow-up execution verified on the same dedicated Colab CPU: the SDK accepts explicit batch_size=1/calibset_size=500 and reports **Using dataset with 500 entries for calibration**. This confirms the flag-semantics fix, not completion or improved accuracy. New cal500 run remains in progress; the validated 64-entry artifact is retained. After rebasing the fix onto current main (including Pi pipeline and camera-correction work), the combined suite passes **289 tests, 6 skipped**.
+
+## Camera-mode parity on saved practice detections
+
+2026-11-21, Mac arm64 CPU, three existing 832px detection caches, 2,599 frames. The one-command pipeline in the Pi pipeline worktree and the ID evaluator wrote byte-identical MOT outputs on each clip with default correction off and explicit correction on. CNN and possibility cloud were off in every run. Pooled off/on IDF1 was 0.780364/0.720636, MOTA 0.772462/0.781085 and ID switches 7/4. These are cached replay results.
