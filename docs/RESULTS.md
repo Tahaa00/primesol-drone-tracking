@@ -1064,3 +1064,18 @@ Sixty configurations measured: N=0,1,2,3,4,5,6,8,10; seconds=.1,.25,.5,.75,1; ea
 Same Apple M3 Pro CPU, production tracker + ID + format + output flush, three fresh passes, 7,797 frame samples: pooled p50/p95/max **0.158375/0.229467/0.543667 ms**. Excludes decode/inference/cache load/stabilization/fsync; end-to-end FPS and mAP@50 **not measured**. Thirty real-cache prefix checks and six parent default/combo byte checks pass. Full host suite **750 passed / 7 optional skips**, with `OPENCV_VIDEOIO_PRIORITY_AVFOUNDATION=0` to avoid unavailable sandbox hardware encoding.
 
 Per-clip/full sweep, audit, LOVO and CPU details: [realtime report](../.agent/realtime_report.md); reproducible [runner](../scripts/eval_realtime.py), [latency checker](../scripts/latency_report.py), [Pi measurement script](../scripts/pi/measure_realtime.sh). Pi offline; script syntax checked only, no deployment or live latency measurement. Main already includes PR49 single-file output; redeploy the runtime source bundle and new config/scripts to the actual release before using realtime. No new dependency/model, training, source-data writes, commit or push.
+
+## 2026-11-22 — Causal CNN trust gate (`--cnn-trust-gate 0.96`)
+
+Darwin arm64 CPU, calibrated Pi 5 + Hailo-8 run-1 caches (`cal_caches`, 2,599 frames across easy/medium/hard), `colab/f3/model.onnx` (`onnxruntime CPU`, `cv2.setNumThreads(1)`), `align="global"`, `prev_shift=None`. Reused practice clips; Pi end-to-end FPS and mAP@50 not measured.
+
+| Mode | Easy IDF1 | Medium IDF1 | Hard IDF1 | Pooled IDF1 | MOTA | IDSW | FP | FN |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Realtime, no gate ([realtime.json](../configs/realtime.json)) | 0.933165 | 0.920863 | 0.843447 | 0.882213 | 0.806676 | 3 | 113 | 579 |
+| Delayed 0.75 s hold ([p90_combo.json](../configs/p90_combo.json)) | 0.933165 | 0.943700 | 0.850517 | 0.891092 | 0.825313 | 3 | 46 | 579 |
+| **Realtime + CNN trust gate (`0.96`, [realtime_cnn.json](../configs/realtime_cnn.json))** | 0.933165 | 0.943700 | 0.860373 | **0.896614** | **0.825591** | **1** | **26** | 600 |
+
+- Per-clip `cnn_trust_gate=0.96` (MOTA / IDSW / FP / FN): easy `0.939877 / 1 / 2 / 46`, medium `0.891473 / 0 / 14 / 70`, hard `0.753739 / 0 / 10 / 484`.
+- CNN gate work over 2,599 frames: **114** calls (**115** patches, **108** suppressed observations); `eval_realtime.py` pooled CPU post-decode+tracker+gate+write latency mean/p50/p95 **0.649 / 0.528 / 1.569 ms** (vs `0.164 / 0.158 / 0.228 ms` without gate); `run_pipeline.py` CNN stage mean **0.197 / 0.269 / 0.302 ms** on easy/medium/hard; all 30 real-cache prefix checks and 3/3 `run_pipeline.py` MOT parity checks pass.
+- Prior offline LOVO (`eval_cnn_gate.py`, `_realtime_agy/fp_cnn/report.md`): **0.896208**.
+

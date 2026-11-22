@@ -368,6 +368,7 @@ Combined opt-in configuration: [p90_combo.json](configs/p90_combo.json). Pipelin
 ### Strict causal realtime output
 
 Use [configs/realtime.json](configs/realtime.json): `--realtime on --motion-bridge on --active-velocity-evidence on --output-min-support-frames 0 --output-min-support-s 0`.
+For the causal per-ID CNN trust gate ([configs/realtime_cnn.json](configs/realtime_cnn.json)), add `--cnn-model "$CNN_ONNX" --cnn-trust-gate 0.96` (requires `--realtime on`; independent of the per-detection `--cnn` threshold filter).
 The default remains `--realtime off`, preserving the delayed combo above.
 With realtime on, each processed frame is appended and flushed directly to `detection.txt`, including empty frames. Tentative ID observations and unconfirmed support observations are suppressed forever; confirmation never releases earlier rows, and EOF never changes the completed prefix. Re-entry assigns an old ID only to current and subsequent observations. A failed realtime run leaves a visible partial prefix; it has no atomic EOF publication or automatic recovery.
 

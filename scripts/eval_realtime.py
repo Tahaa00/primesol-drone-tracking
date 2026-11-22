@@ -13,12 +13,15 @@ import sys
 import time
 from types import SimpleNamespace
 
+import cv2
 import numpy as np
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1] / 'src')]
 from eval_idlayer import load_cache, IDENTITY
 from run_pipeline import OrderedResults, latency_summary
+from primesol.branchfilter import BranchFilter, FrameBuffer
 from primesol.skytrack import SkyTracker, TrackerConfig
+from primesol.trust_gate import TrustGate
 from primesol.evaluation import discover_videos, mot_accumulator, score_sequences
 from primesol.hailo_detect import ScoreCalibration
 
@@ -42,7 +45,7 @@ def configurations():
     return rows
 
 
-def replay(data, prediction, cfg, limit=None):
+def replay(data, prediction, cfg, limit=None, *, video=None, trust_gate=None):
     """Use the production result writer; time step + format + write + flush.
 
     Input grouping/loading and detector/decode/stabilization are excluded.
@@ -53,16 +56,39 @@ def replay(data, prediction, cfg, limit=None):
     indices = data['frame_index']
     grouped = [np.column_stack((data['boxes'][indices == i], data['scores'][indices == i]))
                for i in range(1, n + 1)]
+    cap = None
+    buf = None
+    if trust_gate is not None:
+        if video is None:
+            raise ValueError('trust_gate requires video')
+        trust_gate.reset()
+        buf = FrameBuffer()
+        cap = cv2.VideoCapture(str(video))
+        if not cap.isOpened():
+            cap.release()
+            raise ValueError(f'Cannot open source video: {video}')
     elapsed = []
-    with Path(prediction).open('w') as handle:
-        results = OrderedResults(handle, int(data['width']), int(data['height']), realtime=cfg.realtime)
-        for frame, dets in enumerate(grouped, 1):
-            start = time.perf_counter()
-            packet = SimpleNamespace(started=start, time_got_frame=time.time())
-            tracks = tracker.step(dets, IDENTITY, False)
-            results.update(frame, packet, tracks, tracker.pending_output_frames(), time.time())
-            elapsed.append((time.perf_counter() - start) * 1000)
-        results.finish()
+    try:
+        with Path(prediction).open('w') as handle:
+            results = OrderedResults(handle, int(data['width']), int(data['height']), realtime=cfg.realtime)
+            for frame, dets in enumerate(grouped, 1):
+                if cap is not None:
+                    ok, image = cap.read()
+                    if not ok:
+                        raise RuntimeError(f'Short read at frame {frame}: {video}')
+                start = time.perf_counter()
+                packet = SimpleNamespace(started=start, time_got_frame=time.time())
+                if buf is not None:
+                    buf.push(cv2.cvtColor(image, cv2.COLOR_BGR2GRAY))
+                tracks = tracker.step(dets, IDENTITY, False)
+                if trust_gate is not None:
+                    tracks = trust_gate.filter(buf.stack(), tracks, tracker.tracks)
+                results.update(frame, packet, tracks, tracker.pending_output_frames(), time.time())
+                elapsed.append((time.perf_counter() - start) * 1000)
+            results.finish()
+    finally:
+        if cap is not None:
+            cap.release()
     return elapsed
 
 
@@ -90,29 +116,97 @@ def score(accs, names):
     return result
 
 
+def evaluate_cnn_gate(args, sequences, names, caches, hashes):
+    cv2.setNumThreads(1)
+    bf = BranchFilter(args.cnn_model)
+    gate = TrustGate(bf, args.cnn_trust_gate, align='global')
+    cfg = TrackerConfig(realtime=True, output_min_support_frames=0, output_min_support_s=0.0,
+                        reentry_motion_bridge=True, active_velocity_evidence=True)
+    gate_dir = args.out / f'cnn_gate_{args.cnn_trust_gate:g}'
+    base_dir = args.out / 'no_gate'
+    gate_dir.mkdir(exist_ok=True)
+    base_dir.mkdir(exist_ok=True)
+    gate_accs, base_accs = [], []
+    timing, base_timing, prefix_checks, pooled, base_pooled = {}, {}, [], [], []
+    total_calls, total_patches, total_suppressed = 0, 0, 0
+    for name, video, gt in sequences:
+        pred = gate_dir / f'{name}.txt'
+        base_pred = base_dir / f'{name}.txt'
+        elapsed = replay(caches[name], pred, cfg, video=video, trust_gate=gate)
+        total_calls += gate.calls
+        total_patches += gate.patches
+        total_suppressed += gate.suppressed
+        timing[name] = latency_summary(elapsed)
+        pooled.extend(elapsed)
+        base_elapsed = replay(caches[name], base_pred, cfg)
+        base_timing[name] = latency_summary(base_elapsed)
+        base_pooled.extend(base_elapsed)
+        gate_accs.append(mot_accumulator(gt, pred))
+        base_accs.append(mot_accumulator(gt, base_pred))
+        full = [','.join(line.split(',')[:6]) for line in pred.read_text().splitlines()]
+        n_frames = len(caches[name]['frames'])
+        for k in sorted({1, 2, 3, 10, 22, 23, 50, 100, n_frames // 2, n_frames - 1}):
+            prefix = gate_dir / f'prefix_{name}.txt'
+            replay(caches[name], prefix, cfg, limit=k, video=video, trust_gate=gate)
+            got = [','.join(line.split(',')[:6]) for line in prefix.read_text().splitlines()]
+            assert got == [line for line in full if int(line.split(',')[0]) <= k], (name, k)
+            prefix_checks.append(dict(video=name, k=k, passed=True))
+    result = dict(
+        hardware=f'{platform.system()} {platform.machine()} CPU',
+        input_sha256=hashes,
+        cnn_model=str(args.cnn_model),
+        cnn_trust_gate=args.cnn_trust_gate,
+        backend=bf.backend,
+        cnn_calls=total_calls,
+        cnn_patches=total_patches,
+        cnn_suppressed=total_suppressed,
+        cnn_total_ms=bf.total_ms,
+        no_gate=score(base_accs, names),
+        cnn_gate=score(gate_accs, names),
+        cpu_ms=timing,
+        pooled_cpu_ms=dict(samples=len(pooled), **latency_summary(pooled)),
+        no_gate_pooled_cpu_ms=dict(samples=len(base_pooled), **latency_summary(base_pooled)),
+        prefix_checks=prefix_checks,
+    )
+    (args.out / 'cnn_gate_results.json').write_text(json.dumps(result, indent=2) + '\n')
+    print(json.dumps(result, indent=2), flush=True)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--cache-dir', required=True, type=Path)
     p.add_argument('--videos', required=True, type=Path)
-    p.add_argument('--score-calibration', required=True)
-    p.add_argument('--hef', required=True, help='Local HEF for calibration hash check; never executed')
+    p.add_argument('--score-calibration', default=None)
+    p.add_argument('--hef', default=None, help='Local HEF for calibration hash check; never executed')
+    p.add_argument('--cnn-model', type=Path, default=None, help='Optional temporal CNN ONNX for causal trust gate')
+    p.add_argument('--cnn-trust-gate', type=float, default=None, help='Causal per-ID CNN trust threshold in [0, 1]')
     p.add_argument('--out', type=Path, required=True)
     p.add_argument('--start', type=int, default=0)
     p.add_argument('--stop', type=int, default=60)
     p.add_argument('--finalize', action='store_true')
     args = p.parse_args()
+    if bool(args.score_calibration) != bool(args.hef):
+        p.error('--score-calibration and --hef must be provided together')
+    if (args.cnn_model is None) != (args.cnn_trust_gate is None):
+        p.error('--cnn-model and --cnn-trust-gate must be provided together')
+    if args.cnn_trust_gate is not None and (not np.isfinite(args.cnn_trust_gate) or not 0 <= args.cnn_trust_gate <= 1):
+        p.error('--cnn-trust-gate must be finite and in [0, 1]')
     args.out.mkdir(parents=True, exist_ok=True)
     sequences = discover_videos(args.videos)
     names = [name for name, _, _ in sequences]
-    cal = ScoreCalibration(args.score_calibration, args.hef)
+    cal = ScoreCalibration(args.score_calibration, args.hef) if args.score_calibration else None
     caches = {}
     hashes = {}
     for name in names:
         source = args.cache_dir / f'{name}.npz'
         data = load_cache(source)
-        data['scores'] = cal(data['scores']).astype(np.float32)
+        if cal is not None:
+            data['scores'] = cal(data['scores']).astype(np.float32)
         caches[name] = data
         hashes[name] = hashlib.sha256(source.read_bytes()).hexdigest()
+    if args.cnn_trust_gate is not None:
+        evaluate_cnn_gate(args, sequences, names, caches, hashes)
+        return
     for label, overrides in configurations()[args.start:args.stop]:
         path = args.out / label
         path.mkdir(exist_ok=True)
