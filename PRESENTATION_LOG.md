@@ -1,3 +1,10 @@
+## 2026-11-22 01:00 · Causal CNN trust gate for real-time tracking · Taha (AI: Gemini via agy)
+- **What:** added an opt-in causal per-ID CNN trust gate (`--cnn-trust-gate`, `TrustGate`) that verifies new track IDs on `[t-2,t-1,t]` before emitting them in `--realtime on` mode.
+- **Why it matters:** lets us track and monitor drones immediately without a 0.75 s hold while dropping false-alarm tracks (pooled FP 113→26, ID switches 3→1).
+- **Proof:** Darwin arm64 calibrated Pi-cache replay (2,599 frames): pooled IDF1 0.882213→0.896614 (beats 0.75 s hold 0.891092), MOTA 0.825591, 114 CNN calls, 30 prefix checks and 9 unit checks pass; Pi E2E FPS not measured.
+- **Slide idea:** compare realtime no-gate (0.882), delayed 0.75 s hold (0.891), and realtime + CNN trust gate (0.897, 1 ID switch, 26 FP).
+- **Honest limits:** reused practice data (prior LOVO 0.896208); Pi end-to-end latency and mAP@50 not measured yet.
+
 ## 2026-11-22 00:45 · Each frame gets an immediate answer · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** added opt-in causal output that suppresses unconfirmed boxes and flushes each frame immediately.
 - **Why it matters:** tracking and monitoring no longer waits for later frames to finalize earlier answers.

@@ -23,6 +23,7 @@ from primesol.branchfilter import FrameBuffer
 from primesol.result_format import result_path, staged_path, write_result_frame
 from primesol.skytrack import SkyTracker, TrackerConfig
 from primesol.stabilize import CameraMotion
+from primesol.trust_gate import TrustGate
 from primesol.video_stream import VideoFrames
 from eval_idlayer import load_cache
 
@@ -140,6 +141,7 @@ def check_output_paths(source, cache, output, dump):
 
 
 def run_pipeline(source, output=None, *, model=None, cache=None, detector=None, cnn=None, cnn_threshold=None,
+                 cnn_trust_gate=None,
                  cloud_enabled=False, device='cpu', imgsz=832, max_frames=0, decoder='auto', camera_correction='off', dump_detections=None, motion_bridge='off', active_velocity_evidence='off', output_min_support_s=0.0, realtime='off', output_min_support_frames=0):
     source = Path(source)
     output = result_path(source, output)
@@ -157,8 +159,18 @@ def run_pipeline(source, output=None, *, model=None, cache=None, detector=None, 
         raise ValueError('realtime must be on or off')
     if not np.isfinite(output_min_support_s) or output_min_support_s < 0:
         raise ValueError('output-min-support-s must be finite and nonnegative')
-    if cnn is not None and (cnn_threshold is None or not 0 <= cnn_threshold <= 1):
-        raise ValueError('CNN requires a valid frozen validation threshold')
+    if cnn_trust_gate is not None:
+        if isinstance(cnn_trust_gate, bool) or not np.isfinite(cnn_trust_gate) or not 0 <= cnn_trust_gate <= 1:
+            raise ValueError('cnn-trust-gate must be finite and in [0, 1]')
+        if realtime != 'on':
+            raise ValueError('cnn-trust-gate requires realtime on')
+        if cnn is None:
+            raise ValueError('cnn-trust-gate requires a CNN model')
+    if cnn is not None:
+        if cnn_threshold is None and cnn_trust_gate is None:
+            raise ValueError('CNN requires a valid frozen validation threshold')
+        if cnn_threshold is not None and (isinstance(cnn_threshold, bool) or not np.isfinite(cnn_threshold) or not 0 <= cnn_threshold <= 1):
+            raise ValueError('CNN requires a valid frozen validation threshold')
     if decoder not in ('auto','opencv','ffmpeg'):
         raise ValueError('Unsupported video decoder')
     # Preserve the established pixel/decode path. FFmpeg remains explicit:
@@ -191,6 +203,7 @@ def run_pipeline(source, output=None, *, model=None, cache=None, detector=None, 
     tracker = SkyTracker(fps, width, height, cfg)
     motion = CameraMotion(fps=fps) if camera_correction == 'on' else None
     buffer = FrameBuffer()
+    trust_gate = TrustGate(cnn, cnn_trust_gate) if cnn_trust_gate is not None else None
     cached = {}
     if data is not None:
         for index in np.unique(data['frame_index']):
@@ -251,20 +264,25 @@ def run_pipeline(source, output=None, *, model=None, cache=None, detector=None, 
                 if cnn is not None:
                     stage_start = time.perf_counter()
                     buffer.push(cv2.cvtColor(image, cv2.COLOR_BGR2GRAY))
-                    needs = dets[:, 4] < .5
-                    scores = cnn.score(buffer.stack(), dets[needs, :4], conf=dets[needs, 4], max_boxes=20)
-                    keep = np.ones(len(dets), bool)
-                    keep[needs] = scores >= cnn_threshold
-                    capped += int(np.isnan(scores).sum())
-                    rejected += int((~keep).sum())
-                    dets = dets[keep]
+                    if cnn_threshold is not None:
+                        needs = dets[:, 4] < .5
+                        scores = cnn.score(buffer.stack(), dets[needs, :4], conf=dets[needs, 4], max_boxes=20)
+                        keep = np.ones(len(dets), bool)
+                        keep[needs] = scores >= cnn_threshold
+                        capped += int(np.isnan(scores).sum())
+                        rejected += int((~keep).sum())
+                        dets = dets[keep]
                     stages['cnn'] = (time.perf_counter() - stage_start) * 1000
                 stage_start = time.perf_counter()
                 if dump is not None:
                     dump.append(dets, transform, blind, stages['stabilize'])
                 tracks = tracker.step(dets, transform, blind)
-                answered = time.time()
                 stages['track'] = (time.perf_counter() - stage_start) * 1000
+                if trust_gate is not None:
+                    stage_start = time.perf_counter()
+                    tracks = trust_gate.filter(buffer.stack(), tracks, tracker.tracks)
+                    stages['cnn'] += (time.perf_counter() - stage_start) * 1000
+                answered = time.time()
                 stage_start = time.perf_counter()
                 results.update(frame_num, packet, tracks, tracker.pending_output_frames(), answered)
                 stages['write'] = (time.perf_counter() - stage_start) * 1000
@@ -311,6 +329,9 @@ def run_pipeline(source, output=None, *, model=None, cache=None, detector=None, 
                'hardware': f'{platform.system()} {platform.machine()}', 'device': 'hailo' if detector is not None else device,
                'detector': detector.metadata() if detector is not None else {'backend': 'cache' if data is not None else 'ultralytics'},
                'cnn_enabled': cnn is not None, 'cnn_rejected': rejected, 'cnn_capped': capped,
+               'cnn_trust_gate': cnn_trust_gate,
+               'cnn_trust_calls': trust_gate.calls if trust_gate is not None else 0,
+               'cnn_trust_suppressed': trust_gate.suppressed if trust_gate is not None else 0,
                'active_velocity_evidence': active_velocity_evidence, 'output_min_support_s': output_min_support_s,
                'realtime': realtime, 'output_min_support_frames': output_min_support_frames,
                'motion_bridge': motion_bridge, 'cloud_enabled': cloud_enabled, 'source_fps': fps, 'source_frame_count_hint': expected_frames, 'reentries': tracker.reentries}
@@ -331,6 +352,7 @@ def main(argv=None):
     choice.add_argument('--cache', help='Offline detection/transform NPZ matching source exactly')
     parser.add_argument('--cnn-model', help='Opt-in validated temporal CNN ONNX')
     parser.add_argument('--cnn-card', help='Frozen Fara-val model card beside ONNX by default')
+    parser.add_argument('--cnn-trust-gate', type=float, default=None, help='Realtime-only causal per-ID CNN trust threshold in [0,1]; requires --realtime on and --cnn-model; default off')
     parser.add_argument('--cloud', action='store_true', help='Experimental cloud; worsened current practice IDF1')
     parser.add_argument('--camera-correction', choices=['on','off'], default='off', help='CameraMotion correction; off follows the shared default, on restores stabilization')
     parser.add_argument('--motion-bridge', choices=['on', 'off'], default='off', help='Experimental short-gap re-entry motion bridge; default off')
@@ -354,9 +376,28 @@ def main(argv=None):
             raise ValueError('--hailo-class requires --hef')
         if args.cnn_card and not args.cnn_model:
             raise ValueError('--cnn-card requires --cnn-model')
+        if args.cnn_trust_gate is not None:
+            if args.realtime != 'on':
+                raise ValueError('--cnn-trust-gate requires --realtime on')
+            if not args.cnn_model:
+                raise ValueError('--cnn-trust-gate requires --cnn-model')
+            if not np.isfinite(args.cnn_trust_gate) or not 0 <= args.cnn_trust_gate <= 1:
+                raise ValueError('--cnn-trust-gate must be finite and in [0, 1]')
         if args.cnn_model:
-            from eval_branchfilter import load_filter
-            runner, threshold = load_filter(args.cnn_model, args.cnn_card)
+            if args.cnn_trust_gate is not None and not args.cnn_card:
+                model_path = Path(args.cnn_model)
+                if model_path.is_dir():
+                    model_path = model_path / 'model.onnx'
+                if not model_path.is_file():
+                    raise ValueError('CNN model does not exist')
+                from primesol.branchfilter import BranchFilter
+                runner = BranchFilter(model_path)
+            elif args.cnn_trust_gate is not None:
+                from eval_branchfilter import load_filter
+                runner, _ = load_filter(args.cnn_model, args.cnn_card)
+            else:
+                from eval_branchfilter import load_filter
+                runner, threshold = load_filter(args.cnn_model, args.cnn_card)
         model = None
         if args.weights:
             if not Path(args.weights).is_file():
@@ -371,7 +412,8 @@ def main(argv=None):
                 from primesol.hailo_detect import HailoDetector
                 detector = resources.enter_context(HailoDetector(args.hef, score_calibration=args.hef_score_calibration, classes=args.hailo_class, inflight=0 if args.hailo_sync else args.hailo_inflight))
             run_pipeline(args.source, model=model, cache=args.cache, detector=detector,
-                         cnn=runner, cnn_threshold=threshold, cloud_enabled=args.cloud,
+                         cnn=runner, cnn_threshold=threshold, cnn_trust_gate=args.cnn_trust_gate,
+                         cloud_enabled=args.cloud,
                          device=args.device, imgsz=args.imgsz, max_frames=args.max_frames,
                          decoder=args.decoder, camera_correction=args.camera_correction,
                          motion_bridge=args.motion_bridge, active_velocity_evidence=args.active_velocity_evidence,
