@@ -1,5 +1,7 @@
 # STATUS
 
+- Strict causal realtime — Taha, `agent/realtime-zero-lookahead`: complete, ready for reviewer; no commit/push. Apple M3 Pro calibrated baseline .891092, realtime .882213, gate-only/full-grid LOVO .880394/.808975; 30 prefix checks; 750 passed/7 skipped; Pi offline. User-authorized scope: tracker/pipeline and replay helper, new realtime sweep/latency/Pi scripts, realtime config, causality/latency tests, README and required records, `.agent/realtime_report.md`. Read-only practice cache/GT; no training, Pi run, commit or push.
+
 - Pi submission output — Tahaa00, `task/pi-only-detection-txt`. The video command writes exactly one `detection.txt` beside each input and exits quietly on success. Each frame carries its measured receipt and answer times. Device verification is pending reconnection.
 
 - Fara submission format — Tahaa00, `task/fara-result-format`. Ready for lead review. Timed results covered all 2,599 practice frames and reproduced all 3,062 archived Pi boxes and IDs in cached replay. The video writers, scoring and rendering tools, Colab practice export and instructions follow [RESULT_FORMAT.md](../RESULT_FORMAT.md).

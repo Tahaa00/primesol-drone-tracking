@@ -2,7 +2,7 @@
 
 Only measured detections are emitted. Opt-in output support confirmation,
 ``backfill`` and ``birth_guard`` LOST reuse can return earlier observations;
-sort by Track.frame.
+sort by Track.frame. ``realtime`` suppresses these earlier observations forever.
 No image, detector, or stabilizer dependency is needed to run this module.
 """
 from collections import deque
@@ -96,18 +96,30 @@ class TrackerConfig:
     reentry_motion_bridge: bool = False
     # Allow coherent measured fast flight to expand the visible velocity cap.
     active_velocity_evidence: bool = False
-    # Delay first output until an ID has this much measured support (hits/fps).
-    # Release its buffered measurements on promotion; zero preserves output.
+    # Measured active-ID support (hits/fps). Legacy mode releases held boxes;
+    # realtime suppresses them permanently; zero preserves ungated output.
     output_min_support_s: float = 0.0
     # During same-border re-entry, a still-clipped box gives a lower bound
     # on its extent perpendicular to the border.
     clipped_reentry_size: bool = False
+    # Strict current-frame output: tentative/support observations are discarded,
+    # never held for promotion. Seconds count measured active-ID hits / fps.
+    realtime: bool = False
+    output_min_support_frames: int = 0
 
     @property
     def appearance_enabled(self):
         return bool(self.appearance_weight or self.appearance_tiebreak is not None)
 
     def __post_init__(self):
+        if not isinstance(self.realtime, bool):
+            raise ValueError("realtime must be bool")
+        if (not isinstance(self.output_min_support_frames, int)
+                or isinstance(self.output_min_support_frames, bool)
+                or self.output_min_support_frames < 0):
+            raise ValueError("output_min_support_frames must be a nonnegative integer")
+        if self.output_min_support_frames and not self.realtime:
+            raise ValueError("output_min_support_frames requires realtime")
         if not isinstance(self.clipped_reentry_size, bool):
             raise ValueError("clipped_reentry_size must be bool")
         if not isinstance(self.active_velocity_evidence, bool):
@@ -301,6 +313,8 @@ class SkyTracker:
 
     def pending_output_frames(self) -> set[int]:
         """Frames that may still gain a measured box in a later step."""
+        if self.cfg.realtime:
+            return set()
         frames = {obs.frame for _, held in self._output_support.values()
                   if held for obs in held}
         if self.cfg.backfill or self.cfg.birth_guard == "on":
@@ -416,7 +430,8 @@ class SkyTracker:
         track.history.append({"time_s": now, "centre": centre.copy(), "crop": None, "feature": None,
                               "motion_reliable": bool(motion_reliable)})
         observation = Track(track.track_id or 0, self.frame, box.copy(), float(score))
-        if track.status == "tentative" and (self.cfg.backfill or self.cfg.birth_guard == "on"):
+        if (not self.cfg.realtime and track.status == "tentative"
+                and (self.cfg.backfill or self.cfg.birth_guard == "on")):
             track.pending.append(observation)
             # Guard buffering is bounded; only a short LOST reuse is backfilled.
             if not self.cfg.backfill:
@@ -758,11 +773,14 @@ class SkyTracker:
     def step(self, dets, T_img2sky, blind=False, frame_bgr=None) -> list[Track]:
         """Advance one frame; dets are image-space [x1,y1,x2,y2,score].
 
-        T maps image points into first-frame sky coordinates. With backfill=True,
+        T maps image points into first-frame sky coordinates. Unless realtime,
+        with backfill=True,
         output_min_support_s or short birth_guard LOST reuse, Tracks can refer
         to previous frames; each (frame, ID) occurs once. Output confirmation
         counts measured samples / fps, so sparse sightings can wait longer
         than the configured duration. Unpromoted buffers expire with their ID.
+        In realtime mode only current-frame observations can be returned; both
+        support gates must pass, and tentative/support rows are never buffered.
         on_frame runs once before joint re-entry; visible IDs are excluded.
         """
         dets = np.asarray(dets, dtype=float)
@@ -948,13 +966,27 @@ class SkyTracker:
             if (cfg.birth_guard == "on" and not cfg.backfill and track.pending
                     and not (track.created == now or now - track.created + 1e-9 < cfg.confirm_s)):
                 track.pending.clear()
-            if track.pending:
+            if track.pending and not cfg.realtime:
                 output.extend(Track(track.track_id, t.frame, t.xyxy, t.conf) for t in track.pending)
                 track.pending.clear()
             else:
                 observation.track_id = track.track_id
                 output.append(observation)
-        if cfg.output_min_support_s:
+        if cfg.realtime:
+            # Same evidence as legacy support, but no historical observations.
+            # Reused IDs retain their support; missed/predicted frames add none.
+            live_ids = {t.track_id for t in self.tracks if t.track_id is not None}
+            self._output_support = {identity: state for identity, state in self._output_support.items()
+                                    if identity in live_ids}
+            confirmed = []
+            for observation in output:
+                state = self._output_support.setdefault(observation.track_id, [0, None])
+                state[0] += 1
+                if (state[0] >= cfg.output_min_support_frames
+                        and state[0] / self.fps + 1e-9 >= cfg.output_min_support_s):
+                    confirmed.append(observation)
+            output = confirmed
+        elif cfg.output_min_support_s:
             # Output-only confirmation: estimates never count, and suppressing
             # a short ID must not alter association, cardinality or re-entry.
             live_ids = {t.track_id for t in self.tracks if t.track_id is not None}

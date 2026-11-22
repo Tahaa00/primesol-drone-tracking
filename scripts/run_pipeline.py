@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Video -> YOLO or Hailo -> optional CNN -> sky ID recovery -> Fara detection.txt.
 
-The command writes detection.txt beside the input video.
+The command writes detection.txt beside the input video. With --realtime on,
+completed frames are visible immediately; a failed run leaves a partial prefix.
 Cloud is experimental and disabled by default. --cache replays existing detections
 and camera transforms offline; its timing is not inference speed.
 """
@@ -65,8 +66,9 @@ class FrameResult:
 class OrderedResults:
     """Timestamp a frame when its last pending decision resolves; write in video order."""
 
-    def __init__(self, stream, width, height):
+    def __init__(self, stream, width, height, realtime=False):
         self.stream, self.width, self.height = stream, width, height
+        self.realtime = realtime
         self.frames = {}
         self.next_frame = 1
         self.pending = set()
@@ -77,6 +79,8 @@ class OrderedResults:
         self.delayed_frames = 0
 
     def update(self, frame, packet, tracks, pending, answered):
+        if self.realtime and (pending or any(t.frame != frame for t in tracks)):
+            raise ValueError('Realtime output must contain only finalized current-frame observations')
         self.frames[frame] = FrameResult(packet.started, packet.time_got_frame)
         for track in tracks:
             line = track.to_mot(img_w=self.width, img_h=self.height)
@@ -85,8 +89,13 @@ class OrderedResults:
                 self.detections += 1
                 self.identities.add(track.track_id)
         self.pending.add(frame)
+        if self.realtime:
+            # Include formatting in availability time; no EOF or earlier-frame wait.
+            answered = time.time()
         self._finalize(self.pending - pending, answered, decision_frame=frame)
         self.pending = pending
+        if self.realtime:
+            self.stream.flush()
 
     def finish(self):
         # At EOF, no future observation can promote the remaining held boxes.
@@ -131,7 +140,7 @@ def check_output_paths(source, cache, output, dump):
 
 
 def run_pipeline(source, output=None, *, model=None, cache=None, detector=None, cnn=None, cnn_threshold=None,
-                 cloud_enabled=False, device='cpu', imgsz=832, max_frames=0, decoder='auto', camera_correction='off', dump_detections=None, motion_bridge='off', active_velocity_evidence='off', output_min_support_s=0.0):
+                 cloud_enabled=False, device='cpu', imgsz=832, max_frames=0, decoder='auto', camera_correction='off', dump_detections=None, motion_bridge='off', active_velocity_evidence='off', output_min_support_s=0.0, realtime='off', output_min_support_frames=0):
     source = Path(source)
     output = result_path(source, output)
     check_output_paths(source, cache, output, dump_detections)
@@ -144,6 +153,8 @@ def run_pipeline(source, output=None, *, model=None, cache=None, detector=None, 
         raise ValueError('motion-bridge must be on or off')
     if active_velocity_evidence not in ('on', 'off'):
         raise ValueError('active-velocity-evidence must be on or off')
+    if realtime not in ('on', 'off'):
+        raise ValueError('realtime must be on or off')
     if not np.isfinite(output_min_support_s) or output_min_support_s < 0:
         raise ValueError('output-min-support-s must be finite and nonnegative')
     if cnn is not None and (cnn_threshold is None or not 0 <= cnn_threshold <= 1):
@@ -170,7 +181,8 @@ def run_pipeline(source, output=None, *, model=None, cache=None, detector=None, 
         raise ValueError('Video/cache FPS or dimensions differ')
     cfg = TrackerConfig(reentry_motion_bridge=motion_bridge == 'on',
                         active_velocity_evidence=active_velocity_evidence == 'on',
-                        output_min_support_s=output_min_support_s)
+                        output_min_support_s=output_min_support_s,
+                        realtime=realtime == 'on', output_min_support_frames=output_min_support_frames)
     cloud = None
     if cloud_enabled:
         from primesol.cloud_term import CloudReentryTerm
@@ -191,7 +203,9 @@ def run_pipeline(source, output=None, *, model=None, cache=None, detector=None, 
     early_eof = None
     with ExitStack() as outputs, ExitStack() as resources:
         resources.callback(cap.release)
-        temporary = outputs.enter_context(staged_path(output))
+        # Strict mode exposes flushed rows in detection.txt during the run.
+        # A failed strict run intentionally leaves its completed prefix visible.
+        temporary = output if cfg.realtime else outputs.enter_context(staged_path(output))
         if dump is not None:
             dump_path = Path(dump_detections)
             dump_path.parent.mkdir(parents=True, exist_ok=True)
@@ -201,7 +215,7 @@ def run_pipeline(source, output=None, *, model=None, cache=None, detector=None, 
         if hasattr(packets,'close'):
             resources.callback(packets.close)
         with temporary.open('w') as handle:
-            results = OrderedResults(handle, width, height)
+            results = OrderedResults(handle, width, height, realtime=cfg.realtime)
             for packet in packets:
                 image = packet.image
                 frame_num += 1
@@ -266,7 +280,7 @@ def run_pipeline(source, output=None, *, model=None, cache=None, detector=None, 
             tolerance = max(2, int(np.ceil(expected * .01)))
             if frame_num + tolerance < expected:
                 message = f'Video ended early: decoded {frame_num}, expected approximately {expected} frames'
-                if Path(output).exists():
+                if Path(output).exists() and not cfg.realtime:
                     # Never replace an earlier, complete result with a shorter one.
                     raise ValueError(message)
                 # First run on this video (the live test): a short or variable-rate file
@@ -298,6 +312,7 @@ def run_pipeline(source, output=None, *, model=None, cache=None, detector=None, 
                'detector': detector.metadata() if detector is not None else {'backend': 'cache' if data is not None else 'ultralytics'},
                'cnn_enabled': cnn is not None, 'cnn_rejected': rejected, 'cnn_capped': capped,
                'active_velocity_evidence': active_velocity_evidence, 'output_min_support_s': output_min_support_s,
+               'realtime': realtime, 'output_min_support_frames': output_min_support_frames,
                'motion_bridge': motion_bridge, 'cloud_enabled': cloud_enabled, 'source_fps': fps, 'source_frame_count_hint': expected_frames, 'reentries': tracker.reentries}
     return summary
 
@@ -308,7 +323,7 @@ def main(argv=None):
     choice = parser.add_mutually_exclusive_group(required=True)
     choice.add_argument('--weights', help='Local YOLO checkpoint; never trained here')
     choice.add_argument('--hef', help='Pi Hailo HEF with RGB NHWC input and native by-class NMS')
-    parser.add_argument('--hailo-inflight', type=int, default=4, help='Bounded ordered Hailo async requests, 1..16; default 4')
+    parser.add_argument('--hailo-inflight', type=int, default=None, help='Bounded ordered Hailo async requests, 1..16; default 4, or 1 with --realtime on')
     parser.add_argument('--hef-score-calibration', help='Optional HEF-hash-bound detector score JSON; default off')
     parser.add_argument('--hailo-sync', action='store_true', help='Diagnostic serial Hailo inference')
     parser.add_argument('--decoder', choices=['auto','opencv','ffmpeg'], default='auto', help='auto preserves OpenCV decoding; FFmpeg is an explicit comparison option')
@@ -320,11 +335,15 @@ def main(argv=None):
     parser.add_argument('--camera-correction', choices=['on','off'], default='off', help='CameraMotion correction; off follows the shared default, on restores stabilization')
     parser.add_argument('--motion-bridge', choices=['on', 'off'], default='off', help='Experimental short-gap re-entry motion bridge; default off')
     parser.add_argument('--active-velocity-evidence', choices=['on', 'off'], default='off', help='Experimental measured active velocity evidence; default off')
-    parser.add_argument('--output-min-support-s', type=float, default=0.0, help='Measured support before releasing buffered output in seconds; default 0')
+    parser.add_argument('--output-min-support-s', type=float, default=0.0, help='Measured active-ID support seconds: buffer/release normally, suppress until confirmed with --realtime on; default 0')
+    parser.add_argument('--realtime', choices=['on', 'off'], default='off', help='Finalize, append and flush each current frame; suppress unconfirmed observations; default off')
+    parser.add_argument('--output-min-support-frames', type=int, default=0, help='Realtime-only measured active-ID support gate; both frame and seconds gates must pass')
     parser.add_argument('--device', default='cpu')
     parser.add_argument('--imgsz', type=int, default=832)
     parser.add_argument('--max-frames', type=int, default=0, help='Explicit preview limit; zero means complete video')
     args = parser.parse_args(argv)
+    if args.hailo_inflight is None:
+        args.hailo_inflight = 1 if args.realtime == 'on' else 4
     if args.max_frames < 0 or args.imgsz <= 0 or not 1 <= args.hailo_inflight <= 16:
         parser.error('max-frames must be nonnegative, imgsz positive and hailo-inflight within [1,16]')
     try:
@@ -356,7 +375,8 @@ def main(argv=None):
                          device=args.device, imgsz=args.imgsz, max_frames=args.max_frames,
                          decoder=args.decoder, camera_correction=args.camera_correction,
                          motion_bridge=args.motion_bridge, active_velocity_evidence=args.active_velocity_evidence,
-                         output_min_support_s=args.output_min_support_s)
+                         output_min_support_s=args.output_min_support_s, realtime=args.realtime,
+                         output_min_support_frames=args.output_min_support_frames)
     except (ValueError, OSError, RuntimeError) as exc:
         parser.error(str(exc))
 
