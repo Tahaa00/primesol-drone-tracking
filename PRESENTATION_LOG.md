@@ -1,3 +1,10 @@
+## 2026-11-22 01:40 · Real time on the Pi: 26 ms per frame at 59 FPS · Taha (AI: Claude Opus 5.5)
+- **What:** ran the real-time pipeline with the CNN trust gate on the Raspberry Pi 5 + Hailo-8 and made 2 Hailo requests in flight the real-time default.
+- **Why it matters:** every frame is answered from that frame and earlier ones only, 26 ms after it arrives, so we track and monitor live instead of writing answers up to 8.8 s late.
+- **Proof:** Pi 5 + Hailo-8, 3 practice clips, 2,599 frames: IDF1 0.896614, MOTA 0.825591, 1 ID switch, 26 false boxes; latency p50/p95/max 26.3/31.2/89.6 ms at 59.2 FPS (old release: p50 42 ms, max 8,826 ms).
+- **Slide idea:** latency histogram old vs new, plus the table "0.75 s hold 0.891 vs real time + CNN gate 0.897".
+- **Honest limits:** reused practice clips; the Pi hit its soft thermal limit during back-to-back runs; one hard-clip drone return now appears ~2.5 s later than before.
+
 ## 2026-11-22 01:00 · Causal CNN trust gate for real-time tracking · Taha (AI: Gemini via agy)
 - **What:** added an opt-in causal per-ID CNN trust gate (`--cnn-trust-gate`, `TrustGate`) that verifies new track IDs on `[t-2,t-1,t]` before emitting them in `--realtime on` mode.
 - **Why it matters:** lets us track and monitor drones immediately without a 0.75 s hold while dropping false-alarm tracks (pooled FP 113→26, ID switches 3→1).

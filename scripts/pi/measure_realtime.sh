@@ -88,9 +88,10 @@ shopt -s nullglob
 videos=("$VIDEOS"/*/video.mp4)
 [[ -f "$VIDEOS/video.mp4" ]] && videos+=("$VIDEOS/video.mp4")
 ((${#videos[@]})) || { echo "No practice video.mp4 files under VIDEOS" >&2; exit 2; }
-for mode in inflight1 sync inflight4; do
+for mode in inflight2 inflight1 sync inflight4; do
     case "$mode" in
         inflight1) queue=(--hailo-inflight 1) ;;
+        inflight2) queue=(--hailo-inflight 2) ;;
         sync) queue=(--hailo-sync) ;;
         inflight4) queue=(--hailo-inflight 4) ;;
     esac

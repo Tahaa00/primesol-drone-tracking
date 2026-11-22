@@ -181,8 +181,8 @@ def test_native_hailo_stream_flushes_before_next_read(tmp_path, monkeypatch, inf
     assert result['detection_txt']['delayed_frames'] == 0
 
 
-@pytest.mark.parametrize('flags,expected', [([],1),(['--hailo-inflight','4'],4),(['--hailo-sync'],0)])
-def test_realtime_cli_defaults_to_one_inflight(tmp_path, monkeypatch, flags, expected):
+@pytest.mark.parametrize('flags,expected', [([],2),(['--hailo-inflight','4'],4),(['--hailo-sync'],0)])
+def test_realtime_cli_defaults_to_two_inflight(tmp_path, monkeypatch, flags, expected):
     import primesol.hailo_detect as adapter
     seen = []
     class Detector:

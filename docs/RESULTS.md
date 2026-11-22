@@ -1079,3 +1079,17 @@ Darwin arm64 CPU, calibrated Pi 5 + Hailo-8 run-1 caches (`cal_caches`, 2,599 fr
 - CNN gate work over 2,599 frames: **114** calls (**115** patches, **108** suppressed observations); `eval_realtime.py` pooled CPU post-decode+tracker+gate+write latency mean/p50/p95 **0.649 / 0.528 / 1.569 ms** (vs `0.164 / 0.158 / 0.228 ms` without gate); `run_pipeline.py` CNN stage mean **0.197 / 0.269 / 0.302 ms** on easy/medium/hard; all 30 real-cache prefix checks and 3/3 `run_pipeline.py` MOT parity checks pass.
 - Prior offline LOVO (`eval_cnn_gate.py`, `_realtime_agy/fp_cnn/report.md`): **0.896208**.
 
+
+### Pi 5 + Hailo-8 hardware run — 2026-11-22 (release ab33e6ff)
+
+Raspberry Pi 5 + Hailo-8, HailoRT 4.23, OpenCV 4.10 DNN CPU for the CNN, run-1 HEF + `run1_score_calibration.json`, OpenCV decoder, `--realtime on --motion-bridge on --active-velocity-evidence on --cnn-trust-gate 0.96`, all three practice clips (2,599 frames). Latency is `time_answer - time_got_frame` from `detection.txt`; FPS from `time_got_frame`. Scored on Apple Silicon against `gt.txt` (IoU 0.5).
+
+| Hailo queue | FPS | Latency p50 / p95 / max (ms) | Pooled IDF1 | MOTA | IDSW | FP | FN |
+|---|---:|---|---:|---:|---:|---:|---:|
+| `--hailo-inflight 1` | 30.2 | 26.3 / 27.6 / 37.4 | 0.896614 | 0.825591 | 1 | 26 | 600 |
+| **`--hailo-inflight 2` (realtime default)** | **59.2** | **26.3 / 31.2 / 89.6** | 0.896614 | 0.825591 | 1 | 26 | 600 |
+| `--hailo-inflight 3` | 65.6 | 36.1 / 52.4 / 120.4 | 0.896614 | — | — | — | — |
+| `--hailo-sync` | 30.4 | 26.1 / 27.2 / 32.4 | 0.896614 | 0.825591 | 1 | 26 | 600 |
+| `--hailo-inflight 4` | 64.9 | 50.5 / 77.6 / 129.1 | 0.896614 | 0.825591 | 1 | 26 | 600 |
+
+Boxes and IDs are identical across queue modes and to the offline replay. Previous deployed release 81419d88 (0.75 s hold, inflight 4): p50 42 ms but p95 234 ms and max 8,826 ms from held output. Each output folder held exactly one 8-column `detection.txt`. The SoC reached 82–83 °C and set the soft temperature-limit flag during back-to-back runs (likely cause of the 90 ms hard-clip maximum). Inflight-3 MOTA/IDSW/FP/FN were not scored separately.

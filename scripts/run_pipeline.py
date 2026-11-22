@@ -344,7 +344,7 @@ def main(argv=None):
     choice = parser.add_mutually_exclusive_group(required=True)
     choice.add_argument('--weights', help='Local YOLO checkpoint; never trained here')
     choice.add_argument('--hef', help='Pi Hailo HEF with RGB NHWC input and native by-class NMS')
-    parser.add_argument('--hailo-inflight', type=int, default=None, help='Bounded ordered Hailo async requests, 1..16; default 4, or 1 with --realtime on')
+    parser.add_argument('--hailo-inflight', type=int, default=None, help='Bounded ordered Hailo async requests, 1..16; default 4, or 2 with --realtime on (Pi: same 26 ms median latency as 1, twice the FPS)')
     parser.add_argument('--hef-score-calibration', help='Optional HEF-hash-bound detector score JSON; default off')
     parser.add_argument('--hailo-sync', action='store_true', help='Diagnostic serial Hailo inference')
     parser.add_argument('--decoder', choices=['auto','opencv','ffmpeg'], default='auto', help='auto preserves OpenCV decoding; FFmpeg is an explicit comparison option')
@@ -365,7 +365,7 @@ def main(argv=None):
     parser.add_argument('--max-frames', type=int, default=0, help='Explicit preview limit; zero means complete video')
     args = parser.parse_args(argv)
     if args.hailo_inflight is None:
-        args.hailo_inflight = 1 if args.realtime == 'on' else 4
+        args.hailo_inflight = 2 if args.realtime == 'on' else 4
     if args.max_frames < 0 or args.imgsz <= 0 or not 1 <= args.hailo_inflight <= 16:
         parser.error('max-frames must be nonnegative, imgsz positive and hailo-inflight within [1,16]')
     try:
