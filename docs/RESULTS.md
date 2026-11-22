@@ -1,5 +1,24 @@
 # RESULTS
 
+## Final summary
+
+### Practice clips — Raspberry Pi 5 + Hailo-8
+
+Realtime + CNN trust gate 0.96, **3 clips / 2,599 frames**: **IDF1 0.897,
+MOTA 0.826, 1 ID switch**, versus baseline BoT-SORT **IDF1 0.49 / 36 ID switches**.
+Speed approximately **59–61 FPS**, about **26 ms p50 latency**. Exact final
+hardware row: `--hailo-inflight 2` **59.2 FPS**, latency p50/p95/max
+**26.3 / 31.2 / 89.6 ms**; unrounded IDF1 **0.896614**, MOTA **0.825591**.
+Baseline hardware: MacBook, Apple MPS; this is a historical comparison across
+different detector score cutoffs, not a controlled same-hardware timing comparison.
+
+### Final hidden test videos — scored by Fara
+
+**IDF1 0.574, MOTA 0.776, precision 0.98, recall 0.79** (final scores supplied
+by the team; hidden-video hardware and timing details not supplied).
+Practice clips informed tuning, so the hidden-video numbers are the independent
+ones; **recall/re-entry is the main gap**.
+
 Every number names its hardware. FPS is **end-to-end** for full runs (decode → detect → track → MOT write); chip-only and infer-only rates are labeled separately.
 
 | Date | Run / config | Hardware | FPS e2e | mAP@50 | IDF1 | MOTA | ID switches | Notes |
@@ -330,7 +349,7 @@ Hardware: AMD EPYC 9V74 80-Core Processor, Linux x86_64 CPU, Python 3.12.14; Num
 Constant-velocity raw / predicted / filtered position RMSE: 4.158 / 7.190 / 3.703 px, with known associations.
 Full suite on main 5b23a4c plus audit: 353 passed, 3 failed (two absent-Ultralytics checks, one 4.050 ms CPU cloud timing against 2 ms), 3 skipped.
 End-to-end FPS and mAP@50: not measured. No real-video, Pi, or Hailo claim.
-Protocol, MOTA, all seeds and sensitivity: [audit](KALMAN_HUNGARIAN_AUDIT.md), [JSON](kalman_hungarian_results.json).
+Protocol, MOTA, all seeds and sensitivity: [audit](archive/KALMAN_HUNGARIAN_AUDIT.md), [JSON](archive/kalman_hungarian_results.json).
 
 ## Completed all-500 calibration and matched Pi evaluation — 2026-11-21
 
@@ -426,7 +445,7 @@ Original benchmark-source host suite:487 passed/7 skipped. Publication branch af
 
 ## 2026-11-21 — six paired F3 CNN runs on actual Pi
 
-Hardware: Raspberry Pi5 + Hailo8, existing HailoRT4.23, Python3.13.5, OpenCV4.10.0 CPU CNN backend (ORT absent), NumPy2.2.4/SciPy1.18.1, OpenCV4threads/OpenBLAS1. Full report/provenance: [CNN_PI_AB.md](CNN_PI_AB.md). Actual inference, no caches/rendering/training; both64/500 HEFs × easy511/medium713/hard1375 decoded frames. Same frozen F3 epoch2 ONNX/card, Fara-val threshold0.17765314877033234, Ggate0.5/max20, detector admission0.05 on BOTH sides, cameraOFF/OpenCV/async4/cloudOFF. Only classifier gating changes; no threshold or per-video tuning.
+Hardware: Raspberry Pi5 + Hailo8, existing HailoRT4.23, Python3.13.5, OpenCV4.10.0 CPU CNN backend (ORT absent), NumPy2.2.4/SciPy1.18.1, OpenCV4threads/OpenBLAS1. Full report/provenance: [CNN_PI_AB.md](archive/CNN_PI_AB.md). Actual inference, no caches/rendering/training; both64/500 HEFs × easy511/medium713/hard1375 decoded frames. Same frozen F3 epoch2 ONNX/card, Fara-val threshold0.17765314877033234, Ggate0.5/max20, detector admission0.05 on BOTH sides, cameraOFF/OpenCV/async4/cloudOFF. Only classifier gating changes; no threshold or per-video tuning.
 
 Independent baseline_eval.py rescoring gives pooled IDF1/MOTA/switches/IDs:64OFF **0.738428/0.753547/9/12**,64ON **0.740576/0.754103/10/12**;500OFF **0.800330/0.749374/9/12**,500ON **0.730255/0.748818/10/13**. Hard500 IDF1 **0.760902→0.635514**. With500, false positives487→479 but misses405→414; rejected candidate counts are not automatically false-positive removals. The tiny64 gain adds a switch and remains below500OFF. Retain one global500HEF/CNNoff default, including the existing selected full hard backup. Fara-val patch rejection and prior832-cache metrics are not substituted for this paired actual-video result.
 
@@ -439,8 +458,8 @@ Python 3.12.14. Synthetic tracker-only evaluation: 780 paired cases,
 1,560 tracker runs / 180,440 processed frames. End-to-end FPS and mAP@50:
 not measured. IDF1/MOTA are equal-run means; ID switches are totals.
 Baseline is audit commit `de15ef79`; report and source hashes:
-[docs/CROSSING_MOTION.md](CROSSING_MOTION.md), raw
-[crossing_motion_results.json](crossing_motion_results.json).
+[docs/archive/CROSSING_MOTION.md](archive/CROSSING_MOTION.md), raw
+[crossing_motion_results.json](archive/crossing_motion_results.json).
 
 Equal-run mean IDF1 across all thirteen scenarios: development 0.756102 →
 0.772080; fresh seeds 0.759921 → 0.772216. The scenario mix is synthetic.
@@ -503,25 +522,25 @@ largest fresh regression is overtaking, 18.25 FPS, seed 104:
 
 Hardware: NVIDIA L4 Colab, PyTorch 2.14.1+cu130, OpenCV 4.14.0 and ORT 1.32.0. Twenty epochs completed; the original criterion selected epoch 2. Fara validation only: 52,768 patches, AUC 0.9402533823, positive recall 0.980063675, negative rejection 61.749545%, frozen threshold 0.17765314877033234. These are patch metrics, not practice false alarms or tracking metrics. No detector retraining or Mac training occurred.
 
-The original CPU-ONNX/GPU comparison failed at 0.000843435525894165. Export-only recovery preserved the exact selected weights and ONNX bytes. Full-validation maximum differences: CPU PyTorch/OpenCV 5.543231964e-6; CPU/default CUDA 0.00084349513; CPU/IEEE CUDA 2.05636e-6. A static batch-16 ORT subset of 512 patches differed from CPU PyTorch by at most 2.563e-6. The original 1e-4 safeguard remains, using a matching CPU reference. Details and hashes: [CNN training/export results](CNN_COLAB_RESULTS.md).
+The original CPU-ONNX/GPU comparison failed at 0.000843435525894165. Export-only recovery preserved the exact selected weights and ONNX bytes. Full-validation maximum differences: CPU PyTorch/OpenCV 5.543231964e-6; CPU/default CUDA 0.00084349513; CPU/IEEE CUDA 2.05636e-6. A static batch-16 ORT subset of 512 patches differed from CPU PyTorch by at most 2.563e-6. The original 1e-4 safeguard remains, using a matching CPU reference. Details and hashes: [CNN training/export results](archive/CNN_COLAB_RESULTS.md).
 
-Independent Mac arm64 CPU cached-832-YOLO box evaluation across all three practice clips: rule A had 3,233 TP / 1,039 FP / F1 0.8219; fixed G had 3,253 TP / 1,321 FP / F1 0.7964. G removed 9.3359% of the exact baseline FPs but admitted additional low-confidence boxes; patch validation does not establish net practice FP improvement. The unchanged-threshold [actual Pi pairing](CNN_PI_AB.md) separately measured pooled IDF1 0.800330033 off versus 0.730254997 on with the 500-entry HEF. Retain the global CNN-off configuration.
+Independent Mac arm64 CPU cached-832-YOLO box evaluation across all three practice clips: rule A had 3,233 TP / 1,039 FP / F1 0.8219; fixed G had 3,253 TP / 1,321 FP / F1 0.7964. G removed 9.3359% of the exact baseline FPs but admitted additional low-confidence boxes; patch validation does not establish net practice FP improvement. The unchanged-threshold [actual Pi pairing](archive/CNN_PI_AB.md) separately measured pooled IDF1 0.800330033 off versus 0.730254997 on with the 500-entry HEF. Retain the global CNN-off configuration.
 
 The one-frame Colab ablation continues with its own Fara-validation operating point; final results remain pending. CPU-reference export and fresh-session mining guards pass 413 tests, 4 skipped, on Mac arm64 CPU (5.06 s), without any training on the Mac.
 
 ## 2026-11-21 — Current-main fixed cached motion check
-Darwin arm64 CPU, mainf952e777, same three existing832 caches/cameraoff/defaultconfig except motionweight0 vs2: all three six-column outputs byte-identical; pooled IDF1 .780363944/MOTA .772461752/7switches/10predIDs, easy/medium/hardIDF1 .901320/.955959/.663126. No detector inference, parameter fitting or training. Tracker-only means .145/.169ms are sequential finite replay measurements, not pipelineFPS. Current-main Pi/Hailo performance remains unmeasured; earlier HEF results belong to the frozen older tracker. See docs/MAIN_TRACKER_VALIDATION.md. Host suite406passed4skipped.
+Darwin arm64 CPU, mainf952e777, same three existing832 caches/cameraoff/defaultconfig except motionweight0 vs2: all three six-column outputs byte-identical; pooled IDF1 .780363944/MOTA .772461752/7switches/10predIDs, easy/medium/hardIDF1 .901320/.955959/.663126. No detector inference, parameter fitting or training. Tracker-only means .145/.169ms are sequential finite replay measurements, not pipelineFPS. Current-main Pi/Hailo performance remains unmeasured; earlier HEF results belong to the frozen older tracker. See docs/archive/MAIN_TRACKER_VALIDATION.md. Host suite406passed4skipped.
 
 ## 2026-11-21 — isolated actual Pi motion-default adoption gate
 
-Hardware: actual Pi5/Hailo8, HailoRT4.23, Python3.13.5, NumPy2.2.4/OpenCV4.10.0/SciPy1.18.1; OpenCV4threads/OpenBLAS1. New copied stage preserves the validated runtime, replacing ONLY skytrack.py with mainf952e77; all source manifests verified. Original F1 stage is asserted unchanged before/after every run. Fixed cal500HEF/CNNoff/cameraOFF/cloudOFF/OpenCV/async4/no render, no B960 or cached detections, no parameter/per-video tuning. Full report: [PI_MAIN_MOTION_AB.md](PI_MAIN_MOTION_AB.md).
+Hardware: actual Pi5/Hailo8, HailoRT4.23, Python3.13.5, NumPy2.2.4/OpenCV4.10.0/SciPy1.18.1; OpenCV4threads/OpenBLAS1. New copied stage preserves the validated runtime, replacing ONLY skytrack.py with mainf952e77; all source manifests verified. Original F1 stage is asserted unchanged before/after every run. Fixed cal500HEF/CNNoff/cameraOFF/cloudOFF/OpenCV/async4/no render, no B960 or cached detections, no parameter/per-video tuning. Full report: [PI_MAIN_MOTION_AB.md](archive/PI_MAIN_MOTION_AB.md).
 
 Actual six complete runs compare match_motion_weight0 versus existing default2 across easy511/medium713/hard1375 decoded frames. Weight0 reproduces old500OFF MOT **byte-exact on all3**; independently scored pooled IDF1 **0.800330033**, MOTA **0.749374131**, **9 switches**,12IDs. Weight2 leaves easy/medium byte-exact but changes hard: pooled IDF1 **0.778663734**, MOTA **0.749652295**, **8 switches**,12IDs; hard IDF1 **0.760901519→0.722331048**. Hard switches5→4, misses351→350 andFP421→422. Retain all tradeoffs; fewer switches does not establish better stable identity. Root owns a separate minimal default-only gate change; this report changes no tracker code or defaults.
 
 Complete-loop FPS easy/medium/hard:weight0 **83.08/83.06/73.48**,weight2 **82.13/83.04/73.79**. Queued frame-read→write p95ms:weight0 **49.14/49.18/78.12**,weight2 **50.70/49.65/77.44**. All outputs six-column finite/integer IDs/positive/in-bounds/no duplicate frame-ID; full frame counts retained, model/video/source/config hashes saved. Sampled flags0xe0000, final75.7C/currentbitsclear; finite sequential checks, no sustained or mAP claim. This validates the isolated tracker substitution only, not the whole current-main pipeline nor independent generalization; new runtime-cleanup integration still needs separate validation. Original F1 stage and selected global500/CNNoff backup remain unchanged.
 
 ## 2026-11-21 — Motion deployment gate preserves baseline
-Darwin arm64 CPU existing suite413passed4skipped after restoring defaultmotionweight0 and making the existing feature benchmark/tests explicitly select2. New default reproduces all3 previous explicit0 cached832MOTs byte for byte. Small existing crossing CLI smoke (30FPS,seed8,one scenario) still exercises opt-in2 and gives2→0switches; this is a smoke, not a new synthetic generalization study. Source change is the default field only; actual Pi evidence remains the separate six-run tracker substitution in docs/PI_MAIN_MOTION_AB.md, not an integrated-runtime hardware claim.
+Darwin arm64 CPU existing suite413passed4skipped after restoring defaultmotionweight0 and making the existing feature benchmark/tests explicitly select2. New default reproduces all3 previous explicit0 cached832MOTs byte for byte. Small existing crossing CLI smoke (30FPS,seed8,one scenario) still exercises opt-in2 and gives2→0switches; this is a smoke, not a new synthetic generalization study. Source change is the default field only; actual Pi evidence remains the separate six-run tracker substitution in docs/archive/PI_MAIN_MOTION_AB.md, not an integrated-runtime hardware claim.
 
 ## 2026-11-21 — PR23 runtime failure correctness
 
@@ -561,13 +580,13 @@ Hardware: the same NVIDIA L4 Colab, PyTorch 2.14.1+cu130, OpenCV 4.14.0. The sep
 
 Both static ONNX exports, card hashes, repeated-current-frame smoke and uint8 repeated-channel calibration were verified. Fresh CUDA-YOLO/CPU-CNN evaluation across 2,599 practice frames is separate from the older Mac cache stream: A TP3230/FP1020/F1 .8234544, G TP3249/FP1302/F1 .7976921, B1 TP3257/FP1427/F1 .7868100. Different .1 versus .05 admission rules prevent treating this as a causal tracking comparison; no threshold tuning occurred.
 
-All model artifacts and the fresh 17-file evaluation were verified in real Drive; final sync at 15:43:48 UTC reported running=False, error=None, 107 verified uploads/updates. A real isolated API restore subsequently returned completed frames [3,1] and ready=True without training, uploads or background threads. Details: [CNN Colab results](CNN_COLAB_RESULTS.md). The [paired F1 Pi report](CNN_F1_PI_AB.md) owns hardware controls and scoring: 500-HEF IDF1 .800330033 off versus .800440105 on, one fewer false positive but identical 405 misses / 9 switches / 12 IDs. Retain CNN off globally; both hardware reports use the explicitly pinned older tracker.
+All model artifacts and the fresh 17-file evaluation were verified in real Drive; final sync at 15:43:48 UTC reported running=False, error=None, 107 verified uploads/updates. A real isolated API restore subsequently returned completed frames [3,1] and ready=True without training, uploads or background threads. Details: [CNN Colab results](archive/CNN_COLAB_RESULTS.md). The [paired F1 Pi report](archive/CNN_F1_PI_AB.md) owns hardware controls and scoring: 500-HEF IDF1 .800330033 off versus .800440105 on, one fewer false positive but identical 405 misses / 9 switches / 12 IDs. Retain CNN off globally; both hardware reports use the explicitly pinned older tracker.
 
 ## 2026-11-21 — Final actual-Pi validation and F1 ablation
 
-Pi5/Hailo8 runtime4.23, cal500/CNNoff/cameraOFF/cloudOFF/OpenCV/async4, exact source9ea743d: easy/medium/hard headless82.299/83.275/75.601FPS; full hard720 record36.809FPS. All four MOT files byte-match old500OFF; pooled IDF1.800330033/MOTA.749374131/9switches/12IDs. Full1375frame720p30 backup locally decoded and visually checked. [Integrated provenance](PI_INTEGRATED_VALIDATION.md). Detector mAP not measured.
+Pi5/Hailo8 runtime4.23, cal500/CNNoff/cameraOFF/cloudOFF/OpenCV/async4, exact source9ea743d: easy/medium/hard headless82.299/83.275/75.601FPS; full hard720 record36.809FPS. All four MOT files byte-match old500OFF; pooled IDF1.800330033/MOTA.749374131/9switches/12IDs. Full1375frame720p30 backup locally decoded and visually checked. [Integrated provenance](archive/PI_INTEGRATED_VALIDATION.md). Detector mAP not measured.
 
-Six older-frozen-source F1 actual-Pi runs: 64 OFF/ON pooledIDF1.738427525/.738355218;500 .800330033/.800440105.500 loses exactly one FP (487→486), misses405/switches9/IDs12 unchanged; ON60.871–71.980FPS. Retain CNNoff globally. [F1 provenance and full metrics](CNN_F1_PI_AB.md); no blind generalization claim.
+Six older-frozen-source F1 actual-Pi runs: 64 OFF/ON pooledIDF1.738427525/.738355218;500 .800330033/.800440105.500 loses exactly one FP (487→486), misses405/switches9/IDs12 unchanged; ON60.871–71.980FPS. Retain CNNoff globally. [F1 provenance and full metrics](archive/CNN_F1_PI_AB.md); no blind generalization claim.
 
 ## 2026-11-21 — Balanced cloud scoring and necessity check
 
@@ -576,7 +595,7 @@ Python 3.12.14, NumPy 2.5.5 / SciPy 1.18.1 / pandas 3.1.1 / motmetrics 1.4.0.
 Detector mAP@50 and end-to-end FPS: **not measured**; these are cached/synthetic
 tracker replays, not Pi inference measurements. Each cohort has 180 cases
 across 12 scenarios and 9.4/18.25/30 FPS. Same-ID return and wrong-reuse counts
-use different event populations; see the [full report](CLOUD_SCORING.md).
+use different event populations; see the [full report](archive/CLOUD_SCORING.md).
 
 Development seeds 0–4, motion weight 0:
 
@@ -613,7 +632,7 @@ mean tracker time than off. Gaussian-control predictions equal off on all
 360 development/fresh cases. All 540 motion-weight-2 predictions match their
 weight-0 counterpart. Keep cloud off; real-cache/GT ablation remains pending.
 All per-run metrics, seeds, prediction hashes and source hashes are in
-[cloud_scoring_results.json](cloud_scoring_results.json).
+[cloud_scoring_results.json](archive/cloud_scoring_results.json).
 
 Verification on this CPU: 131 focused tests passed; integrated-main full
 suite 451 passed / six failed / three skipped. Two failures lack Ultralytics,
@@ -622,9 +641,9 @@ three lack Torch, and the existing cloud timing guard measures 4.023 ms against
 
 ## 2026-11-21 — Optional re-entry appearance rejected for deployment
 
-Hardware: Apple M3 Pro MacBook Pro, 18 GB, Darwin arm64 CPU; OpenCV4.10, four threads. Detection-cache replay only, no end-to-end FPS or mAP measured. Baseline vs short hold cal500: pooled IDF1 .800330/.779643, MOTA .749374/.754381, switches9/8, predicted IDs12/12, FP487/507, same-ID returns4/11 vs5/11. Appearance weight1: IDF1 .708196, MOTA .748818, switches11, IDs14, FP487, returns4/11. Retention60s and growing size gate produce no accuracy change. Frozen baseline retained; 832 and all component/global tables, both grouped directions and limits in [REENTRY_APPEARANCE.md](REENTRY_APPEARANCE.md). No independent identity-labelled extras found. Export raw error .00003618; 78.889ms/crop OpenCV forward; optional cal500 calls29/31/80 vs frozen0/0/0. Host443tests passed6skipped.
+Hardware: Apple M3 Pro MacBook Pro, 18 GB, Darwin arm64 CPU; OpenCV4.10, four threads. Detection-cache replay only, no end-to-end FPS or mAP measured. Baseline vs short hold cal500: pooled IDF1 .800330/.779643, MOTA .749374/.754381, switches9/8, predicted IDs12/12, FP487/507, same-ID returns4/11 vs5/11. Appearance weight1: IDF1 .708196, MOTA .748818, switches11, IDs14, FP487, returns4/11. Retention60s and growing size gate produce no accuracy change. Frozen baseline retained; 832 and all component/global tables, both grouped directions and limits in [REENTRY_APPEARANCE.md](archive/REENTRY_APPEARANCE.md). No independent identity-labelled extras found. Export raw error .00003618; 78.889ms/crop OpenCV forward; optional cal500 calls29/31/80 vs frozen0/0/0. Host443tests passed6skipped.
 
-- 2026-11-21, round-two re-entry, Apple M3 Pro CPU/OpenCV4.10 four threads, cal500 cached replay: 29 configs; baseline/frozen4/11, IDF1 .800330, MOTA .749374, 9 switches, 12 IDs, 487 FP. Nearest m=.05 rank-only5/11 but IDF1 .778878; low .25/.35 IDF1 .575769/.636412; conditional size5 unchanged. Both LOGO directions select baseline. 112px OpenCV/PyTorch24.892/7.670 ms/crop, 224px68.413/19.737; 459 tests passed,6 skipped. docs/REENTRY_APPEARANCE.md.
+- 2026-11-21, round-two re-entry, Apple M3 Pro CPU/OpenCV4.10 four threads, cal500 cached replay: 29 configs; baseline/frozen4/11, IDF1 .800330, MOTA .749374, 9 switches, 12 IDs, 487 FP. Nearest m=.05 rank-only5/11 but IDF1 .778878; low .25/.35 IDF1 .575769/.636412; conditional size5 unchanged. Both LOGO directions select baseline. 112px OpenCV/PyTorch24.892/7.670 ms/crop, 224px68.413/19.737; 459 tests passed,6 skipped. docs/archive/REENTRY_APPEARANCE.md.
 
 ## 2026-11-21 — Exact cal500 detection cache and return diagnosis
 
@@ -656,7 +675,7 @@ Downloaded 27 selected files outside git; skipped larger ONNX/unrelated datasets
 Notebook: notebooks/compile_hailo_334_run1.ipynb; same six-chunk DFC3.34 checksum/uv/Python3.10/OpenCV installation and CPU opt0/fast compile as existing launcher. Public artifact IDs + SHA256, pinned compiler source, mounted Drive logs/HAR/HEF persistence; SDK selected500 and completed500/500 evidence required before downloading drone_run1_576x1024.hef. Notebook not executed. Host suite: 487 passed, 7 skipped. Seven code cells parse; calibration assertions accept historical complete500 evidence and reject three wrong/incomplete logs.
 
 Licences read locally: gdown MIT, onnx Apache-2.0, Ultralytics AGPL-3.0. DFC remains separately supplied/proprietary and requires vendor licence acceptance. Calibration/dataset redistribution rights not independently verified; no model/data committed.
-- 2026-11-21 — Oracle detector ceiling, Apple M3 Pro CPU / Darwin arm64, Python 3.14; reused practice data, not blind. Default cal500 replay IDF1 0.800330, MOTA 0.749374, 9 IDSW, 12 IDs, 4/11 returns reproduced. L0: 0.867744 / 0.977191 / 7 IDSW / 10 IDs / 6/11. Five-seed pooled IDF1 means [min–max]: L1 .742279 [.471949–.846232], L2 .581949 [.501594–.656753], L3 .411993 [.324548–.477797], L2 misses alone .749235 [.712688–.782570], L2 FPs alone .627850 [.567196–.669699]. Complete MOTA/IDSW/IDs/DetF1 and per-video means/ranges: docs/ORACLE_TEST.md. End-to-end FPS and mAP@50 not measured. No source/default changes; 493 tests passed, seven skipped.
+- 2026-11-21 — Oracle detector ceiling, Apple M3 Pro CPU / Darwin arm64, Python 3.14; reused practice data, not blind. Default cal500 replay IDF1 0.800330, MOTA 0.749374, 9 IDSW, 12 IDs, 4/11 returns reproduced. L0: 0.867744 / 0.977191 / 7 IDSW / 10 IDs / 6/11. Five-seed pooled IDF1 means [min–max]: L1 .742279 [.471949–.846232], L2 .581949 [.501594–.656753], L3 .411993 [.324548–.477797], L2 misses alone .749235 [.712688–.782570], L2 FPs alone .627850 [.567196–.669699]. Complete MOTA/IDSW/IDs/DetF1 and per-video means/ranges: docs/archive/ORACLE_TEST.md. End-to-end FPS and mAP@50 not measured. No source/default changes; 493 tests passed, seven skipped.
 
 
 # Opt-in re-entry size gate — reused practice data, not blind
@@ -789,19 +808,19 @@ LOVO selects movement threshold using the two training videos’ pooled cal500 I
 | medium | 0.1 | 0.797732 → 0.557704 | 1 → 2 | 4 → 4 | 1/1 → 1/1 |
 | hard | 0.1 | 0.760902 → 0.495092 | 5 → 4 | 5 → 6 | 3/9 → 5/9 |
 
-Easy and medium are the same recording; folds are dependent and all data are reused practice data, not blind. Per-seed held-out results for every dataset are in [.agent/out/lovo.json](../.agent/out/lovo.json).
+Easy and medium are the same recording; folds are dependent and all data are reused practice data, not blind. Per-seed held-out results for every dataset are in .agent/out/lovo.json (historical local evidence unavailable in this checkout).
 
 Tracker-only timing, five interleaved whole-cal500 replays, mean [min–max]: before 0.157705 [0.152670–0.174900]; off 0.157383 [0.153005–0.169615]; on 0.156512 [0.154642–0.159835] ms/frame. Excludes detection, decoding, stabilization, cache I/O and MOT writing; differences fall within run variability and do not establish a speed gain.
 
 Verdict: KEEP OFF. cal500 IDF1 falls despite returns4/11→6/11; medium/hard LOVO IDF1 regress. L0 and mean L1 improve, but L1 seed2 falls .750326→.727638. Hard L0 988→1015 becomes same-ID after reuse at986; 1314→1341 remains no-ID-before-exit because every lost ID fails the existing size-ratio gate at1314. No wider-gate fix was added. The static guard defers genuinely hovering new drones as well as branches; confirmed IDs are never retracted.
 
-OFF matched frozen MOT bytes for all36 cache/sequence pairs plus a pre-change synthetic SHA256 fixture. Full host suite509passed,7skipped;16new tests. [Handoff](../.agent/summary.md), [full report](../.agent/out/report.md), per-variant JSON/MOT, target diagnostics, input hashes, source hashes and timing evidence remain under .agent/out/. No commits, installs, network, training or Pi access.
+OFF matched frozen MOT bytes for all36 cache/sequence pairs plus a pre-change synthetic SHA256 fixture. Full host suite509passed,7skipped;16new tests. Handoff (historical local evidence unavailable in this checkout), full report (historical local evidence unavailable in this checkout), per-variant JSON/MOT, target diagnostics, input hashes, source hashes and timing evidence remain under .agent/out/. No commits, installs, network, training or Pi access.
 
-- 2026-11-21 combined tracker fixes — Apple M3 Pro CPU, Darwin arm64; reused practice data, not blind: cal500 OFF/continuity+birth/all IDF1 .800330/.699318/.699318, MOTA 0.749374/0.710709/0.710709, IDSW9/11/11, IDs12/11/11, returns4/11 each; best combo combo_0_wide_0.1, LOVO has regressions, all flags KEEP OFF; tracker ms/frame OFF 0.159749 [0.157993–0.163545] vs best ON 0.178037 [0.176461–0.179684]; end-to-end FPS/mAP@50 not measured; 545 tests passed,7skipped;36 OFF MOTs byte-identical. Full evidence: [TRACKER_FIXES.md](TRACKER_FIXES.md), external report and JSON.
+- 2026-11-21 combined tracker fixes — Apple M3 Pro CPU, Darwin arm64; reused practice data, not blind: cal500 OFF/continuity+birth/all IDF1 .800330/.699318/.699318, MOTA 0.749374/0.710709/0.710709, IDSW9/11/11, IDs12/11/11, returns4/11 each; best combo combo_0_wide_0.1, LOVO has regressions, all flags KEEP OFF; tracker ms/frame OFF 0.159749 [0.157993–0.163545] vs best ON 0.178037 [0.176461–0.179684]; end-to-end FPS/mAP@50 not measured; 545 tests passed,7skipped;36 OFF MOTs byte-identical. Full evidence: [TRACKER_FIXES.md](archive/TRACKER_FIXES.md), external report and JSON.
 
 ## 2026-11-21 — Visible ID retention after brief detector gaps
 
-Hardware: AMD EPYC 9V74 80-Core Processor, Linux x86_64 hosted CPU, Python 3.12.14. No detector, Hailo or Pi run; end-to-end FPS and mAP not measured. Source integrated with main09fd933; frozen comparison1b6432f. Report: [VISIBLE_ID_RETENTION.md](VISIBLE_ID_RETENTION.md); raw per-case evidence: [visible_id_results.json](visible_id_results.json).
+Hardware: AMD EPYC 9V74 80-Core Processor, Linux x86_64 hosted CPU, Python 3.12.14. No detector, Hailo or Pi run; end-to-end FPS and mAP not measured. Source integrated with main09fd933; frozen comparison1b6432f. Report: [VISIBLE_ID_RETENTION.md](archive/VISIBLE_ID_RETENTION.md); raw per-case evidence: [visible_id_results.json](archive/visible_id_results.json).
 
 | Run | Cases per mode | Mean IDF1 off → on | Mean MOTA off → on | Switches off → on | Limits |
 |---|---:|---:|---:|---:|---|
@@ -857,7 +876,7 @@ Main `0ab60d8e302d7df017b6c5dbc37c4af2be8ea797` adds demo utilities and changes 
 
 ## Run1 confidence diagnosis and controlled recompile — 2026-11-21
 
-Hardware: Apple M3 Pro CPU/ONNX Runtime1.32.0 for matched inference and cache scoring; original and fresh actual inference on Raspberry Pi5 + Hailo8/HailoRT4.23. Supplied detector cache manifest names NVIDIA A100-SXM4-80GB (the summary names Linux x86_64). Reused practice clips: not blind. Full procedure, primary sources, exact compiler checksum/recompile command and limitations: [RUN1_HEF_DIAGNOSIS.md](RUN1_HEF_DIAGNOSIS.md).
+Hardware: Apple M3 Pro CPU/ONNX Runtime1.32.0 for matched inference and cache scoring; original and fresh actual inference on Raspberry Pi5 + Hailo8/HailoRT4.23. Supplied detector cache manifest names NVIDIA A100-SXM4-80GB (the summary names Linux x86_64). Reused practice clips: not blind. Full procedure, primary sources, exact compiler checksum/recompile command and limitations: [RUN1_HEF_DIAGNOSIS.md](archive/RUN1_HEF_DIAGNOSIS.md).
 
 Twenty evenly sampled frames per clip (60 total), same runtime RGB letterboxing, ONNX /255 exactly once: raw score.05 F1 ONNX .911392 (72TP/8FP/6FN), Pi .928105 (71/4/7), supplied reference .935065 (72/4/6). At common score.1, .935065/.945946/.935065. At .5, ONNX/reference retain70 true positives each, Pi only5. Across75 matched ONNX/Pi boxes, median IoU .939443 and median scores .819878/.348907. Easy frame1 ONNX/reference/nativeHEF scores .842881/.838585/.388070; raw Pi NMS already contains the depressed value before Python decode. This isolates confidence damage in the converted artifact/Hailo execution, not loss of localization or Python score scaling.
 
@@ -993,7 +1012,7 @@ Full suite:644 passed,7 skipped,5 warnings in10.94s;50 focused pipeline/feature 
 
 ### 2026-11-21 — paired combo on actual Pi
 
-Raspberry Pi 5 Model B Rev 1.1 + Hailo-8, calibrated run1 576x1024 HEF, OpenCV/async4, camera/CNN/cloud off; Apple M3 Pro CPU scoring. Six shared-flock runs, one pair per practice clip. BRIDGE → COMBO pooled IDF1 .872192 → .891092, MOTA .805285 → .825313, switches 5 → 3, same-ID returns 6/11 → 6/11; end-to-end FPS 77.186 → 77.606 (2599 frames / summed elapsed per setting). mAP@50 not measured. All six requested MOT comparisons byte-identical; 76 staged files SHA256-identical. Per-clip scores, FPS and latency p50/p95: [.agent/report2.md](../.agent/report2.md); evidence in external pi_combo directory. Frame latency excludes measured-support waiting and COMBO final sorted MOT flush at EOF; raw samples unavailable for pooled quantiles. Reused practice, single timing pair; no independent generalization or speedup claim. Pi left on, no pipeline process, lock free.
+Raspberry Pi 5 Model B Rev 1.1 + Hailo-8, calibrated run1 576x1024 HEF, OpenCV/async4, camera/CNN/cloud off; Apple M3 Pro CPU scoring. Six shared-flock runs, one pair per practice clip. BRIDGE → COMBO pooled IDF1 .872192 → .891092, MOTA .805285 → .825313, switches 5 → 3, same-ID returns 6/11 → 6/11; end-to-end FPS 77.186 → 77.606 (2599 frames / summed elapsed per setting). mAP@50 not measured. All six requested MOT comparisons byte-identical; 76 staged files SHA256-identical. Per-clip scores, FPS and latency p50/p95: .agent/report2.md (historical local evidence unavailable in this checkout); evidence in external pi_combo directory. Frame latency excludes measured-support waiting and COMBO final sorted MOT flush at EOF; raw samples unavailable for pooled quantiles. Reused practice, single timing pair; no independent generalization or speedup claim. Pi left on, no pipeline process, lock free.
 ## Range01 HEF validation and new-flight capture — 2026-11-21
 
 Raspberry Pi 5 + Hailo-8 / HailoRT4.23; run-D interpreter `primesol_moez/venv/bin/python`, same branch runtime and four-slot headless deployed defaults: camera/CNN/cloud off, no tracker overrides. Every Pi run used the shared flock; no installs, reboot or power-cycle. Apple M3 Pro CPU scoring. Practice clips are tuned on, not blind. Range01 SHA256 `c7f88a023c1ffdcb2a81421343c28274b398d276f2ce6e00d5c809d80bbdab70`; score calibration absent for this HEF.
@@ -1063,7 +1082,7 @@ Sixty configurations measured: N=0,1,2,3,4,5,6,8,10; seconds=.1,.25,.5,.75,1; ea
 
 Same Apple M3 Pro CPU, production tracker + ID + format + output flush, three fresh passes, 7,797 frame samples: pooled p50/p95/max **0.158375/0.229467/0.543667 ms**. Excludes decode/inference/cache load/stabilization/fsync; end-to-end FPS and mAP@50 **not measured**. Thirty real-cache prefix checks and six parent default/combo byte checks pass. Full host suite **750 passed / 7 optional skips**, with `OPENCV_VIDEOIO_PRIORITY_AVFOUNDATION=0` to avoid unavailable sandbox hardware encoding.
 
-Per-clip/full sweep, audit, LOVO and CPU details: [realtime report](../.agent/realtime_report.md); reproducible [runner](../scripts/eval_realtime.py), [latency checker](../scripts/latency_report.py), [Pi measurement script](../scripts/pi/measure_realtime.sh). Pi offline; script syntax checked only, no deployment or live latency measurement. Main already includes PR49 single-file output; redeploy the runtime source bundle and new config/scripts to the actual release before using realtime. No new dependency/model, training, source-data writes, commit or push.
+Per-clip/full sweep, audit, LOVO and CPU details: realtime report (historical local evidence unavailable in this checkout); reproducible [runner](../scripts/eval_realtime.py), [latency checker](../scripts/latency_report.py), [Pi measurement script](../scripts/pi/measure_realtime.sh). Pi offline; script syntax checked only, no deployment or live latency measurement. Main already includes PR49 single-file output; redeploy the runtime source bundle and new config/scripts to the actual release before using realtime. No new dependency/model, training, source-data writes, commit or push.
 
 ## 2026-11-22 — Causal CNN trust gate (`--cnn-trust-gate 0.96`)
 

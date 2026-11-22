@@ -1,0 +1,4 @@
+# Easy identity diagnosis
+Owner Tahaa00; branch agent/p90-easy. User-authorized scope: src/primesol/skytrack.py, configs/reentry_easy.json, scripts/eval_easy_identity.py, tests/test_easy_identity.py, .agent/report.md, .agent/easy/ evidence, README and required STATUS/RESULTS/LEARNINGS/PRESENTATION_LOG. Diagnose every easy switch/fragment, minimal general default-OFF fix; <=12 settings, LOVO, medium/hard non-regression, default byte parity, extra sanity, timing and full pytest. Offline foreground only; no training/Pi/push/PR. Local commit requested.
+
+Completed: bounded active_velocity_evidence, two-choice LOVO, every easy event documented in docs/archive/EASY_IDENTITY.md, default/medium/hard/extra byte gates, paired CPU timing and625 passing tests/7 skipped. Original shared Git metadata blocks staging/pull; preserve the local agent/p90-easy commit in an isolated clone and an importable bundle. No Pi/training/push/PR.
