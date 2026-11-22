@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PrimeSol: drone tracking on Raspberry Pi 5 + Hailo-8</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #131a26;
+      --panel-2: #192233;
+      --border: #273349;
+      --text: #eef3fb;
+      --muted: #93a4bf;
+      --accent: #38bdf8;
+      --accent-strong: #0284c7;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .container {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 24px 28px 48px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 24px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .header-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .pi-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 0.9rem;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .dot.ok { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+    .dot.err { background: var(--err); box-shadow: 0 0 10px var(--err); }
+
+    select, input[type="file"], button {
+      font-family: inherit;
+      font-size: 0.95rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      padding: 9px 14px;
+    }
+
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      transition: background 0.15s ease, opacity 0.15s ease;
+    }
+
+    button.primary {
+      background: var(--accent-strong);
+      border-color: var(--accent);
+      color: #ffffff;
+      padding: 11px 22px;
+      font-size: 1rem;
+    }
+
+    button.primary:hover:not(:disabled) {
+      background: var(--accent);
+      color: #06121f;
+    }
+
+    button.ghost {
+      background: transparent;
+      padding: 4px 10px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    .upload-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .upload-box {
+      flex: 1 1 360px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--panel-2);
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+    }
+
+    .upload-box input[type="file"] {
+      border: none;
+      background: transparent;
+      padding: 0;
+      width: 100%;
+    }
+
+    .steps {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .step {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .step.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .step.complete {
+      border-color: var(--ok);
+      color: var(--ok);
+      background: rgba(34, 197, 94, 0.12);
+    }
+
+    .step.failed {
+      border-color: var(--err);
+      color: var(--err);
+      background: rgba(239, 68, 68, 0.14);
+    }
+
+    .error-banner {
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid var(--err);
+      color: #fecaca;
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+      font-weight: 600;
+      font-size: 1.05rem;
+    }
+
+    .log-box {
+      margin: 0;
+      background: #06090f;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-family: var(--mono);
+      font-size: 0.84rem;
+      color: #cbd5e1;
+      max-height: 220px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .stat-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 22px;
+    }
+
+    .stat-label {
+      color: var(--muted);
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 6px;
+    }
+
+    .stat-value {
+      font-size: 2.5rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: var(--text);
+      line-height: 1.1;
+    }
+
+    .stat-sub {
+      margin-top: 8px;
+      font-size: 0.95rem;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+
+    .results-layout {
+      display: grid;
+      grid-template-columns: minmax(320px, 1.25fr) minmax(320px, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 980px) {
+      .results-layout { grid-template-columns: 1fr; }
+    }
+
+    .video-wrap video {
+      width: 100%;
+      border-radius: 10px;
+      background: #000000;
+      display: block;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 1.15rem;
+    }
+
+    a.download-link {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+
+    a.download-link:hover {
+      text-decoration: underline;
+    }
+
+    .table-wrap {
+      max-height: 460px;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--mono);
+      font-size: 0.84rem;
+    }
+
+    th, td {
+      padding: 8px 10px;
+      text-align: right;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      background: var(--panel-2);
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    tr.empty-row td {
+      color: var(--muted);
+      opacity: 0.7;
+    }
+
+    .meta-note {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>PrimeSol: drone tracking on Raspberry Pi 5 + Hailo-8</h1>
+      <div class="header-controls">
+        <div class="pi-pill" id="piPill">
+          <span class="dot" id="piDot"></span>
+          <span id="piText">Checking Pi status...</span>
+          <button type="button" class="ghost" id="refreshPiBtn">Refresh</button>
+        </div>
+        <select id="pastJobsSelect" aria-label="Past runs">
+          <option value="">Past runs...</option>
+        </select>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="upload-row">
+        <div class="upload-box">
+          <input type="file" id="videoInput" accept="video/*">
+        </div>
+        <button type="button" class="primary" id="runBtn">Run on Pi 5</button>
+      </div>
+    </section>
+
+    <section class="card hidden" id="statusCard">
+      <div class="section-head">
+        <h2 id="jobTitle">Job</h2>
+        <span id="jobBadge" class="step">idle</span>
+      </div>
+      <div class="steps" id="stepsBar">
+        <span class="step" data-step="uploading">uploading</span>
+        <span class="step" data-step="copying">copying</span>
+        <span class="step" data-step="running">running</span>
+        <span class="step" data-step="fetching">fetching</span>
+        <span class="step" data-step="rendering">rendering</span>
+        <span class="step" data-step="done">done</span>
+      </div>
+      <div class="error-banner hidden" id="errorBanner"></div>
+      <pre class="log-box" id="logBox"></pre>
+    </section>
+
+    <section class="hidden" id="resultsSection">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Throughput</div>
+          <div class="stat-value" id="statFps">-</div>
+          <div class="stat-sub">end-to-end FPS</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Latency p50</div>
+          <div class="stat-value" id="statP50">-</div>
+          <div class="stat-sub" id="statLatSub">p95 - | max - | mean -</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Frames</div>
+          <div class="stat-value" id="statFrames">-</div>
+          <div class="stat-sub" id="statRowsSub">0 drone rows</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Drone IDs</div>
+          <div class="stat-value" id="statIdsCount">-</div>
+          <div class="stat-sub" id="statIdsList">IDs: -</div>
+        </div>
+      </div>
+
+      <div class="results-layout">
+        <div class="card video-wrap">
+          <div class="section-head">
+            <h2>Annotated Video</h2>
+            <span class="meta-note" id="videoMeta"></span>
+          </div>
+          <video id="resultVideo" controls autoplay muted loop playsinline></video>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <h2>Detections</h2>
+            <a class="download-link hidden" id="downloadLink" href="#" download="detection.txt">Download detection.txt</a>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>frame</th>
+                  <th>id</th>
+                  <th>left</th>
+                  <th>top</th>
+                  <th>width</th>
+                  <th>height</th>
+                  <th>latency ms</th>
+                </tr>
+              </thead>
+              <tbody id="rowsBody"></tbody>
+            </table>
+          </div>
+          <div class="meta-note" id="rowsNote"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const ACTIVE_STATUSES = new Set(["uploading", "copying", "running", "fetching", "rendering"]);
+    const STEP_ORDER = ["uploading", "copying", "running", "fetching", "rendering", "done"];
+
+    const piDot = document.getElementById("piDot");
+    const piText = document.getElementById("piText");
+    const refreshPiBtn = document.getElementById("refreshPiBtn");
+    const pastJobsSelect = document.getElementById("pastJobsSelect");
+    const videoInput = document.getElementById("videoInput");
+    const runBtn = document.getElementById("runBtn");
+    const statusCard = document.getElementById("statusCard");
+    const jobTitle = document.getElementById("jobTitle");
+    const jobBadge = document.getElementById("jobBadge");
+    const stepsBar = document.getElementById("stepsBar");
+    const errorBanner = document.getElementById("errorBanner");
+    const logBox = document.getElementById("logBox");
+    const resultsSection = document.getElementById("resultsSection");
+
+    const statFps = document.getElementById("statFps");
+    const statP50 = document.getElementById("statP50");
+    const statLatSub = document.getElementById("statLatSub");
+    const statFrames = document.getElementById("statFrames");
+    const statRowsSub = document.getElementById("statRowsSub");
+    const statIdsCount = document.getElementById("statIdsCount");
+    const statIdsList = document.getElementById("statIdsList");
+    const resultVideo = document.getElementById("resultVideo");
+    const videoMeta = document.getElementById("videoMeta");
+    const downloadLink = document.getElementById("downloadLink");
+    const rowsBody = document.getElementById("rowsBody");
+    const rowsNote = document.getElementById("rowsNote");
+
+    let currentJobId = null;
+    let pollTimer = null;
+    let loadedVideoJobId = null;
+
+    async function fetchPiStatus() {
+      piText.textContent = "Checking Pi...";
+      try {
+        const res = await fetch("/api/pi");
+        const data = await res.json();
+        if (data.reachable) {
+          piDot.className = "dot ok";
+          const parts = [data.host || "Pi 5"];
+          if (data.release) parts.push(data.release);
+          if (data.temp) parts.push(data.temp);
+          piText.textContent = parts.join(" · ");
+        } else {
+          piDot.className = "dot err";
+          piText.textContent = `${data.host || "Pi"} unreachable`;
+        }
+      } catch (err) {
+        piDot.className = "dot err";
+        piText.textContent = "Pi status error";
+      }
+    }
+
+    async function refreshPastJobs(selectId = null) {
+      try {
+        const res = await fetch("/api/jobs");
+        const data = await res.json();
+        const selected = selectId || currentJobId || "";
+        pastJobsSelect.innerHTML = '<option value="">Past runs...</option>';
+        for (const job of data.jobs || []) {
+          const opt = document.createElement("option");
+          opt.value = job.job_id;
+          const fpsLabel = job.stats ? ` · ${job.stats.fps.toFixed(1)} FPS` : "";
+          opt.textContent = `${job.job_id} (${job.filename}, ${job.status}${fpsLabel})`;
+          if (job.job_id === selected) opt.selected = true;
+          pastJobsSelect.appendChild(opt);
+        }
+        if (data.active_job_id && !currentJobId) {
+          selectJob(data.active_job_id);
+        }
+      } catch (_) {
+        // Ignore transient fetch errors
+      }
+    }
+
+    function updateSteps(status) {
+      const idx = STEP_ORDER.indexOf(status);
+      for (const el of stepsBar.querySelectorAll(".step")) {
+        const stepName = el.dataset.step;
+        const stepIdx = STEP_ORDER.indexOf(stepName);
+        el.className = "step";
+        if (status === "error") {
+          if (stepIdx >= 0 && stepIdx < STEP_ORDER.length - 1) {
+            el.classList.add("failed");
+          }
+        } else if (status === "done") {
+          el.classList.add("complete");
+        } else if (stepIdx < idx) {
+          el.classList.add("complete");
+        } else if (stepIdx === idx) {
+          el.classList.add("active");
+        }
+      }
+      jobBadge.textContent = status;
+      jobBadge.className = "step";
+      if (status === "done") jobBadge.classList.add("complete");
+      else if (status === "error") jobBadge.classList.add("failed");
+      else if (ACTIVE_STATUSES.has(status)) jobBadge.classList.add("active");
+    }
+
+    function renderStats(stats) {
+      statFps.textContent = `${stats.fps.toFixed(1)} FPS`;
+      statP50.textContent = `${stats.latency_ms.p50.toFixed(1)} ms`;
+      statLatSub.textContent =
+        `p95 ${stats.latency_ms.p95.toFixed(1)} | ` +
+        `max ${stats.latency_ms.max.toFixed(1)} | ` +
+        `mean ${stats.latency_ms.mean.toFixed(1)} ms`;
+      statFrames.textContent = String(stats.frames);
+      statRowsSub.textContent = `${stats.rows_with_drones} drone rows`;
+      statIdsCount.textContent = String(stats.unique_id_count);
+      statIdsList.textContent = stats.unique_ids.length
+        ? `IDs: ${stats.unique_ids.join(", ")}`
+        : "IDs: none";
+    }
+
+    function renderRows(rows, totalRows) {
+      rowsBody.innerHTML = "";
+      const frag = document.createDocumentFragment();
+      for (const row of rows) {
+        const tr = document.createElement("tr");
+        if (row.id === -1) tr.className = "empty-row";
+        const cells = [
+          row.frame,
+          row.id,
+          row.left.toFixed(1),
+          row.top.toFixed(1),
+          row.width.toFixed(1),
+          row.height.toFixed(1),
+          row.latency_ms.toFixed(2),
+        ];
+        for (const val of cells) {
+          const td = document.createElement("td");
+          td.textContent = String(val);
+          tr.appendChild(td);
+        }
+        frag.appendChild(tr);
+      }
+      rowsBody.appendChild(frag);
+      rowsNote.textContent =
+        totalRows > rows.length
+          ? `Showing first ${rows.length} of ${totalRows} rows`
+          : `${totalRows} rows`;
+    }
+
+    function renderJob(job) {
+      statusCard.classList.remove("hidden");
+      jobTitle.textContent = `${job.job_id} — ${job.filename}`;
+      updateSteps(job.status);
+
+      const running = ACTIVE_STATUSES.has(job.status);
+      runBtn.disabled = running;
+
+      if (job.status === "error" && job.error) {
+        errorBanner.textContent = job.error;
+        errorBanner.classList.remove("hidden");
+      } else {
+        errorBanner.classList.add("hidden");
+        errorBanner.textContent = "";
+      }
+
+      logBox.textContent = (job.log_tail || []).join("\n");
+      logBox.scrollTop = logBox.scrollHeight;
+
+      if (job.status === "done" && job.stats) {
+        resultsSection.classList.remove("hidden");
+        renderStats(job.stats);
+        renderRows(job.rows || [], job.total_rows || 0);
+
+        if (job.has_detection) {
+          downloadLink.href = `/api/jobs/${encodeURIComponent(job.job_id)}/detection.txt`;
+          downloadLink.classList.remove("hidden");
+        } else {
+          downloadLink.classList.add("hidden");
+        }
+
+        if (job.has_video && loadedVideoJobId !== job.job_id) {
+          loadedVideoJobId = job.job_id;
+          resultVideo.src = `/api/jobs/${encodeURIComponent(job.job_id)}/video`;
+          videoMeta.textContent = job.filename;
+        }
+      } else {
+        resultsSection.classList.add("hidden");
+        if (loadedVideoJobId && loadedVideoJobId !== job.job_id) {
+          resultVideo.removeAttribute("src");
+          resultVideo.load();
+          loadedVideoJobId = null;
+        }
+      }
+    }
+
+    async function pollJob() {
+      if (!currentJobId) return;
+      try {
+        const res = await fetch(`/api/jobs/${encodeURIComponent(currentJobId)}`);
+        if (!res.ok) return;
+        const job = await res.json();
+        renderJob(job);
+        if (!ACTIVE_STATUSES.has(job.status)) {
+          stopPolling();
+          refreshPastJobs(job.job_id);
+        }
+      } catch (_) {
+        // Retry on next 1s tick
+      }
+    }
+
+    function stopPolling() {
+      if (pollTimer !== null) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    }
+
+    function selectJob(jobId) {
+      stopPolling();
+      currentJobId = jobId;
+      loadedVideoJobId = null;
+      if (!jobId) return;
+      pollJob();
+      pollTimer = setInterval(pollJob, 1000);
+    }
+
+    runBtn.addEventListener("click", async () => {
+      const file = videoInput.files && videoInput.files[0];
+      if (!file) {
+        alert("Choose a video file first.");
+        return;
+      }
+      runBtn.disabled = true;
+      const form = new FormData();
+      form.append("file", file);
+      try {
+        const res = await fetch("/api/jobs", { method: "POST", body: form });
+        const data = await res.json();
+        if (!res.ok) {
+          runBtn.disabled = false;
+          statusCard.classList.remove("hidden");
+          errorBanner.textContent = data.detail || "Failed to start job";
+          errorBanner.classList.remove("hidden");
+          return;
+        }
+        selectJob(data.job_id);
+        refreshPastJobs(data.job_id);
+      } catch (err) {
+        runBtn.disabled = false;
+        statusCard.classList.remove("hidden");
+        errorBanner.textContent = String(err);
+        errorBanner.classList.remove("hidden");
+      }
+    });
+
+    pastJobsSelect.addEventListener("change", () => {
+      if (pastJobsSelect.value) {
+        selectJob(pastJobsSelect.value);
+      }
+    });
+
+    refreshPiBtn.addEventListener("click", fetchPiStatus);
+
+    fetchPiStatus();
+    refreshPastJobs();
+  </script>
+</body>
+</html>

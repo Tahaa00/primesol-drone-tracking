@@ -1,3 +1,10 @@
+## 2026-11-22 02:30 · Live demo app: upload a video, the Pi tracks it · Taha (AI: Gemini via agy, review Claude Opus 5.5)
+- **What:** a one-page local web app: upload a video, it is copied to the Raspberry Pi 5 + Hailo-8, run with the active release, and detection.txt, FPS, latency and an annotated video (box + ID per drone) come back on screen.
+- **Why it matters:** the judges can hand us any clip and watch us track and monitor it on the edge board in about a minute, with real timing from the Pi.
+- **Proof:** indoor test clip (270 frames) through the app on the Pi: 76.1 FPS, latency p50/p95/max 23.4/25.5/34.9 ms, 1 drone ID; 4 app tests + 759 repo tests passed.
+- **Slide idea:** live demo: drop a clip, show the stat cards and annotated video side by side with detection.txt.
+- **Honest limits:** one run at a time (the Pi lock turns away a second run); the annotated video is drawn on the Mac from detection.txt, not on the Pi.
+
 ## 2026-11-22 01:40 · Real time on the Pi: 26 ms per frame at 59 FPS · Taha (AI: Claude Opus 5.5)
 - **What:** ran the real-time pipeline with the CNN trust gate on the Raspberry Pi 5 + Hailo-8 and made 2 Hailo requests in flight the real-time default.
 - **Why it matters:** every frame is answered from that frame and earlier ones only, 26 ms after it arrives, so we track and monitor live instead of writing answers up to 8.8 s late.

@@ -382,3 +382,10 @@ Apple M3 Pro CPU replay of the calibrated Pi practice caches: selected realtime 
 - [latency_report.py](scripts/latency_report.py): `python scripts/latency_report.py clip1/detection.txt clip2/detection.txt`; validates eight finite columns, one timestamp pair per frame, ordered contiguous frames from 1, and ordered receipt/answer times. Reports per-video and frame-weighted pooled p50/p95/max ms and receipt FPS. FPS uses `(frames-1)/(last_receipt-first_receipt)`; pooling sums within-video intervals and spans, excluding gaps between videos. A single-frame FPS is unavailable.
 - [Pi measurement script](scripts/pi/measure_realtime.sh): after redeployment, set `VIDEOS` to the root containing practice `clip/video.mp4` files and run `bash scripts/pi/measure_realtime.sh`. Resolves `~/primesol/run-video` to its release, uses that release's venv/model/calibration and the shared lock, and makes fresh output folders for inflight 1, sync and inflight 4. `RELEASE` can override the launcher; `OUT_ROOT` can override the parent measurement directory. Pi execution is pending.
 - [Causality tests](tests/test_realtime.py), [latency tests](tests/test_latency_report.py), [task](tasks/realtime-zero-lookahead.md). No new dependencies, models or training.
+
+## Live demo app (upload a video, run on the Pi)
+```bash
+python3 -m venv .venv-demo && .venv-demo/bin/pip install -r requirements-demo.txt
+scripts/demo_app.sh   # opens http://127.0.0.1:8501
+```
+Needs SSH key login to the Pi (`PRIMESOL_PI_HOST`, default `hacker2@hacker2.local`). Runs are kept in `demo_app_runs/`.
