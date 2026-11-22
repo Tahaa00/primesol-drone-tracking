@@ -18,7 +18,7 @@ while (($#)); do
             if (($# >= 2)) && [[ "$2" != --* ]]; then
                 cnn_gate="$2"; shift 2
             else
-                cnn_gate="${cnn_gate:-0.96}"; shift
+                cnn_gate="${cnn_gate:-0.85}"; shift
             fi
             ;;
         *) echo "Unknown argument: $1" >&2; exit 2 ;;

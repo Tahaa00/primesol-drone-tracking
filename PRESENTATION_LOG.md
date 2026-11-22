@@ -1,3 +1,10 @@
+## 2026-11-22 02:30 · CNN trust gate relaxed to 0.85 so indoor drones are not hidden · Taha (AI: Claude Opus 5.5)
+- **What:** lowered the real-time CNN trust threshold from 0.96 to 0.85.
+- **Why it matters:** at 0.96 the outdoor-trained CNN hid real drones in indoor footage (one clip showed nothing); a monitoring system must not go blind on new scenes.
+- **Proof:** practice replay pooled IDF1 0.891628 at 0.85 (0.896614 at 0.96, 0.891092 old hold); Pi 5 + Hailo-8 indoor clip: 2 drones tracked, 60.3 FPS, 26.5 ms median latency.
+- **Slide idea:** same indoor clip side by side, gate 0.96 (no boxes) vs 0.85 (both drones tracked).
+- **Honest limits:** indoor clips have no ground truth; 37 more false boxes on practice than at 0.96.
+
 ## 2026-11-22 01:40 · Real time on the Pi: 26 ms per frame at 59 FPS · Taha (AI: Claude Opus 5.5)
 - **What:** ran the real-time pipeline with the CNN trust gate on the Raspberry Pi 5 + Hailo-8 and made 2 Hailo requests in flight the real-time default.
 - **Why it matters:** every frame is answered from that frame and earlier ones only, 26 ms after it arrives, so we track and monitor live instead of writing answers up to 8.8 s late.

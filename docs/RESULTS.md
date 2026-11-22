@@ -1093,3 +1093,7 @@ Raspberry Pi 5 + Hailo-8, HailoRT 4.23, OpenCV 4.10 DNN CPU for the CNN, run-1 H
 | `--hailo-inflight 4` | 64.9 | 50.5 / 77.6 / 129.1 | 0.896614 | 0.825591 | 1 | 26 | 600 |
 
 Boxes and IDs are identical across queue modes and to the offline replay. Previous deployed release 81419d88 (0.75 s hold, inflight 4): p50 42 ms but p95 234 ms and max 8,826 ms from held output. Each output folder held exactly one 8-column `detection.txt`. The SoC reached 82–83 °C and set the soft temperature-limit flag during back-to-back runs (likely cause of the 90 ms hard-clip maximum). Inflight-3 MOTA/IDSW/FP/FN were not scored separately.
+
+### CNN trust gate threshold 0.96 -> 0.85 — 2026-11-22
+
+On three indoor phone videos (no ground truth, used only as a check), the 0.96 gate hid real drones (on one clip it output no boxes at all) because the outdoor-trained CNN scores indoor drones around 0.73-0.93. Threshold sweep on the calibrated practice replay (all-history mean, `align="global"`): 0.50 0.886299, 0.70 0.888423, 0.80 0.891226, **0.85 0.891628** (MOTA 0.8153, IDSW 1, FP 63, FN 600), 0.90 0.894047, 0.96 0.896614. Deployed default is now 0.85: still above the non-causal 0.75 s hold (0.891092) and it shows the drones in all three indoor clips. Pi 5 + Hailo-8 on the 2.20.33 clip at 0.85: 2 drone IDs (185 and 168 frames), 60.3 FPS, latency p50/p95/max 26.5/27.9/37.9 ms. The threshold choice was informed by those clips, so the practice number is the only scored evidence.
