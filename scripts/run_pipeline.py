@@ -141,7 +141,7 @@ def check_output_paths(source, cache, output, dump):
 
 
 def run_pipeline(source, output=None, *, model=None, cache=None, detector=None, cnn=None, cnn_threshold=None,
-                 cnn_trust_gate=None,
+                 cnn_trust_gate=None, cnn_trust_window=None,
                  cloud_enabled=False, device='cpu', imgsz=832, max_frames=0, decoder='auto', camera_correction='off', dump_detections=None, motion_bridge='off', active_velocity_evidence='off', output_min_support_s=0.0, realtime='off', output_min_support_frames=0):
     source = Path(source)
     output = result_path(source, output)
@@ -166,6 +166,12 @@ def run_pipeline(source, output=None, *, model=None, cache=None, detector=None, 
             raise ValueError('cnn-trust-gate requires realtime on')
         if cnn is None:
             raise ValueError('cnn-trust-gate requires a CNN model')
+    if cnn_trust_window is not None:
+        if cnn_trust_gate is None:
+            raise ValueError('cnn-trust-window requires cnn-trust-gate')
+        if isinstance(cnn_trust_window, bool) or not isinstance(cnn_trust_window, (int, np.integer)) or int(cnn_trust_window) < 1:
+            raise ValueError('cnn-trust-window must be an integer >= 1')
+        cnn_trust_window = int(cnn_trust_window)
     if cnn is not None:
         if cnn_threshold is None and cnn_trust_gate is None:
             raise ValueError('CNN requires a valid frozen validation threshold')
@@ -203,7 +209,7 @@ def run_pipeline(source, output=None, *, model=None, cache=None, detector=None, 
     tracker = SkyTracker(fps, width, height, cfg)
     motion = CameraMotion(fps=fps) if camera_correction == 'on' else None
     buffer = FrameBuffer()
-    trust_gate = TrustGate(cnn, cnn_trust_gate) if cnn_trust_gate is not None else None
+    trust_gate = TrustGate(cnn, cnn_trust_gate, window=cnn_trust_window) if cnn_trust_gate is not None else None
     cached = {}
     if data is not None:
         for index in np.unique(data['frame_index']):
@@ -330,6 +336,7 @@ def run_pipeline(source, output=None, *, model=None, cache=None, detector=None, 
                'detector': detector.metadata() if detector is not None else {'backend': 'cache' if data is not None else 'ultralytics'},
                'cnn_enabled': cnn is not None, 'cnn_rejected': rejected, 'cnn_capped': capped,
                'cnn_trust_gate': cnn_trust_gate,
+               'cnn_trust_window': cnn_trust_window,
                'cnn_trust_calls': trust_gate.calls if trust_gate is not None else 0,
                'cnn_trust_suppressed': trust_gate.suppressed if trust_gate is not None else 0,
                'active_velocity_evidence': active_velocity_evidence, 'output_min_support_s': output_min_support_s,
@@ -353,6 +360,7 @@ def main(argv=None):
     parser.add_argument('--cnn-model', help='Opt-in validated temporal CNN ONNX')
     parser.add_argument('--cnn-card', help='Frozen Fara-val model card beside ONNX by default')
     parser.add_argument('--cnn-trust-gate', type=float, default=None, help='Realtime-only causal per-ID CNN trust threshold in [0,1]; requires --realtime on and --cnn-model; default off')
+    parser.add_argument('--cnn-trust-window', type=int, default=None, help='Sliding window length (>= 1) for CNN trust gate mean; requires --cnn-trust-gate; default all-history')
     parser.add_argument('--cloud', action='store_true', help='Experimental cloud; worsened current practice IDF1')
     parser.add_argument('--camera-correction', choices=['on','off'], default='off', help='CameraMotion correction; off follows the shared default, on restores stabilization')
     parser.add_argument('--motion-bridge', choices=['on', 'off'], default='off', help='Experimental short-gap re-entry motion bridge; default off')
@@ -383,6 +391,11 @@ def main(argv=None):
                 raise ValueError('--cnn-trust-gate requires --cnn-model')
             if not np.isfinite(args.cnn_trust_gate) or not 0 <= args.cnn_trust_gate <= 1:
                 raise ValueError('--cnn-trust-gate must be finite and in [0, 1]')
+        if args.cnn_trust_window is not None:
+            if args.cnn_trust_gate is None:
+                raise ValueError('--cnn-trust-window requires --cnn-trust-gate')
+            if args.cnn_trust_window < 1:
+                raise ValueError('--cnn-trust-window must be >= 1')
         if args.cnn_model:
             if args.cnn_trust_gate is not None and not args.cnn_card:
                 model_path = Path(args.cnn_model)
@@ -413,6 +426,7 @@ def main(argv=None):
                 detector = resources.enter_context(HailoDetector(args.hef, score_calibration=args.hef_score_calibration, classes=args.hailo_class, inflight=0 if args.hailo_sync else args.hailo_inflight))
             run_pipeline(args.source, model=model, cache=args.cache, detector=detector,
                          cnn=runner, cnn_threshold=threshold, cnn_trust_gate=args.cnn_trust_gate,
+                         cnn_trust_window=args.cnn_trust_window,
                          cloud_enabled=args.cloud,
                          device=args.device, imgsz=args.imgsz, max_frames=args.max_frames,
                          decoder=args.decoder, camera_correction=args.camera_correction,

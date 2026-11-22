@@ -119,10 +119,11 @@ def score(accs, names):
 def evaluate_cnn_gate(args, sequences, names, caches, hashes):
     cv2.setNumThreads(1)
     bf = BranchFilter(args.cnn_model)
-    gate = TrustGate(bf, args.cnn_trust_gate, align='global')
+    gate = TrustGate(bf, args.cnn_trust_gate, align='global', window=args.cnn_trust_window)
     cfg = TrackerConfig(realtime=True, output_min_support_frames=0, output_min_support_s=0.0,
                         reentry_motion_bridge=True, active_velocity_evidence=True)
-    gate_dir = args.out / f'cnn_gate_{args.cnn_trust_gate:g}'
+    win_tag = f'_w{args.cnn_trust_window}' if args.cnn_trust_window is not None else ''
+    gate_dir = args.out / f'cnn_gate_{args.cnn_trust_gate:g}{win_tag}'
     base_dir = args.out / 'no_gate'
     gate_dir.mkdir(exist_ok=True)
     base_dir.mkdir(exist_ok=True)
@@ -156,6 +157,7 @@ def evaluate_cnn_gate(args, sequences, names, caches, hashes):
         input_sha256=hashes,
         cnn_model=str(args.cnn_model),
         cnn_trust_gate=args.cnn_trust_gate,
+        cnn_trust_window=args.cnn_trust_window,
         backend=bf.backend,
         cnn_calls=total_calls,
         cnn_patches=total_patches,
@@ -180,6 +182,7 @@ def main():
     p.add_argument('--hef', default=None, help='Local HEF for calibration hash check; never executed')
     p.add_argument('--cnn-model', type=Path, default=None, help='Optional temporal CNN ONNX for causal trust gate')
     p.add_argument('--cnn-trust-gate', type=float, default=None, help='Causal per-ID CNN trust threshold in [0, 1]')
+    p.add_argument('--cnn-trust-window', type=int, default=None, help='Sliding window length (>= 1) for CNN trust gate mean; requires --cnn-trust-gate')
     p.add_argument('--out', type=Path, required=True)
     p.add_argument('--start', type=int, default=0)
     p.add_argument('--stop', type=int, default=60)
@@ -191,6 +194,11 @@ def main():
         p.error('--cnn-model and --cnn-trust-gate must be provided together')
     if args.cnn_trust_gate is not None and (not np.isfinite(args.cnn_trust_gate) or not 0 <= args.cnn_trust_gate <= 1):
         p.error('--cnn-trust-gate must be finite and in [0, 1]')
+    if args.cnn_trust_window is not None:
+        if args.cnn_trust_gate is None:
+            p.error('--cnn-trust-window requires --cnn-trust-gate')
+        if args.cnn_trust_window < 1:
+            p.error('--cnn-trust-window must be >= 1')
     args.out.mkdir(parents=True, exist_ok=True)
     sequences = discover_videos(args.videos)
     names = [name for name, _, _ in sequences]

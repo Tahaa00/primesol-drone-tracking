@@ -1,3 +1,10 @@
+## 2026-11-22 02:02 · Sliding-window recovery for CNN trust gate · Taha (AI: Gemini via agy)
+- **What:** added an optional `--cnn-trust-window` (`TrustGate(..., window=W)`) so a track is trusted once its last `W` CNN scores average at least the threshold, keeping all-history (`None`) as the default.
+- **Why it matters:** lets us track and monitor drones that start with a few blurred/low-score frames instead of blocking their ID forever, while keeping the default `None / 0.96` path unchanged.
+- **Proof:** Darwin arm64 calibrated-cache replay (2,599 frames): `None / 0.96` matches 0.896614 IDF1 (MOTA 0.825591, 1 IDSW, 26 FP); `window=5 / 0.96` gives 0.891226 IDF1 (0.822253 MOTA, 77 CNN calls, 30 prefix checks pass); LOVO pooled 0.896208; 13 direct checks in `tests/test_trust_gate.py` pass; Pi E2E FPS and pytest not run here.
+- **Slide idea:** show an initially blurred drone recovering trust after 5 clean frames alongside the practice window×threshold comparison.
+- **Honest limits:** on the reused hard clip, finite windows also admit a hybrid clutter-then-drone track (`hard` ID 4, FP 26→48–56, FN 600→583–589); indoor video was not re-scored here.
+
 ## 2026-11-22 01:40 · Real time on the Pi: 26 ms per frame at 59 FPS · Taha (AI: Claude Opus 5.5)
 - **What:** ran the real-time pipeline with the CNN trust gate on the Raspberry Pi 5 + Hailo-8 and made 2 Hailo requests in flight the real-time default.
 - **Why it matters:** every frame is answered from that frame and earlier ones only, 26 ms after it arrives, so we track and monitor live instead of writing answers up to 8.8 s late.

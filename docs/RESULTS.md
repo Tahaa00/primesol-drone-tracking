@@ -1093,3 +1093,29 @@ Raspberry Pi 5 + Hailo-8, HailoRT 4.23, OpenCV 4.10 DNN CPU for the CNN, run-1 H
 | `--hailo-inflight 4` | 64.9 | 50.5 / 77.6 / 129.1 | 0.896614 | 0.825591 | 1 | 26 | 600 |
 
 Boxes and IDs are identical across queue modes and to the offline replay. Previous deployed release 81419d88 (0.75 s hold, inflight 4): p50 42 ms but p95 234 ms and max 8,826 ms from held output. Each output folder held exactly one 8-column `detection.txt`. The SoC reached 82–83 °C and set the soft temperature-limit flag during back-to-back runs (likely cause of the 90 ms hard-clip maximum). Inflight-3 MOTA/IDSW/FP/FN were not scored separately.
+
+### Sliding-window `TrustGate` sweep — 2026-11-22
+
+Darwin arm64 CPU (`onnxruntime CPU`, `cv2.setNumThreads(1)`), calibrated run-1 caches (`cal_caches`, 2,599 frames across easy/medium/hard), `colab/f3/model.onnx`, `align="global"`. Reused practice clips; Pi end-to-end FPS, mAP@50, and pytest not run here.
+
+| Window | Threshold | Easy IDF1 / FP / FN | Medium IDF1 / FP / FN | Hard IDF1 / FP / FN | Pooled IDF1 | MOTA | IDSW | FP | FN | CNN calls |
+|---|---:|---|---|---|---|---:|---:|---:|---:|---:|
+| None | 0.94 | 0.9332 / 2 / 46 | 0.9437 / 14 / 70 | 0.8596 / 13 / 484 | 0.896208 | 0.824757 | 1 | 29 | 600 | 113 |
+| None | 0.95 | 0.9332 / 2 / 46 | 0.9437 / 14 / 70 | 0.8604 / 10 / 484 | 0.896614 | 0.825591 | 1 | 26 | 600 | 114 |
+| **None** | **0.96** | 0.9332 / 2 / 46 | 0.9437 / 14 / 70 | 0.8604 / 10 / 484 | **0.896614** | **0.825591** | **1** | **26** | 600 | 114 |
+| None | 0.97 | 0.9332 / 2 / 46 | 0.9437 / 14 / 70 | 0.8604 / 10 / 484 | 0.896614 | 0.825591 | 1 | 26 | 600 | 114 |
+| 3 | 0.94 | 0.9332 / 2 / 46 | 0.9418 / 17 / 70 | 0.8498 / 37 / 467 | 0.890290 | 0.821419 | 3 | 56 | 583 | 71 |
+| 3 | 0.95 | 0.9332 / 2 / 46 | 0.9437 / 14 / 70 | 0.8500 / 37 / 468 | 0.890824 | 0.821975 | 3 | 53 | 584 | 74 |
+| 3 | 0.96 | 0.9332 / 2 / 46 | 0.9437 / 14 / 70 | 0.8500 / 37 / 468 | 0.890824 | 0.821975 | 3 | 53 | 584 | 74 |
+| 3 | 0.97 | 0.9332 / 2 / 46 | 0.9437 / 14 / 70 | 0.8500 / 37 / 468 | 0.890824 | 0.821975 | 3 | 53 | 584 | 74 |
+| 5 | 0.94 | 0.9332 / 2 / 46 | 0.9437 / 14 / 70 | 0.8505 / 36 / 469 | 0.891092 | 0.821975 | 3 | 52 | 585 | 76 |
+| 5 | 0.95 | 0.9332 / 2 / 46 | 0.9437 / 14 / 70 | 0.8505 / 36 / 469 | 0.891092 | 0.821975 | 3 | 52 | 585 | 76 |
+| **5** | **0.96** | 0.9332 / 2 / 46 | 0.9437 / 14 / 70 | 0.8508 / 35 / 469 | 0.891226 | 0.822253 | 3 | 51 | 585 | 77 |
+| 5 | 0.97 | 0.9332 / 2 / 46 | 0.9437 / 14 / 70 | 0.8510 / 35 / 470 | 0.891360 | 0.821975 | 3 | 51 | 586 | 78 |
+| 8 | 0.94 | 0.9332 / 2 / 46 | 0.9437 / 14 / 70 | 0.8515 / 34 / 471 | 0.891628 | 0.821975 | 3 | 50 | 587 | 80 |
+| 8 | 0.95 | 0.9332 / 2 / 46 | 0.9437 / 14 / 70 | 0.8517 / 34 / 472 | 0.891762 | 0.821697 | 3 | 50 | 588 | 81 |
+| 8 | 0.96 | 0.9332 / 2 / 46 | 0.9437 / 14 / 70 | 0.8519 / 33 / 472 | 0.891896 | 0.821975 | 3 | 49 | 588 | 82 |
+| 8 | 0.97 | 0.9332 / 2 / 46 | 0.9437 / 14 / 70 | 0.8524 / 32 / 473 | 0.892164 | 0.821975 | 3 | 48 | 589 | 84 |
+
+- LOVO (`window` + `threshold` selected by pooled training IDF1 on 2 clips, smallest tie-break): held `easy` picks `(None, 0.95)` (`IDF1 0.933165`); held `medium` picks `(None, 0.95)` (`IDF1 0.943700`); held `hard` ties across 15 configs at training IDF1 `0.938272` and picks `(None, 0.94)` (`IDF1 0.859644`). LOVO pooled: **IDF1 0.896208**, **MOTA 0.824757**, **1 IDSW**, **29 FP**, **600 FN**.
+- Finite windows recover the hybrid clutter-then-drone `hard` ID 4 track (FN `600 -> 583–589`, FP `26 -> 48–56`, IDSW `1 -> 3`). On `eval_realtime.py` (`--cnn-trust-window 5 --cnn-trust-gate 0.96`), all 30/30 prefix causality checks pass and pooled CPU latency is `0.638 / 0.521 / 1.519 ms` mean/p50/p95 (`77` CNN calls, `68` suppressed).

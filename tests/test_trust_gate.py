@@ -311,3 +311,155 @@ def test_cli_trust_gate_validation_and_onnx_end_to_end(tmp_path):
     # Valid run with no model_card.json required
     main(["--source", str(source), "--cache", str(cache), "--realtime", "on", "--cnn-model", str(onnx_path), "--cnn-trust-gate", "0.0"])
     assert (tmp_path / "detection.txt").is_file()
+
+    # --cnn-trust-window requires --cnn-trust-gate and >= 1
+    with pytest.raises(SystemExit):
+        main(["--source", str(source), "--cache", str(cache), "--realtime", "on", "--cnn-model", str(onnx_path), "--cnn-trust-window", "5"])
+    with pytest.raises(SystemExit):
+        main(["--source", str(source), "--cache", str(cache), "--realtime", "on", "--cnn-model", str(onnx_path), "--cnn-trust-gate", "0.96", "--cnn-trust-window", "0"])
+    main(["--source", str(source), "--cache", str(cache), "--realtime", "on", "--cnn-model", str(onnx_path), "--cnn-trust-gate", "0.0", "--cnn-trust-window", "5"])
+    assert (tmp_path / "detection.txt").is_file()
+
+
+def test_window_recovers_low_early_scores_and_uses_partial_prefix():
+    early = [0.50, 0.72, 0.65, 0.62, 0.44]
+    late = [0.97, 0.98, 0.99, 0.99, 0.99]
+    scores = early + late
+
+    # All-history mean (window=None) never recovers within these frames.
+    bf_all = ScriptedFilter([[s] for s in scores])
+    gate_all = TrustGate(bf_all, threshold=0.96, window=None)
+    stack = _gray_stack()
+    out_all = []
+    for frame in range(1, len(scores) + 1):
+        out_all.extend(gate_all.filter(stack, [_track(1, frame)], _live(1)))
+    assert out_all == []
+    assert gate_all.calls == len(scores)
+    assert gate_all.suppressed == len(scores)
+
+    # Sliding window=5 drops early low scores and trusts once the last 5 mean >= 0.96.
+    bf_win = ScriptedFilter([[s] for s in scores])
+    gate_win = TrustGate(bf_win, threshold=0.96, window=5)
+    emitted_frames = []
+    for frame in range(1, len(scores) + 4):
+        out = gate_win.filter(stack, [_track(1, frame)], _live(1))
+        emitted_frames.extend(t.frame for t in out)
+    # Frames 1..9 suppressed (window at f9 has [0.44, 0.97, 0.98, 0.99, 0.99] -> 0.874);
+    # frame 10 has [0.97, 0.98, 0.99, 0.99, 0.99] -> 0.984 >= 0.96, then frames 11..13 make 0 CNN calls.
+    assert emitted_frames == [10, 11, 12, 13]
+    assert gate_win.calls == 10
+    assert gate_win.suppressed == 9
+
+    # Before `window` scores exist, use the mean of what exists (here 3 scores -> ~0.963 >= 0.96).
+    bf_partial = ScriptedFilter([[0.91], [0.99], [0.99]])
+    gate_partial = TrustGate(bf_partial, threshold=0.96, window=5)
+    assert gate_partial.filter(stack, [_track(3, 1)], _live(3)) == []
+    assert gate_partial.filter(stack, [_track(3, 2)], _live(3)) == []
+    out3 = gate_partial.filter(stack, [_track(3, 3)], _live(3))
+    assert [(t.frame, t.track_id) for t in out3] == [(3, 3)]
+    assert gate_partial.calls == 3
+
+
+def test_window_none_identical_to_default_and_validation():
+    scores = [[0.91], [0.98], [0.95], [0.99], [1.00]]
+    stack = _gray_stack()
+    gate_default = TrustGate(ScriptedFilter(scores), threshold=0.96)
+    gate_none = TrustGate(ScriptedFilter(scores), threshold=0.96, window=None)
+    assert gate_default.window is None and gate_none.window is None
+
+    out_default = [gate_default.filter(stack, [_track(1, f)], _live(1)) for f in range(1, 7)]
+    out_none = [gate_none.filter(stack, [_track(1, f)], _live(1)) for f in range(1, 7)]
+    assert [[(t.frame, t.track_id) for t in o] for o in out_default] == [
+        [(t.frame, t.track_id) for t in o] for o in out_none
+    ]
+    assert (gate_default.calls, gate_default.patches, gate_default.suppressed) == (
+        gate_none.calls, gate_none.patches, gate_none.suppressed
+    )
+
+    bf = ScriptedFilter([])
+    for bad in (0, -1, 1.5, True, "5"):
+        with pytest.raises(ValueError):
+            TrustGate(bf, 0.96, window=bad)
+
+
+def test_causality_with_window_prefix_replay_identical_rows(tmp_path):
+    # Moving target starts dim (low CNN score for frames 1..5) then turns bright (frames 6..25).
+    n = 25
+    video = tmp_path / "source_window.mp4"
+    writer = cv2.VideoWriter(str(video), cv2.VideoWriter_fourcc(*"mp4v"), 20, (160, 120))
+    assert writer.isOpened()
+    boxes, scores, indices = [], [], []
+    for i in range(1, n + 1):
+        img = np.full((120, 160, 3), 80, np.uint8)
+        x = int(20 + 2 * i)
+        val = 100 if i <= 5 else 220
+        img[40:60, x:x + 20] = val
+        writer.write(img)
+        boxes.append([float(x), 40.0, float(x + 20), 60.0])
+        scores.append(0.9)
+        indices.append(i)
+    writer.release()
+
+    data = dict(
+        frames=np.arange(1, n + 1),
+        boxes=np.array(boxes),
+        scores=np.array(scores),
+        frame_index=np.array(indices),
+        fps=np.array(20.0),
+        width=np.array(160),
+        height=np.array(120),
+    )
+
+    class IntensityFilter:
+        def score(self, frames, crop_boxes, align="local", prev_shift=None, **kwargs):
+            assert align == "global" and prev_shift is None and len(frames) == 3
+            cur = frames[-1]
+            out = []
+            for x1, y1, x2, y2 in crop_boxes:
+                cx, cy = int((x1 + x2) / 2), int((y1 + y2) / 2)
+                out.append(0.99 if cur[cy, cx] > 150 else 0.50)
+            return np.asarray(out, dtype=np.float32)
+
+    cfg = TrackerConfig(realtime=True, reentry_motion_bridge=True, active_velocity_evidence=True)
+    full_none = tmp_path / "full_none.txt"
+    replay(data, full_none, cfg, video=video, trust_gate=TrustGate(IntensityFilter(), 0.96, window=None))
+    none_rows = [",".join(r.split(",")[:6]) for r in full_none.read_text().splitlines() if r.split(",")[1] != "-1"]
+    assert none_rows == []
+
+    gate = TrustGate(IntensityFilter(), 0.96, window=5)
+    full = tmp_path / "full_win.txt"
+    replay(data, full, cfg, video=video, trust_gate=gate)
+    full_rows = [",".join(row.split(",")[:6]) for row in full.read_text().splitlines()]
+    assert any(r.split(",")[1] == "1" for r in full_rows)
+
+    for k in (1, 3, 5, 8, 10, 12, 18, 24):
+        prefix = tmp_path / "prefix_win.txt"
+        replay(data, prefix, cfg, limit=k, video=video, trust_gate=gate)
+        got = [",".join(row.split(",")[:6]) for row in prefix.read_text().splitlines()]
+        assert got == [r for r in full_rows if int(r.split(",")[0]) <= k]
+
+
+def test_run_pipeline_cnn_trust_window_validation_and_forwarding(tmp_path):
+    source = fixture_video(tmp_path, frames=8)
+    cache = fixture_cache(tmp_path, n=8)
+
+    class SeqCNN:
+        def score(self, frames, boxes, align="local", prev_shift=None, **kwargs):
+            frame_idx = getattr(self, "_n", 0) + 1
+            self._n = frame_idx
+            val = 0.50 if frame_idx <= 2 else 0.99
+            return np.full(len(boxes), val, dtype=np.float32)
+
+    with pytest.raises(ValueError):
+        run_pipeline(source, tmp_path / "bad1.txt", cache=cache, cnn=SeqCNN(), cnn_threshold=0.5, cnn_trust_window=5)
+    with pytest.raises(ValueError):
+        run_pipeline(source, tmp_path / "bad2.txt", cache=cache, cnn=SeqCNN(), cnn_trust_gate=0.96, cnn_trust_window=0, realtime="on")
+
+    out = tmp_path / "detection.txt"
+    summary = run_pipeline(source, out, cache=cache, cnn=SeqCNN(), cnn_trust_gate=0.96, cnn_trust_window=3, realtime="on")
+    assert summary["cnn_trust_window"] == 3
+    rows = [line.split(",") for line in out.read_text().splitlines()]
+    # Track births on f3 (1st CNN call: 0.50), f4 (2nd: 0.50), f5 (3rd: 0.99, mean 0.66),
+    # f6 (4th: 0.99, last-3 mean (0.50+0.99+0.99)/3 = 0.826),
+    # f7 (5th: 0.99, last-3 mean (0.99+0.99+0.99)/3 = 0.99 >= 0.96 -> emitted!).
+    assert [int(r[0]) for r in rows if r[1] != "-1"] == [7, 8]
