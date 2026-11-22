@@ -30,7 +30,7 @@ The git hook in `.githooks/pre-commit` and the GitHub check in `.github/workflow
 - Run the project's tests before committing (e.g. `python -m pytest -q`). Report the count in the log entry.
 - Check licences before adding a model, dataset or library (read the LICENSE file). Say so openly if something is AGPL or research-only.
 - Fact-check AI research against the primary source (repo, LICENSE file, paper, official page) before it goes into a doc. Mark anything unchecked as UNVERIFIED.
-- No personal data, no API keys, no local paths (`C:/Users/...`) in committed files.
+- No personal data, no API keys, no local paths (machine-specific absolute paths) in committed files.
 - Index of all files: `README.md`. How we work with AI: `skills-ai-workflow.md`.
 
 ## 3. Team workflow (PrimeSol)
@@ -41,31 +41,24 @@ real-time drone detection + tracking with **stable IDs** (fast motion, close pas
 
 ### Read first, every session
 1. `git pull`
-2. `docs/STATUS.md` (who is doing what), `docs/LEARNINGS.md`, `docs/DECISIONS.md`
-3. Your task file in `tasks/`
+2. `docs/archive/STATUS.md` (who is doing what), `docs/LEARNINGS.md`, `docs/DECISIONS.md`
+3. Historical task files in `docs/archive/tasks/`; current work in `docs/STATUS.md`
 
 ### Stack
-- Python 3.11, Ultralytics YOLO fine-tuned on drone data → `src/primesol/detect.py`
-- Detector: OPEN, decide after benchmark on the Pi. Option A: YOLOv8s (default in code; Hailo Model Zoo ~491 FPS on Hailo-8 at 640, batch 1). Option B: YOLO11s (Model Zoo ~111 FPS; possibly more accurate, compile path less proven). Both go Ultralytics .pt -> ONNX -> Hailo DFC -> .hef.
-- Tracking: BoT-SORT / ByteTrack via Ultralytics trackers, configs in `configs/` → `src/primesol/track.py`
-- Video submission output follows [RESULT_FORMAT.md](RESULT_FORMAT.md). The Pi submission command writes exactly one file, `detection.txt`, beside each source video, with all eight fields and at least one row per frame. Capture and answer times come from the run. Offline box-only replay files and nine-column ground truth remain valid evaluation inputs.
-- Re-ID gallery for re-entry → `src/primesol/reid.py`
-- Export: static ONNX (opset 11, height 576 × width 1024) → Hailo-8 `.hef` on Raspberry Pi 5 + AI HAT+; compile with the Hailo Dataflow Compiler on x86 Linux (Colab), not on the Pi or Mac
-- Training: Colab (`notebooks/finetune_colab.ipynb`), weights never committed
+- Raspberry Pi 5 + Hailo-8: YOLO run-1 HEF at 576×1024 with frozen score calibration.
+- Kalman/Hungarian tracker + ID-recovery layer, motion bridge and active velocity evidence.
+- Causal realtime output + CNN trust gate 0.96; final config: `configs/realtime_cnn.json`.
+- Six box/ID fields; Pi `detection.txt` adds two measured timestamps (eight fields), per [RESULT_FORMAT.md](RESULT_FORMAT.md).
+- Ultralytics export → ONNX → Hailo DFC on x86 Linux → HEF; weights never committed.
 
 ### How to run
-```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-python scripts/run_tracker.py --source path/to/video.mp4 --weights weights/best.pt --tracker configs/botsort_drone.yaml --show
-python scripts/eval_mot.py --gt path/to/gt/gt.txt --pred path/to/detection.txt
-```
+See [README.md](README.md) for the Pi launcher, demo app and scoring commands.
 
 ### Workflow
-- Claim a task in `docs/STATUS.md` **before** starting. Never two people/agents on the same files.
+- Claim a task in `docs/archive/STATUS.md` **before** starting. Never two people/agents on the same files.
 - One branch per task: `task/<name>`, ideally in its own worktree `../wt-<name>`.
 - Only touch the files your task file lists. Need another file? Note it in STATUS.md and ask the lead.
-- Open a PR into `main`. **Only the lead merges.** No direct pushes to `main` except docs/STATUS.md updates.
+- Open a PR into `main`. **Only the lead merges.** No direct pushes to `main` except docs/archive/STATUS.md updates.
 - Before committing in a cloud session: set git author (`git config user.name/user.email`).
 - Commit messages, PRs and files never name the tool that wrote them: no co-author or "generated with" trailers.
 - Every measured result goes into `docs/RESULTS.md` (run, hardware, end-to-end FPS, mAP@50, IDF1, MOTA, ID switches). No number without hardware named.

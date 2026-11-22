@@ -1,3 +1,10 @@
+## 2026-11-22 20:24 · Post-hackathon cleanup · Taha (AI: Codex GPT-6.1 Sol, review Claude Opus 5.5)
+- **What:** rewrote the final-release guide, added final scores, archived stale write-ups and tasks, and removed unreferenced one-off scripts.
+- **Why it matters:** keeps the evidence and commands for how we track and monitor easy to find after the hackathon.
+- **Proof:** Apple Silicon CPU: 763 tests passed, 7 skipped; README.md and docs/RESULTS.md.
+- **Slide idea:** show practice and independent hidden-video scores beside the final pipeline.
+- **Honest limits:** no device run or new performance measurement; recall and re-entry remain the main gap.
+
 ## 2026-11-22 02:30 · Live demo app: upload a video, the Pi tracks it · Taha (AI: Gemini via agy, review Claude Opus 5.5)
 - **What:** a one-page local web app: upload a video, it is copied to the Raspberry Pi 5 + Hailo-8, run with the active release, and detection.txt, FPS, latency and an annotated video (box + ID per drone) come back on screen.
 - **Why it matters:** the judges can hand us any clip and watch us track and monitor it on the edge board in about a minute, with real timing from the Pi.
@@ -128,7 +135,7 @@
 ## 2026-11-21 19:41 · Located confidence loss before tracking · Tahaa00 (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** compared matching float and Pi detections, added a class-range compiler safeguard and documented the exact fresh rebuild.
 - **Why it matters:** track and monitor needs confidence strong enough to confirm stable IDs; retain the proven cal500 deployment.
-- **Proof:** Apple M3 Pro CPU: 599 tests passed, 7 skipped; Pi5/Hailo8: raw F1 .896191, tracking-box F1 .477037; docs/RUN1_HEF_DIAGNOSIS.md.
+- **Proof:** Apple M3 Pro CPU: 599 tests passed, 7 skipped; Pi5/Hailo8: raw F1 .896191, tracking-box F1 .477037; docs/archive/RUN1_HEF_DIAGNOSIS.md.
 - **Slide idea:** show nearly identical boxes beside .843 float and .388 native HEF confidence.
 - **Honest limits:** no new HEF compiled; compiler mitigation recovery remains unmeasured; practice clips are not blind.
 
@@ -162,7 +169,7 @@
 ## 2026-11-21 18:58 · Reduced short-gap ID swaps · Almoez (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** added an optional uncertainty penalty and exact-cache switch diagnostics while preserving the demo settings.
 - **Why it matters:** tracking and monitoring can test ID continuity improvements without replacing the proven configuration.
-- **Proof:** AMD EPYC 9V74 CPU: fresh synthetic switches754→516, mean IDF1 .764000→.782362; 583 tests passed, six unchanged baseline failures; docs/VISIBLE_ID_RETENTION.md.
+- **Proof:** AMD EPYC 9V74 CPU: fresh synthetic switches754→516, mean IDF1 .764000→.782362; 583 tests passed, six unchanged baseline failures; docs/archive/VISIBLE_ID_RETENTION.md.
 - **Slide idea:** show the stationary short-gap swap before and after beside the dense-crossing regressions.
 - **Honest limits:** seven fresh cases lose IDF1; real cal500 and Pi checks remain pending; the option stays off.
 
@@ -217,21 +224,21 @@
 ## 2026-11-21 18:00 · Measured the perfect-box tracking ceiling · Tahaa00 (AI: Codex gpt-6.1-sol)
 - **What:** compared deployed detections with perfect and degraded GT-box detectors without changing tracking behavior.
 - **Why it matters:** separates detection gaps from identity-layer limits when we track and monitor returning drones.
-- **Proof:** Apple M3 Pro CPU, reused practice data, not blind: L0 IDF1 .867744, 6/11 returns; 493 tests passed, seven skipped; docs/ORACLE_TEST.md.
+- **Proof:** Apple M3 Pro CPU, reused practice data, not blind: L0 IDF1 .867744, 6/11 returns; 493 tests passed, seven skipped; docs/archive/ORACLE_TEST.md.
 - **Slide idea:** show the detector-quality ladder and persistent size-gate/short-appearance failures.
 - **Honest limits:** synthetic errors on reused practice data, not blind; no end-to-end throughput or mAP measured.
 
 ## 2026-11-21 17:33 · Tested targeted return recovery · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** tested three optional recovery rules and smaller appearance crops on cached detections.
 - **Why it matters:** tracking and monitoring retains the proven baseline when an extra counted return hides worse identity accuracy.
-- **Proof:** Apple M3 Pro CPU: 29 configs; frozen4/11 returns, IDF1 .800330; 112px forward24.892ms; 459 tests passed,6 skipped; docs/REENTRY_APPEARANCE.md.
+- **Proof:** Apple M3 Pro CPU: 29 configs; frozen4/11 returns, IDF1 .800330; 112px forward24.892ms; 459 tests passed,6 skipped; docs/archive/REENTRY_APPEARANCE.md.
 - **Slide idea:** show the scorer's extra return beside its global IDF1 loss and the retained baseline.
 - **Honest limits:** two reused capture groups, no Pi appearance timing; all additions remain opt-in.
 
 ## 2026-11-21 17:19 · Tested appearance for returning IDs · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** added an optional appearance cost and tested retention, hold and gating on cached detections.
 - **Why it matters:** tracking and monitoring keeps its proven baseline when extra evidence worsens identity consistency.
-- **Proof:** Apple M3 Pro CPU: cal500 baseline IDF1 .800330, 4/11 returns; shorter hold .779643, 5/11; 443 tests passed, six skipped; docs/REENTRY_APPEARANCE.md.
+- **Proof:** Apple M3 Pro CPU: cal500 baseline IDF1 .800330, 4/11 returns; shorter hold .779643, 5/11; 443 tests passed, six skipped; docs/archive/REENTRY_APPEARANCE.md.
 - **Slide idea:** show the extra recovered return beside the lost identity accuracy and rejected adoption gate.
 - **Honest limits:** two reused capture groups; no added labelled videos or measured Pi appearance cost; defaults unchanged.
 
@@ -320,7 +327,7 @@
 ## 2026-11-21 16:29 · Checked motion history with actual Hailo detections · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** Compared the new tracker at two fixed motion settings in a copied Pi runtime while preserving the original comparison stage.
 - **Why it matters:** A synthetic crossing improvement must also preserve stable identities with the deployed detector.
-- **Proof:** Actual cal500 pooled IDF1 0.800330 at motion0 versus0.778664 at default2; switches9→8; six complete runs;404 host tests passed,6 skipped; docs/PI_MAIN_MOTION_AB.md.
+- **Proof:** Actual cal500 pooled IDF1 0.800330 at motion0 versus0.778664 at default2; switches9→8; six complete runs;404 host tests passed,6 skipped; docs/archive/PI_MAIN_MOTION_AB.md.
 - **Slide idea:** Contrast the actual hardware identity tradeoff with the separate cached and synthetic evidence.
 - **Honest limits:** Three reused clips; isolated tracker substitution, not full-current-main validation or parameter tuning.
 ## 2026-11-21 16:24 · Reconciled CNN and tracking evidence · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
@@ -360,7 +367,7 @@
 ## 2026-11-21 16:11 · Measured CNN effect on actual Pi identities · Taha (AI: Codex GPT-6.1 Sol, review Claude; cross-check Gemini via agy)
 - **What:** Compared the same frozen F3 filter on both deployed HEFs across all three complete practice videos.
 - **Why it matters:** A classifier that rejects clutter must also preserve the evidence needed for stable drone IDs.
-- **Proof:** Actual Pi500HEF pooled IDF1 0.800330 off versus0.730255 on; six full runs, no caps;367 host tests passed,6 skipped; docs/CNN_PI_AB.md.
+- **Proof:** Actual Pi500HEF pooled IDF1 0.800330 off versus0.730255 on; six full runs, no caps;367 host tests passed,6 skipped; docs/archive/CNN_PI_AB.md.
 - **Slide idea:** Show the paired identity result beside the selected500HEF/CNN-off demo.
 - **Honest limits:** Three reused practice clips; no threshold tuning, independent generalization or mAP claim.
 ## 2026-11-21 16:11 · Interim YOLO26n detector shared for the recovery work · Murk229 (AI: Claude Opus 5.5 + Claude Sonnet subagents)
@@ -374,7 +381,7 @@
 - **What:** used reliable recent speed and direction to help assign competing drone detections.
 - **Why it matters:** keeps track and monitor identities more consistent during close passes.
 - **Proof:** AMD EPYC 9V74 Linux CPU: 203 targeted passes; full suite 404 passed/3 failed/3 skipped; fresh crossing switches 8→0 across 30 synthetic runs.
-- **Slide idea:** show before/after crossing IDs beside the paired results in docs/CROSSING_MOTION.md.
+- **Slide idea:** show before/after crossing IDs beside the paired results in docs/archive/CROSSING_MOTION.md.
 - **Honest limits:** dense/overtaking regressions remain; synthetic only, no real-video or Pi validation; full-suite failures documented.
 
 ## 2026-11-21 16:01 · Kept training footage out of the pooled Case 2 comparison · Taha
@@ -689,7 +696,7 @@ For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. E
 - **Honest limits:** running both costs two training runs (about 40 Colab units each on an A100 for 6 h).
 
 ## 2026-11-21 13:05 · Extra public drone datasets checked and ranked · Waleed (AI: Claude)
-- **What:** we reviewed about 30 public drone, bird and multi-drone datasets against their own pages, papers or repos and ranked them against the test footage (ground-filmed Pixel, small drones, open sky) in `docs/research/DATASETS.md`, with a Top 3 to add (MAV-VID, FBD-SV-2024 birds, MCL USC) and a rejected list with one-line reasons.
+- **What:** we reviewed about 30 public drone, bird and multi-drone datasets against their own pages, papers or repos and ranked them against the test footage (ground-filmed Pixel, small drones, open sky) in `docs/archive/research/DATASETS.md`, with a Top 3 to add (MAV-VID, FBD-SV-2024 birds, MCL USC) and a rejected list with one-line reasons.
 - **Why it matters:** more of the right data means fewer missed small drones and fewer false alarms on birds, and every licence is written down, so the judges and Fara can see what the detector learned from.
 - **Proof:** every row links its source and is marked checked or UNVERIFIED; Fara's data stays about 46% of the training list (computed from documented counts). Repo tests: `python -m pytest -q tests` 39 passed, 2 not run because Ultralytics is not installed in this cloud container (docs-only change).
 - **Slide idea:** a "what our detector learned from" table: Fara data first, then external drones, bird negatives and synthetic drones, with licence ticks.
@@ -726,7 +733,7 @@ For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. E
 - **Slide idea:** none (process fix).
 - **Honest limits:** each clone still has to run `git config core.hooksPath .githooks` once (README says so).
 ## 2026-11-21 03:30 · Research collated into one report · Taha (AI: Claude Opus 5.5)
-- **What:** merged the three separate research reports into one file, docs/research/RESEARCH_REPORT.md, next to the paper list.
+- **What:** merged the three separate research reports into one file, docs/archive/research/RESEARCH_REPORT.md, next to the paper list.
 - **Why it matters:** one place to look when a CTO asks "where does this idea come from?" or "was this done before?".
 - **Proof:** docs/research/ now holds 2 files (PAPERS.md, RESEARCH_REPORT.md, 62 lines). Tests: none in repo (docs only).
 - **Slide idea:** the "Were our ideas done before?" table from RESEARCH_REPORT.md §2 as a prior-art slide.
@@ -734,7 +741,7 @@ For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. E
 ## 2026-11-21 03:20 · Annotated research reading list · Taha (AI: Claude Opus 5.5, Codex, Gemini via agy)
 - **What:** added docs/research/ with an annotated paper list (what each paper does, how it helps us) and a research report on re-ID gaps and prior art.
 - **Why it matters:** every idea we pitch (negative-information "where the drone isn't" map, joint re-entry matching, radar track score) is tied to a cited source, so we can answer "isn't this just radar?" honestly.
-- **Proof:** docs/research/PAPERS.md: 40 entries; 9 marked "checked" (page opened), the rest "exists" or unmarked; 4 AI claims found wrong and listed. Tests: none in repo (docs only).
+- **Proof:** docs/archive/research/PAPERS.md: 40 entries; 9 marked "checked" (page opened), the rest "exists" or unmarked; 4 AI claims found wrong and listed. Tests: none in repo (docs only).
 - **Slide idea:** "We borrowed from radar, cell biology and astronomy" with 3 paper logos and the gap quote from 2503.17237.
 - **Honest limits:** most papers are existence-checked only; all speed numbers in the reports are not measured.
 ## 2026-11-20 22:00 · Common team rules, presentation log and commit check · Marc-Antoine (AI: Claude Opus 5.5)

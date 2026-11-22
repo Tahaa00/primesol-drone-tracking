@@ -167,7 +167,7 @@ def test_zero_weight_reproduces_published_baseline(scenario, monkeypatch):
             super().__init__(fps, width, height,
                              replace(cfg or TrackerConfig(), match_motion_weight=0))
     monkeypatch.setattr(audit, "SkyTracker", BaselineMode)
-    old = json.loads((ROOT / "docs/kalman_hungarian_results.json").read_text())
+    old = json.loads((ROOT / "docs/archive/kalman_hungarian_results.json").read_text())
     expected = next(r for r in old["tracking_runs"]
                     if r["scenario"] == scenario and r["fps"] == 30 and r["seed"] == 8)
     assert audit.sequence_trial(scenario, 30., 8) == expected
