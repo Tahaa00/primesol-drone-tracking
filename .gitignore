@@ -26,3 +26,5 @@ detection.txt.json
 *.zip
 .DS_Store
 .agent/
+demo_app_runs/
+.venv-demo/
