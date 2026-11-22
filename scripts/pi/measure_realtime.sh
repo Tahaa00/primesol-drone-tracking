@@ -85,7 +85,8 @@ mkdir -p "${OUT_ROOT:-$HOME/primesol/measurements}"
 root=$(mktemp -d "${OUT_ROOT:-$HOME/primesol/measurements}/realtime.XXXXXX")
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=4 OPENCV_FOR_THREADS_NUM=4
 shopt -s nullglob
-videos=("$VIDEOS"/*/video.mp4 "$VIDEOS"/video.mp4)
+videos=("$VIDEOS"/*/video.mp4)
+[[ -f "$VIDEOS/video.mp4" ]] && videos+=("$VIDEOS/video.mp4")
 ((${#videos[@]})) || { echo "No practice video.mp4 files under VIDEOS" >&2; exit 2; }
 for mode in inflight1 sync inflight4; do
     case "$mode" in
