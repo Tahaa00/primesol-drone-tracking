@@ -1,0 +1,9 @@
+# Parameter optimiser (ml/genopt.py). Install requirements.txt first.
+optuna>=3.6
+# Optional: DINOv2 KID in eval/proxy.py (kid is None without torch)
+# torch>=2.2
+# timm>=1.0
+# Halmstad MATLAB labels (scripts/fetch_real_bench.py)
+mcos-decoder
+# Plots in notebooks/genopt_colab.ipynb (preinstalled on Colab)
+matplotlib>=3.8

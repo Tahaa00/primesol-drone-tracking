@@ -1,0 +1,17 @@
+# Search space for ml/genopt.py (plan docs/ml-generator-loop.md 3.1). Realism knobs only, no scenario mix.
+# Knob names = synth/generate.py `--set` knobs. Ranges are taken from synth/presets (fara_like .. stress).
+#   type float / int : one scalar, passed as --set knob=value (the generator accepts a scalar for range knobs)
+#   type range       : two params <knob>_lo <= <knob>_hi, passed as --set knob=[lo,hi]
+#   type categorical : one of `choices`
+#   as: tone_dark    : float share of dark drones, passed as --set tone={dark: v, light: 1-v}
+# No sensor-noise knob exists in the 2D generator (noise is matched to the background automatically).
+base_preset: fara_like
+knobs:
+  motion_blur:   {type: float, low: 0.0, high: 0.8}
+  jpeg_quality:  {type: int,   low: 55,  high: 95}
+  haze_beta:     {type: float, low: 0.0, high: 0.02}
+  brightness:    {type: float, low: 0.7, high: 1.3}
+  shake_px:      {type: float, low: 0.0, high: 10.0}
+  camouflage:    {type: float, low: 0.0, high: 0.5}
+  tone:          {type: float, low: 0.0, high: 1.0, as: tone_dark}
+  size_px:       {type: range, low: 10,  high: 288, log: true}   # shape of the width distribution; its focus window belongs to the failure loop

@@ -62,17 +62,67 @@ def detect(video, weights, imgsz, conf, device, classes, every, max_frames):
     return arr, {"n_frames": n_done, "last_frame": fidx, "ms_per_frame": float(np.mean(times)) if times else None}
 
 
+def track_botsort(video, args):
+    """Real demo path: Ultralytics BoT-SORT via primesol.track.Tracker (same as scripts/run_tracker.py).
+
+    Detector and tracker run together, so --reuse-dets and --classes do not apply here.
+    """
+    import sys
+
+    import cv2
+
+    root = Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(root / "src"))
+    from primesol.track import Tracker
+
+    cfg = Path(args.tracker_cfg)
+    cfg = cfg if cfg.is_absolute() else root / cfg
+    trk = Tracker(args.weights, str(cfg), args.conf, args.imgsz, args.device)
+    cap = cv2.VideoCapture(str(video))
+    lines, frames, times, fidx = [], [], [], 0
+    while True:
+        ok, frame = cap.read()
+        if not ok:
+            break
+        fidx += 1
+        if (fidx - 1) % args.every:
+            continue
+        if args.max_frames and len(frames) >= args.max_frames:
+            break
+        frames.append(fidx)
+        t0 = time.perf_counter()
+        tracks = trk.update(frame)
+        times.append((time.perf_counter() - t0) * 1000)
+        for t in tracks:
+            x1, y1, x2, y2 = (float(v) for v in t.xyxy)
+            lines.append(f"{fidx},{t.track_id},{x1:.2f},{y1:.2f},{x2 - x1:.2f},{y2 - y1:.2f},{t.conf:.4f}")
+    cap.release()
+    meta = {"n_frames": len(frames), "last_frame": fidx, "ms_per_frame": float(np.mean(times)) if times else None}
+    return lines, frames, meta, {"name": "botsort", "config": cfg.name}
+
+
 def run_clip(clip, args, out, gt_override=None):
     name, video, gt_path = find_clip(clip)
     if gt_override:
         gt_path = Path(gt_override)
+    if getattr(args, "tracker", "simple") == "botsort":
+        lines, frames, meta, tinfo = track_botsort(video, args)
+        (out / f"{name}.txt").write_text("\n".join(lines) + ("\n" if lines else ""))
+        return _finish(name, gt_path, frames, meta, tinfo, args, out)
     dets_f, meta_f = out / f"{name}_dets.npy", out / f"{name}_dets_meta.json"
     classes = COCO_DRONE if args.classes == "coco-drone" else None
+    dkey = {"weights": str(args.weights), "conf": args.conf, "every": args.every, "max_frames": args.max_frames}
+    meta = None
     if args.reuse_dets and dets_f.exists() and meta_f.exists():
-        dets = np.load(dets_f)
         meta = json.loads(meta_f.read_text())
-    else:
+        if meta.get("dets_key") != dkey:
+            print(f"{name}: --reuse-dets ignored, cached detections were made with {meta.get('dets_key')}, now {dkey}")
+            meta = None
+        else:
+            dets = np.load(dets_f)
+    if meta is None:
         dets, meta = detect(video, args.weights, args.imgsz, args.conf, args.device, classes, args.every, args.max_frames)
+        meta["dets_key"] = dkey
         np.save(dets_f, dets)
         meta_f.write_text(json.dumps(meta))
     frames = list(range(1, meta["last_frame"] + 1, args.every))
@@ -106,6 +156,9 @@ def main(argv=None):
     ap.add_argument("--gt", default=None, help="override gt (single clip only)")
     ap.add_argument("--weights", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--tracker", choices=["simple", "botsort"], default="simple",
+                    help="simple = eval SimpleTracker on cached detections; botsort = Ultralytics BoT-SORT as in scripts/run_tracker.py")
+    ap.add_argument("--tracker-cfg", default="configs/botsort_drone.yaml", help="BoT-SORT yaml (botsort only)")
     ap.add_argument("--max-drones", default="auto")
     ap.add_argument("--imgsz", type=int, default=1280)
     ap.add_argument("--conf", type=float, default=0.1)

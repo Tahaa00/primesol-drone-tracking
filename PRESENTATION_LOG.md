@@ -2,6 +2,13 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-24 01:30 · DroneSynth: Unreal 5.8 renders labelled drone clips + ML loop for the generator · Marc-Antoine (AI: Claude Opus 5.5 lead, Claude Sonnet subagents, Gemini via agy)
+- **What:** `python -m synthue.run <shot.yaml>` builds a seeded Unreal 5.8 forest scene (sun, fog, clouds, drones, birds) headless, renders it, and writes the same clip layout as synth3d (clip.mp4, MOT gt.txt, YOLO, visibility.csv) with boxes from Unreal's object-ID pass; plus the 3-part ML loop (real Halmstad/DUT bench with tune/holdout split, per-object failure bins → adaptive presets, Optuna search over realism knobs with a cheap real-vs-synthetic proxy) and a Colab notebook to run it.
+- **Why it matters:** more varied, exactly labelled training clips for the drone detector and tracker, and the generator tunes itself against real footage instead of guesses; we track and monitor.
+- **Proof:** crossing.yaml, 30 frames 640x360: 50–58 s per clip on an RTX 3050 Ti Laptop GPU, 60 GT boxes from the ID pass, two drones cross and get occluded by a trunk; `python -m pytest -q` 325 passed, 1 skipped. Optuna smoke run and Colab run: not measured yet.
+- **Slide idea:** strip.jpg of the Unreal crossing shot with ID-pass boxes next to the loop diagram (real bench → failure bins → generator → retrain).
+- **Honest limits:** drones are primitive shapes; proxy-vs-real-F1 correlation not measured (needs ~20 full checks); 1080p render time not measured; BoT-SORT path in run_pipeline untested.
+
 ## 2026-11-21 21:15 · Three tracker test shots written as editable files · Marc-Antoine (AI: Claude Sonnet 5.5)
 - **What:** small fixes (3 files): shot YAMLs t04b_cross_perpendicular, t07_pan_shake_return, t05_small_lowcontrast_return for the forest scene, each reproducing one tracker failure.
 - **Why it matters:** each clip tests one weak spot (crossing, camera pan + shake with return, tiny low-contrast return) with exact labels; we track and monitor.

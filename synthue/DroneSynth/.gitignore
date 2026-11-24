@@ -1,0 +1,6 @@
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+# generated per shot by ue_scripts/build_render.py
+Content/DS/

@@ -1,0 +1,2 @@
+# Post-processing of Unreal renders (synthue/post.py). Add -r ../requirements.txt first.
+OpenEXR>=3.2  # ASWF, BSD-3; reads the Object-ID EXR
