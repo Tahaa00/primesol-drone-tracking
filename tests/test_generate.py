@@ -191,3 +191,26 @@ def test_assets_drop_junk_cutouts_and_cache(assets):
         assert sorted(m["file"] for m in a.crops["dark"]) == ["c.png", "good.png"]
         assert a.matte_rejected == {"test": 1}
     assert (assets / ".crop_quality_cache.json").exists()
+
+
+
+def test_still_background_falls_back_to_video_when_no_stills(assets, tmp_path):
+    """Assets with only bg_video (no bg_still) must not crash when the preset picks a still background."""
+    for f in (assets / "bg_still").glob("*"):
+        f.unlink()
+    wr = cv2.VideoWriter(str(assets / "bg_video" / "v.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), 30, (960, 540))
+    for i in range(40):
+        fr = np.full((540, 960, 3), (210, 200, 190), np.uint8)
+        fr[400:] = (40, 80, 40)
+        wr.write(fr)
+    wr.release()
+    json.dump(dict(name="v", fps=30.0, n_frames=40, motion=[np.eye(2, 3).tolist()] * 40),
+              open(assets / "bg_video" / "v.json", "w"))
+    out = tmp_path / "out"
+    (out / "yolo" / "images").mkdir(parents=True)
+    (out / "yolo" / "labels").mkdir(parents=True)
+    job = dict(assets=str(assets), out=str(out), preset=g.load_preset("stress"), seed=3, name="t1",
+               overrides=dict(seconds=1.0, n_drones=1, background="still", exit_rate_per_min=0.0, size_px=60.0),
+               yolo_every=10, yolo_class=0)
+    c = g.make_clip(job)
+    assert c["background"] == "video"

@@ -1148,6 +1148,9 @@ def _make_clip(job: dict) -> dict:
             print(f"[warn] {job['name']}: no photos in bg_photo (or none match {c['photo_category']}); "
                   "using another background", flush=True)
             c["background"] = "video" if assets.videos else "still"
+    if c["background"] == "still" and not assets.stills and assets.videos:
+        print(f"[warn] {job['name']}: no stills in assets; using a video background", flush=True)
+        c["background"] = "video"
     if c["background"] == "photo":
         pass
     elif c["background"] == "video" and assets.videos:

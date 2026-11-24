@@ -2,6 +2,13 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-24 02:40 · Generator self-tuning: first real smoke run + prompt-to-world check · Marc-Antoine (AI: Claude Opus 5.5 lead, Claude Sonnet subagents, Gemini via agy)
+- **What:** the Optuna loop ran for real: 12 Halmstad clips (CC0) split 8 tune / 4 holdout, 808 real drone crops, 5 trials + resume to 6 with the 2D generator; fixed a generator crash when no still backgrounds exist; checked prompt-to-3D-world tools as scene sources.
+- **Why it matters:** the generator can now be tuned against real drone footage, never touching the holdout clips; we track and monitor.
+- **Proof:** ~45 s per trial on CPU (RTX 3050 Ti idle); best trial real-vs-synthetic crop AUROC 0.993 (0.5 = indistinguishable), size KS 0.357; 3 of 6 trials pruned for too few crops; study resumed 5 → 6; `python -m pytest -q` 326 passed, 1 skipped. Research: `docs/research/42-prompt-world-generators.md` (15 corrections to the AI answer).
+- **Slide idea:** "the generator learns from real footage": AUROC per trial, start ≈ 1.0, target 0.5.
+- **Honest limits:** 5 trials prove the pipeline, not an improvement; AUROC 0.993 means synthetic crops are still easy to tell apart; no full check (training) ran, so the proxy-vs-real-F1 correlation is not measured. Tencent world models are licence-excluded in the EU.
+
 ## 2026-11-24 01:30 · DroneSynth: Unreal 5.8 renders labelled drone clips + ML loop for the generator · Marc-Antoine (AI: Claude Opus 5.5 lead, Claude Sonnet subagents, Gemini via agy)
 - **What:** `python -m synthue.run <shot.yaml>` builds a seeded Unreal 5.8 forest scene (sun, fog, clouds, drones, birds) headless, renders it, and writes the same clip layout as synth3d (clip.mp4, MOT gt.txt, YOLO, visibility.csv) with boxes from Unreal's object-ID pass; plus the 3-part ML loop (real Halmstad/DUT bench with tune/holdout split, per-object failure bins → adaptive presets, Optuna search over realism knobs with a cheap real-vs-synthetic proxy) and a Colab notebook to run it.
 - **Why it matters:** more varied, exactly labelled training clips for the drone detector and tracker, and the generator tunes itself against real footage instead of guesses; we track and monitor.
