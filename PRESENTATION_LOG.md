@@ -2,6 +2,12 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-24 02:50 · Line endings restored · Marc-Antoine (AI: Claude Opus 5.5)
+- **What:** small fixes (2 files): LEARNINGS.md and RESULTS.md back to LF line endings after a Windows write turned them into CRLF.
+- **Why it matters:** keeps diffs readable for the team (track and monitor).
+- **Proof:** `git diff --ignore-all-space` shows only the added lines.
+- **Slide idea:** none.
+
 ## 2026-11-24 02:40 · Generator self-tuning: first real smoke run + prompt-to-world check · Marc-Antoine (AI: Claude Opus 5.5 lead, Claude Sonnet subagents, Gemini via agy)
 - **What:** the Optuna loop ran for real: 12 Halmstad clips (CC0) split 8 tune / 4 holdout, 808 real drone crops, 5 trials + resume to 6 with the 2D generator; fixed a generator crash when no still backgrounds exist; checked prompt-to-3D-world tools as scene sources.
 - **Why it matters:** the generator can now be tuned against real drone footage, never touching the holdout clips; we track and monitor.
