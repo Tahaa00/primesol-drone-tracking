@@ -2,6 +2,13 @@
 
 For AI assistants: newest entry on top; template and rules in `AGENTS.md` §1. Every commit adds one entry. The final presentation is built from this file.
 
+## 2026-11-24 03:05 · Colab notebook set for the full generator-tuning run · Marc-Antoine (AI: Claude Opus 5.5)
+- **What:** small fixes (1 file): notebook defaults now fetch all 114 Halmstad sequences, run 60 Optuna trials with 8 clips and 1500 crops each, and a short training every 3rd trial (20 full checks).
+- **Why it matters:** 20 full checks are the minimum to measure whether the cheap proxy predicts real detector F1; we track and monitor.
+- **Proof:** notebook validates with nbformat; Colab run not measured yet.
+- **Slide idea:** none until the run finishes.
+- **Honest limits:** run time on Colab not measured; the study resumes from Drive if the session drops.
+
 ## 2026-11-24 02:50 · Line endings restored · Marc-Antoine (AI: Claude Opus 5.5)
 - **What:** small fixes (2 files): LEARNINGS.md and RESULTS.md back to LF line endings after a Windows write turned them into CRLF.
 - **Why it matters:** keeps diffs readable for the team (track and monitor).
